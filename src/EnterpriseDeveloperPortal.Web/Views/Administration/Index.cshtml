@@ -1,0 +1,110 @@
+@{
+    ViewData["Title"] = "Administration";
+    ViewData["AdminActivePage"] = "Index";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item active">Administration</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="mb-1">⚙️ Administration</h4>
+        <p class="text-muted mb-0 small">Manage system settings, infrastructure, and operational tools.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/SystemSettings" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">⚙️</div>
+                <div class="fw-semibold mb-1">System Settings</div>
+                <div class="text-muted small">Manage application-wide key-value configuration settings stored in the database.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/FeatureFlags" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">🚩</div>
+                <div class="fw-semibold mb-1">Feature Flags</div>
+                <div class="text-muted small">Toggle feature flags on/off to control application behaviour without redeployment.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/SwaggerSync" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">🔄</div>
+                <div class="fw-semibold mb-1">Swagger Synchronization</div>
+                <div class="text-muted small">Import and browse API operations from any Swagger/OpenAPI endpoint URL.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/ProjectSettings" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">📂</div>
+                <div class="fw-semibold mb-1">Project Settings</div>
+                <div class="text-muted small">View all projects, their categories, and configured integrations.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/TokenConfig" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">🔑</div>
+                <div class="fw-semibold mb-1">Token Configuration</div>
+                <div class="text-muted small">Review the JWT authentication settings — issuer, audience, and token expiry.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/SystemHealth" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">❤️</div>
+                <div class="fw-semibold mb-1">System Health</div>
+                <div class="text-muted small">Live health check results for the database, EF Core context, and all registered checks.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/SystemLogs" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">📋</div>
+                <div class="fw-semibold mb-1">System Logs</div>
+                <div class="text-muted small">Browse recent application log entries with level filtering and search.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/BackgroundJobs" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">⏱️</div>
+                <div class="fw-semibold mb-1">Background Jobs</div>
+                <div class="text-muted small">Manually trigger maintenance jobs and view their last execution results.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/CacheManagement" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">💾</div>
+                <div class="fw-semibold mb-1">Cache Management</div>
+                <div class="text-muted small">View in-memory cache statistics and clear all cached entries.</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="/Administration/AppConfig" class="text-decoration-none">
+            <div class="admin-stat-card h-100">
+                <div class="fs-2 mb-2">📄</div>
+                <div class="fw-semibold mb-1">Application Configuration</div>
+                <div class="text-muted small">Read-only view of the current IConfiguration tree with sensitive values masked.</div>
+            </div>
+        </a>
+    </div>
+</div>

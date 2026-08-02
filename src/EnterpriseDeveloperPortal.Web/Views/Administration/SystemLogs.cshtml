@@ -1,0 +1,142 @@
+@{
+    ViewData["Title"] = "System Logs";
+    ViewData["AdminActivePage"] = "SystemLogs";
+    var logFiles = ViewData["LogFiles"] as IReadOnlyList<string> ?? new List<string>();
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">System Logs</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h5 class="mb-0">📋 System Logs</h5>
+        <p class="text-muted small mb-0">
+            @if (logFiles.Count > 0)
+            {
+                <span>@logFiles.Count log file(s) found. Showing most recent.</span>
+            }
+            else
+            {
+                <span>No log files found. Configure <code>SystemLogs:LogPath</code> in appsettings.json.</span>
+            }
+        </p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <select class="form-select form-select-sm bg-dark text-light border-secondary" id="levelFilter" style="width:130px">
+            <option value="">All Levels</option>
+            <option value="INF">Info</option>
+            <option value="WRN">Warning</option>
+            <option value="ERR">Error</option>
+            <option value="FTL">Fatal</option>
+            <option value="DBG">Debug</option>
+        </select>
+        <select class="form-select form-select-sm bg-dark text-light border-secondary" id="maxLines" style="width:110px">
+            <option value="100">100 lines</option>
+            <option value="200" selected>200 lines</option>
+            <option value="500">500 lines</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="loadLogsBtn">🔄 Load</button>
+    </div>
+</div>
+
+@if (logFiles.Count > 0)
+{
+    <div class="mb-2 small text-muted">
+        Available files:
+        @foreach (var f in logFiles)
+        {
+            <span class="badge bg-dark border text-muted ms-1">@f</span>
+        }
+    </div>
+}
+
+<div class="card card-panel p-3">
+    <table id="logsTable" class="table table-dark table-sm table-hover w-100" style="font-size:.82rem">
+        <thead>
+            <tr>
+                <th style="width:155px">Timestamp</th>
+                <th style="width:65px">Level</th>
+                <th>Message</th>
+                <th class="text-center" style="width:60px">Trace</th>
+            </tr>
+        </thead>
+        <tbody id="logsBody">
+            <tr><td colspan="4" class="text-center text-muted py-3">Click Load to fetch log entries.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+@* Exception detail modal *@
+<div class="modal fade" id="exModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="background:var(--panel);border:1px solid rgba(255,255,255,.1)">
+            <div class="modal-header border-secondary">
+                <h6 class="modal-title">Exception Details</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <pre id="exDetail" class="text-danger" style="white-space:pre-wrap;font-size:.8rem;max-height:60vh;overflow:auto"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var dt;
+var exModal = new bootstrap.Modal(document.getElementById('exModal'));
+
+var levelBadge = {
+    INF: 'badge-inf', WRN: 'badge-wrn', ERR: 'badge-err',
+    FTL: 'badge-ftl', DBG: 'badge-dbg', VRB: 'badge-vrb'
+};
+
+async function loadLogs() {
+    var level = document.getElementById('levelFilter').value;
+    var max   = document.getElementById('maxLines').value;
+    try {
+        var url = '/Administration/GetLogsData?max=' + max + (level ? '&level=' + level : '');
+        var result = await adminFetch(url);
+
+        if (dt) { dt.destroy(); }
+        document.getElementById('logsBody').innerHTML = '';
+
+        dt = $('#logsTable').DataTable({
+            data: result.data,
+            columns: [
+                { data: 'timestamp' },
+                {
+                    data: 'level',
+                    render: l => '<span class="badge ' + (levelBadge[l] || 'badge-dbg') + '">' + escapeHtml(l) + '</span>'
+                },
+                { data: 'message', render: m => '<span>' + escapeHtml(m) + '</span>' },
+                {
+                    data: null, orderable: false, className: 'text-center',
+                    render: row => row.hasException
+                        ? '<button class="btn btn-outline-secondary btn-sm py-0 px-1 ex-btn" data-ex="' + escapeHtml(row.exception || '') + '">🔍</button>'
+                        : '<span class="text-muted">—</span>'
+                }
+            ],
+            order: [],
+            pageLength: 50,
+            language: { emptyTable: 'No log entries found.' }
+        });
+
+        showToast('Loaded ' + result.data.length + ' log entries.', 'success');
+    } catch (err) {
+        showToast(err.message, 'danger');
+    }
+}
+
+document.getElementById('loadLogsBtn').addEventListener('click', loadLogs);
+
+$('#logsTable').on('click', '.ex-btn', function () {
+    document.getElementById('exDetail').textContent = this.dataset.ex;
+    exModal.show();
+});
+</script>
+}

@@ -1,0 +1,108 @@
+@model List<EnterpriseDeveloperPortal.Web.ViewModels.ConfigSectionViewModel>
+@{
+    ViewData["Title"] = "Application Configuration";
+    ViewData["AdminActivePage"] = "AppConfig";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">App Config</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h5 class="mb-0">📄 Application Configuration</h5>
+        <p class="text-muted small mb-0">
+            Read-only view of <code>IConfiguration</code>. Sensitive values (passwords, secrets, keys) are masked.
+        </p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm bg-dark text-light border-secondary"
+               id="configSearch" placeholder="Filter…" style="width:180px" />
+        <button class="btn btn-outline-secondary btn-sm" id="expandAllBtn">Expand All</button>
+        <button class="btn btn-outline-secondary btn-sm" id="collapseAllBtn">Collapse All</button>
+    </div>
+</div>
+
+<div class="mb-2 d-flex gap-2 align-items-center small text-muted">
+    <span>@Model.Count section(s)</span>
+    <span>•</span>
+    <span>@Model.Sum(s => s.Entries.Count) key(s) total</span>
+    <span>•</span>
+    <span class="badge bg-secondary">***masked***</span> = sensitive values hidden
+</div>
+
+<div id="configTree">
+    @foreach (var cfgSec in Model)
+    {
+        var collapseId = "cs-" + cfgSec.Name.Replace(":", "-").Replace(" ", "_");
+        <div class="config-section mb-1">
+            <div class="config-section-header d-flex justify-content-between align-items-center"
+                 data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="true">
+                <span class="fw-semibold">@cfgSec.Name</span>
+                <span class="text-muted small">@cfgSec.Entries.Count key(s)</span>
+            </div>
+            <div class="collapse show" id="@collapseId">
+                @foreach (var entry in cfgSec.Entries)
+                {
+                    <div class="config-entry d-flex">
+                        <div class="config-key me-3" style="min-width:220px;flex-shrink:0">
+                            <code>@entry.Key</code>
+                        </div>
+                        <div class="config-val @(entry.Sensitive ? "masked" : "")">
+                            @if (entry.Sensitive)
+                            {
+                                <span>***masked***</span>
+                            }
+                            else
+                            {
+                                @entry.Value
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@if (!Model.Any())
+{
+    <div class="text-center text-muted py-5">No configuration entries found.</div>
+}
+
+@section Scripts {
+<script>
+document.getElementById('expandAllBtn').addEventListener('click', function () {
+    document.querySelectorAll('#configTree .collapse').forEach(function (el) {
+        new bootstrap.Collapse(el, { show: true });
+    });
+});
+
+document.getElementById('collapseAllBtn').addEventListener('click', function () {
+    document.querySelectorAll('#configTree .collapse').forEach(function (el) {
+        new bootstrap.Collapse(el, { hide: true });
+    });
+});
+
+document.getElementById('configSearch').addEventListener('input', function () {
+    var q = this.value.toLowerCase().trim();
+    document.querySelectorAll('.config-section').forEach(function (secEl) {
+        var entries = secEl.querySelectorAll('.config-entry');
+        var anyMatch = false;
+        entries.forEach(function (row) {
+            var match = !q || row.textContent.toLowerCase().includes(q);
+            row.style.display = match ? '' : 'none';
+            if (match) anyMatch = true;
+        });
+        secEl.style.display = !q || anyMatch ? '' : 'none';
+        if (q && anyMatch) {
+            var collapseEl = secEl.querySelector('.collapse');
+            if (collapseEl) new bootstrap.Collapse(collapseEl, { show: true });
+        }
+    });
+});
+</script>
+}

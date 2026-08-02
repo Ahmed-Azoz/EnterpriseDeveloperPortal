@@ -1,0 +1,102 @@
+@model IReadOnlyList<EnterpriseDeveloperPortal.Application.BackgroundJobs.Dtos.BackgroundJobDto>
+@{
+    ViewData["Title"] = "Background Jobs";
+    ViewData["AdminActivePage"] = "BackgroundJobs";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">Background Jobs</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h5 class="mb-0">⏱️ Background Jobs</h5>
+        <p class="text-muted small mb-0">Manually trigger maintenance jobs. Results are shown immediately.</p>
+    </div>
+</div>
+
+<div class="row g-3" id="jobCards">
+    @foreach (var job in Model)
+    {
+        var statusCls = job.Status.ToLower() switch
+        {
+            "completed" => "job-status-completed",
+            "failed"    => "job-status-failed",
+            "running"   => "job-status-running",
+            _           => "job-status-idle"
+        };
+
+        <div class="col-md-6" id="job-@job.Id">
+            <div class="job-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="fw-semibold">@job.Name</div>
+                        <div class="text-muted small">@job.Description</div>
+                    </div>
+                    <div class="d-flex flex-column align-items-end gap-1">
+                        <span class="job-status @statusCls" id="status-@job.Id">@job.Status</span>
+                        <span class="badge bg-dark text-muted border small">@job.Category</span>
+                    </div>
+                </div>
+                @if (job.LastRunAt.HasValue)
+                {
+                    <div class="small text-muted mb-2">
+                        Last run: @job.LastRunAt.Value.ToString("yyyy-MM-dd HH:mm:ss") UTC
+                        | @(job.LastDurationMs?.ToString() ?? "—")ms
+                    </div>
+                    <div class="small @(job.LastSuccess ? "text-success" : "text-danger") mb-2" id="result-@job.Id">
+                        @(job.LastSuccess ? "✓" : "✗") @job.LastResult
+                    </div>
+                }
+                else
+                {
+                    <div class="small text-muted mb-2">Never run</div>
+                    <div class="small text-muted mb-2" id="result-@job.Id"></div>
+                }
+                <button class="btn btn-primary btn-sm trigger-btn w-100" data-id="@job.Id" data-name="@job.Name">
+                    ▶ Run Now
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('click', async function (e) {
+    var btn = e.target.closest('.trigger-btn');
+    if (!btn) return;
+
+    var id   = btn.dataset.id;
+    var name = btn.dataset.name;
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Running…';
+    document.getElementById('status-' + id).textContent  = 'Running';
+    document.getElementById('status-' + id).className    = 'job-status job-status-running';
+
+    try {
+        var result = await adminFetch('/Administration/TriggerJob?id=' + encodeURIComponent(id), { method: 'POST' });
+
+        document.getElementById('status-' + id).textContent = result.success ? 'Completed' : 'Failed';
+        document.getElementById('status-' + id).className   = 'job-status ' + (result.success ? 'job-status-completed' : 'job-status-failed');
+        document.getElementById('result-' + id).textContent = (result.success ? '✓ ' : '✗ ') + result.message + ' (' + result.durationMs + 'ms)';
+        document.getElementById('result-' + id).className   = 'small ' + (result.success ? 'text-success' : 'text-danger') + ' mb-2';
+
+        showToast(name + ': ' + (result.success ? 'Completed' : 'Failed'), result.success ? 'success' : 'danger');
+    } catch (err) {
+        document.getElementById('status-' + id).textContent = 'Failed';
+        document.getElementById('status-' + id).className   = 'job-status job-status-failed';
+        document.getElementById('result-' + id).textContent = '✗ ' + err.message;
+        document.getElementById('result-' + id).className   = 'small text-danger mb-2';
+        showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '▶ Run Now';
+    }
+});
+</script>
+}

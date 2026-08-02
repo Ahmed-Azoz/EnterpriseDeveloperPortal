@@ -1,0 +1,19 @@
+@{
+    var active = ViewData["AdminActivePage"]?.ToString() ?? "";
+    Func<string, string> cls = p => active == p ? "active" : "";
+}
+<div class="overflow-auto mb-3">
+    <ul class="nav nav-pills flex-nowrap admin-nav pb-1" style="gap:.25rem">
+        <li class="nav-item"><a class="nav-link @cls("Index")"           href="/Administration">🏠 Hub</a></li>
+        <li class="nav-item"><a class="nav-link @cls("SystemSettings")"  href="/Administration/SystemSettings">⚙️ Settings</a></li>
+        <li class="nav-item"><a class="nav-link @cls("FeatureFlags")"    href="/Administration/FeatureFlags">🚩 Flags</a></li>
+        <li class="nav-item"><a class="nav-link @cls("SwaggerSync")"     href="/Administration/SwaggerSync">🔄 Swagger</a></li>
+        <li class="nav-item"><a class="nav-link @cls("ProjectSettings")" href="/Administration/ProjectSettings">📂 Projects</a></li>
+        <li class="nav-item"><a class="nav-link @cls("TokenConfig")"     href="/Administration/TokenConfig">🔑 Tokens</a></li>
+        <li class="nav-item"><a class="nav-link @cls("SystemHealth")"    href="/Administration/SystemHealth">❤️ Health</a></li>
+        <li class="nav-item"><a class="nav-link @cls("SystemLogs")"      href="/Administration/SystemLogs">📋 Logs</a></li>
+        <li class="nav-item"><a class="nav-link @cls("BackgroundJobs")"  href="/Administration/BackgroundJobs">⏱️ Jobs</a></li>
+        <li class="nav-item"><a class="nav-link @cls("CacheManagement")" href="/Administration/CacheManagement">💾 Cache</a></li>
+        <li class="nav-item"><a class="nav-link @cls("AppConfig")"       href="/Administration/AppConfig">📄 Config</a></li>
+    </ul>
+</div>

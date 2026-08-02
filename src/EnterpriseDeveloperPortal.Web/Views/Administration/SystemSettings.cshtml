@@ -1,0 +1,157 @@
+@{
+    ViewData["Title"] = "System Settings";
+    ViewData["AdminActivePage"] = "SystemSettings";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">System Settings</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h5 class="mb-0">⚙️ System Settings</h5>
+        <p class="text-muted small mb-0">Key-value pairs stored in the database. Changes take effect immediately.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" id="addSettingBtn">
+        ＋ New Setting
+    </button>
+</div>
+
+<div class="card card-panel p-3">
+    <table id="settingsTable" class="table table-dark table-striped table-hover w-100">
+        <thead>
+            <tr>
+                <th>Key</th>
+                <th>Value</th>
+                <th>Description</th>
+                <th class="text-end" style="width:120px">Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+@Html.Partial("~/Views/Administration/_SettingModal.cshtml")
+
+@* Delete confirmation modal *@
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="background:var(--panel);border:1px solid rgba(255,255,255,.1)">
+            <div class="modal-body text-center p-4">
+                <div class="fs-1 mb-2">🗑️</div>
+                <p class="mb-1">Delete this setting?</p>
+                <p class="text-muted small mb-3" id="deleteKeyLabel"></p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var dt;
+var settingModal  = new bootstrap.Modal(document.getElementById('settingModal'));
+var deleteModal   = new bootstrap.Modal(document.getElementById('deleteModal'));
+var editingId     = null;
+var deletingId    = null;
+
+$(function () {
+    dt = $('#settingsTable').DataTable({
+        ajax: { url: '/Administration/GetSettingsData', dataSrc: 'data' },
+        columns: [
+            { data: 'key' },
+            { data: 'value', render: v => '<code class="text-info">' + escapeHtml(v) + '</code>' },
+            { data: 'description', defaultContent: '<span class="text-muted">—</span>' },
+            {
+                data: 'id', orderable: false,
+                render: (id, _, row) =>
+                    '<div class="d-flex gap-1 justify-content-end">' +
+                    '<button class="btn btn-outline-secondary btn-sm edit-btn" data-id="' + id + '" data-key="' + escapeHtml(row.key) + '" data-value="' + escapeHtml(row.value) + '" data-desc="' + escapeHtml(row.description || '') + '">✏️</button>' +
+                    '<button class="btn btn-outline-danger btn-sm del-btn" data-id="' + id + '" data-key="' + escapeHtml(row.key) + '">🗑️</button>' +
+                    '</div>'
+            }
+        ],
+        order: [[0, 'asc']],
+        pageLength: 25,
+        language: { emptyTable: 'No settings configured.' }
+    });
+
+    // Add setting
+    document.getElementById('addSettingBtn').addEventListener('click', function () {
+        editingId = null;
+        document.getElementById('settingModalLabel').textContent = 'New Setting';
+        document.getElementById('settingId').value       = '';
+        document.getElementById('settingKey').value      = '';
+        document.getElementById('settingValue').value    = '';
+        document.getElementById('settingDescription').value = '';
+        document.getElementById('settingForm').classList.remove('was-validated');
+        settingModal.show();
+    });
+
+    // Edit / Delete delegation
+    $('#settingsTable').on('click', '.edit-btn', function () {
+        editingId = this.dataset.id;
+        document.getElementById('settingModalLabel').textContent = 'Edit Setting';
+        document.getElementById('settingId').value           = editingId;
+        document.getElementById('settingKey').value          = this.dataset.key;
+        document.getElementById('settingValue').value        = this.dataset.value;
+        document.getElementById('settingDescription').value  = this.dataset.desc;
+        document.getElementById('settingForm').classList.remove('was-validated');
+        settingModal.show();
+    });
+
+    $('#settingsTable').on('click', '.del-btn', function () {
+        deletingId = this.dataset.id;
+        document.getElementById('deleteKeyLabel').textContent = this.dataset.key;
+        deleteModal.show();
+    });
+
+    // Save (create or update)
+    document.getElementById('settingForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        this.classList.add('was-validated');
+        if (!this.checkValidity()) return;
+
+        var payload = {
+            id:          document.getElementById('settingId').value || null,
+            key:         document.getElementById('settingKey').value,
+            value:       document.getElementById('settingValue').value,
+            description: document.getElementById('settingDescription').value
+        };
+
+        try {
+            if (editingId) {
+                payload.id = editingId;
+                await adminFetch('/Administration/UpdateSetting', { method: 'POST', body: JSON.stringify(payload) });
+                showToast('Setting updated.', 'success');
+            } else {
+                await adminFetch('/Administration/CreateSetting', { method: 'POST', body: JSON.stringify(payload) });
+                showToast('Setting created.', 'success');
+            }
+            settingModal.hide();
+            dt.ajax.reload(null, false);
+        } catch (err) {
+            showToast(err.message, 'danger');
+        }
+    });
+
+    // Confirm delete
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async function () {
+        try {
+            await adminFetch('/Administration/DeleteSetting/' + deletingId, { method: 'DELETE' });
+            showToast('Setting deleted.', 'success');
+            deleteModal.hide();
+            dt.ajax.reload(null, false);
+        } catch (err) {
+            showToast(err.message, 'danger');
+        }
+    });
+});
+</script>
+}

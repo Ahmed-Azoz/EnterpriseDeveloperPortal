@@ -1,0 +1,46 @@
+@* Reusable create/edit modal for Settings and Feature Flags *@
+<div class="modal fade" id="settingModal" tabindex="-1" aria-labelledby="settingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background:var(--panel);color:#e6eef6;border:1px solid rgba(255,255,255,0.1)">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title" id="settingModalLabel">Setting</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="settingForm" novalidate>
+                <div class="modal-body">
+                    <input type="hidden" id="settingId" />
+                    <div class="mb-3">
+                        <label for="settingKey" class="form-label text-muted small">
+                            Key <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary"
+                               id="settingKey" required maxlength="500"
+                               placeholder="e.g. App:MaxPageSize" />
+                        <div class="invalid-feedback">Key is required (max 500 chars).</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="settingValue" class="form-label text-muted small">
+                            Value <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary"
+                               id="settingValue" required maxlength="4000"
+                               placeholder="Setting value" />
+                        <div class="invalid-feedback">Value is required (max 4000 chars).</div>
+                    </div>
+                    <div class="mb-1">
+                        <label for="settingDescription" class="form-label text-muted small">Description</label>
+                        <textarea class="form-control bg-dark text-light border-secondary"
+                                  id="settingDescription" rows="2" maxlength="500"
+                                  placeholder="Optional description"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveSettingBtn">
+                        <span class="btn-text">Save</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
