@@ -2,61 +2,135 @@
     ViewData["Title"] = "Projects";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Projects</h3>
+@section Breadcrumb {
+    <li class="breadcrumb-item active">Projects</li>
+}
+
+<div class="page-header">
     <div>
-        <button class="btn btn-primary" id="btnCreate">New Project</button>
+        <h5><i class="bi bi-folder text-ep-accent me-2"></i>Projects</h5>
+        <p>Manage your registered API and data projects.</p>
+    </div>
+    <button class="btn btn-ep-primary btn-sm" id="btnCreate">
+        <i class="bi bi-folder-plus me-1"></i>New Project
+    </button>
+</div>
+
+<div class="ep-card">
+    <div class="ep-card-body p-0">
+        <table id="projectsTable" class="table table-hover w-100 mb-0">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th class="text-end" style="width:140px">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="projectsBody">
+                <!-- DataTables via AJAX -->
+            </tbody>
+        </table>
     </div>
 </div>
 
-<div class="card card-panel p-3">
-    <table id="projectsTable" class="table table-dark table-striped" style="width:100%">
-        <thead>
-            <tr><th>Name</th><th>Category</th><th>Description</th><th>Actions</th></tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-</div>
-
-<!-- Modal placeholder -->
 <div id="modalPlaceholder"></div>
 
-@section Scripts{
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-    <script>
-        $(function(){
-            var table = $('#projectsTable').DataTable({
-                ajax: '/Projects/ListData',
-                columns: [
-                    { data: 'name' },
-                    { data: 'category' },
-                    { data: 'description' },
-                    { data: 'id', render: function(d){ return '<button class="btn btn-sm btn-light me-1" data-id="'+d+'" data-action="edit">Edit</button><button class="btn btn-sm btn-danger" data-id="'+d+'" data-action="delete">Delete</button>'; } }
-                ]
-            });
+@section Scripts {
+<script>
+showSkeleton('#projectsBody', 5, ['25%', '20%', '40%', '15%']);
 
-            $('#btnCreate').on('click', function(){
-                fetch('/Projects/Create').then(r => r.text()).then(html => { $('#modalPlaceholder').html(html); var m = new bootstrap.Modal(document.getElementById('entityModal')); m.show(); });
-            });
-
-            $('#projectsTable').on('click', 'button[data-action]', function(){
-                var id = $(this).data('id');
-                var action = $(this).data('action');
-                if(action === 'edit'){
-                    fetch('/Projects/Edit?id='+id).then(r => r.text()).then(html => { $('#modalPlaceholder').html(html); var m = new bootstrap.Modal(document.getElementById('entityModal')); m.show(); });
-                } else if(action === 'delete'){
-                    if(!confirm('Delete project?')) return;
-                    fetch('/Projects/Delete?id='+id, { method: 'POST' }).then(r => r.json()).then(js => { if(js.success){ table.ajax.reload(); alert(js.message); } });
+$(function () {
+    var table = $('#projectsTable').DataTable({
+        ajax: {
+            url: '/Projects/ListData',
+            dataSrc: '',
+            error: function () { showToast('Failed to load projects.', 'danger'); }
+        },
+        columns: [
+            {
+                data: 'name',
+                render: function (name) {
+                    var init = name.length > 0 ? name[0].toUpperCase() : 'P';
+                    return '<div class="d-flex align-items-center gap-2">' +
+                        '<div class="ep-avatar" style="width:28px;height:28px;font-size:0.72rem;border-radius:0.375rem;flex-shrink:0">' + escapeHtml(init) + '</div>' +
+                        '<span class="fw-semibold">' + escapeHtml(name) + '</span></div>';
                 }
-            });
-
-            // Handle form submit inside modal
-            window.handleEntityFormSubmit = function(form){
-                var fd = new FormData(form);
-                fetch(form.action, { method: 'POST', body: fd }).then(r => r.json()).then(js => { if(js.success){ $('#entityModal').modal('hide'); table.ajax.reload(); alert(js.message); } else { alert('Error'); } });
-                return false;
+            },
+            {
+                data: 'category',
+                render: function (c) { return '<span class="ep-badge ep-badge-neutral">' + escapeHtml(c || '—') + '</span>'; }
+            },
+            {
+                data: 'description',
+                render: function (d) { return d ? '<span class="text-ep-secondary">' + escapeHtml(d) + '</span>' : '<span class="text-ep-muted">—</span>'; }
+            },
+            {
+                data: 'id',
+                orderable: false,
+                className: 'text-end',
+                render: function (id) {
+                    return '<div class="d-flex gap-1 justify-content-end">' +
+                        '<button class="btn btn-ep-ghost btn-icon" data-id="' + id + '" data-action="edit" title="Edit"><i class="bi bi-pencil"></i></button>' +
+                        '<button class="btn btn-ep-ghost btn-icon text-ep-danger" data-id="' + id + '" data-action="delete" title="Delete"><i class="bi bi-trash"></i></button>' +
+                        '</div>';
+                }
             }
+        ],
+        order: [[0, 'asc']],
+        pageLength: 25,
+        language: {
+            emptyTable: '<div class="ep-empty-state py-4">' +
+                '<i class="bi bi-folder2 empty-icon fs-1 d-block mb-2"></i>' +
+                '<strong>No projects yet</strong>' +
+                '<p class="mt-1">Click &ldquo;New Project&rdquo; to create your first one.</p></div>',
+            zeroRecords: '<div class="ep-empty-state py-3"><i class="bi bi-search d-block fs-2 mb-2"></i>No matching projects.</div>'
+        },
+        initComplete: function () { hideSkeleton('#projectsBody'); }
+    });
+
+    document.getElementById('btnCreate').addEventListener('click', function () {
+        fetch('/Projects/Create').then(r => r.text()).then(html => {
+            document.getElementById('modalPlaceholder').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('entityModal')).show();
         });
-    </script>
+    });
+
+    $('#projectsTable').on('click', 'button[data-action]', async function () {
+        var id     = this.dataset.id;
+        var action = this.dataset.action;
+        if (action === 'edit') {
+            fetch('/Projects/Edit?id=' + id).then(r => r.text()).then(html => {
+                document.getElementById('modalPlaceholder').innerHTML = html;
+                new bootstrap.Modal(document.getElementById('entityModal')).show();
+            });
+        } else if (action === 'delete') {
+            var ok = await adminConfirm('Delete this project? This cannot be undone.', 'Delete Project', 'danger');
+            if (!ok) return;
+            try {
+                var res = await adminFetch('/Projects/Delete?id=' + id, { method: 'POST' });
+                if (res.success) {
+                    showToast(res.message || 'Project deleted.', 'success');
+                    table.ajax.reload(null, false);
+                }
+            } catch (err) { showToast(err.message, 'danger'); }
+        }
+    });
+
+    window.handleEntityFormSubmit = function (form) {
+        var fd = new FormData(form);
+        fetch(form.action, { method: 'POST', body: fd }).then(r => r.json()).then(js => {
+            if (js.success) {
+                var modal = bootstrap.Modal.getInstance(document.getElementById('entityModal'));
+                if (modal) modal.hide();
+                table.ajax.reload(null, false);
+                showToast(js.message || 'Saved.', 'success');
+            } else {
+                showToast('Save failed.', 'danger');
+            }
+        }).catch(function (err) { showToast(err.message, 'danger'); });
+        return false;
+    };
+});
+</script>
 }

@@ -1,9 +1,73 @@
 @model IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Role>
-<ul class="list-unstyled mb-0">
-@foreach(var r in Model){
-    <li class="py-1 border-bottom d-flex justify-content-between align-items-center"><span>@r.Name</span><div><button class="btn btn-sm btn-light me-1" data-id="@r.Id" data-action="edit">Edit</button><button class="btn btn-sm btn-danger" data-id="@r.Id" data-action="delete">Delete</button></div></li>
-}
+<ul class="list-unstyled mb-0" id="roleListItems">
+    @if (Model != null && Model.Any())
+    {
+        @foreach (var r in Model)
+        {
+            <li class="d-flex align-items-center gap-2 px-3 py-2"
+                style="border-bottom:1px solid var(--ep-border);font-size:0.875rem">
+                <i class="bi bi-person-badge text-ep-accent flex-shrink-0"></i>
+                <span class="flex-grow-1 fw-medium">@r.Name</span>
+                <button class="btn btn-ep-ghost btn-icon btn-sm role-action-btn"
+                        data-id="@r.Id" data-action="edit"
+                        title="Edit role" aria-label="Edit @r.Name">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-ep-ghost btn-icon btn-sm text-ep-danger role-action-btn"
+                        data-id="@r.Id" data-name="@r.Name" data-action="delete"
+                        title="Delete role" aria-label="Delete @r.Name">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </li>
+        }
+    }
+    else
+    {
+        <li class="ep-empty-state py-3 text-center">
+            <i class="bi bi-person-badge fs-2 d-block mb-2 text-ep-muted"></i>
+            <p style="font-size:0.8rem">No roles defined.</p>
+        </li>
+    }
 </ul>
+
 <script>
-    document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click', function(){ const id=this.dataset.id; const action=this.dataset.action; if(action==='edit'){ fetch('/Permissions/RoleEdit?id='+id).then(r=>r.text()).then(h=>{ const div=document.createElement('div'); div.innerHTML=h; document.body.appendChild(div); new bootstrap.Modal(div.querySelector('.modal')).show(); }); } else if(action==='delete'){ if(confirm('Delete role?')) fetch('/Permissions/RoleSave?id='+id, {method:'POST'}).then(()=>loadRoles()); }}));
+(function () {
+    document.querySelectorAll('.role-action-btn').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var id     = this.dataset.id;
+            var action = this.dataset.action;
+            var name   = this.dataset.name || 'this role';
+
+            if (action === 'edit') {
+                try {
+                    var html = await fetch('/Permissions/RoleEdit?id=' + id, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    }).then(function (r) { return r.text(); });
+                    var wrapper = document.createElement('div');
+                    wrapper.innerHTML = html;
+                    document.getElementById('rolesModalPlaceholder').innerHTML = '';
+                    document.getElementById('rolesModalPlaceholder').appendChild(wrapper);
+                    var modal = wrapper.querySelector('.modal');
+                    if (modal) new bootstrap.Modal(modal).show();
+                } catch (err) {
+                    showToast('Failed to load role editor: ' + err.message, 'danger');
+                }
+            } else if (action === 'delete') {
+                var confirmed = await adminConfirm('Delete role "' + name + '"?', 'This cannot be undone.');
+                if (!confirmed) return;
+                try {
+                    await adminFetch('/Permissions/DeleteRole?id=' + id, { method: 'POST' });
+                    showToast('Role deleted.', 'success');
+                    // Reload role list
+                    var html = await fetch('/Permissions/Roles', {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    }).then(function (r) { return r.text(); });
+                    document.getElementById('rolesList').innerHTML = html || '';
+                } catch (err) {
+                    showToast('Failed to delete role: ' + err.message, 'danger');
+                }
+            }
+        });
+    });
+}());
 </script>

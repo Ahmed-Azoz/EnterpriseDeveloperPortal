@@ -1,37 +1,79 @@
 @model EnterpriseDeveloperPortal.Domain.Entities.Role
-<div class="modal fade" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content bg-dark text-light">
-            <form method="post" action="/Permissions/RoleSave" onsubmit="return handleRoleSave(this)">
-                <div class="modal-header">
-                    <h5 class="modal-title">Edit Role</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
+<div class="modal fade" tabindex="-1" aria-modal="true" id="roleEditModal" aria-labelledby="roleEditModalLabel">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="roleEditModalLabel">
+                    <i class="bi bi-person-badge text-ep-accent me-2"></i>
+                    @(Model.Id == Guid.Empty || Model.Id == default ? "New Role" : "Edit Role")
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="roleEditForm" novalidate>
+                <input type="hidden" id="roleId" value="@Model.Id" />
                 <div class="modal-body">
-                    <input type="hidden" name="Id" value="@Model.Id" />
                     <div class="mb-3">
-                        <label class="form-label">Name</label>
-                        <input name="Name" class="form-control" value="@Model.Name" required />
+                        <label for="roleName" class="form-label">
+                            Name <span class="text-ep-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="roleName"
+                               value="@Model.Name" required maxlength="100"
+                               placeholder="e.g. ProjectViewer" />
+                        <div class="invalid-feedback">Name is required.</div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Description</label>
-                        <textarea name="Description" class="form-control">@Model.Description</textarea>
+                    <div class="mb-1">
+                        <label for="roleDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="roleDescription"
+                                  rows="2" maxlength="300"
+                                  placeholder="What can this role do?">@Model.Description</textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-ep-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-ep-primary btn-sm" id="roleSaveBtn">
+                        <i class="bi bi-check-lg me-1"></i>Save
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
 <script>
-    function handleRoleSave(form){
-        var fd = new FormData(form);
-        fetch(form.action, { method: 'POST', body: fd }).then(r=>r.json()).then(js=>{ if(js.success){ location.reload(); } else alert('error'); });
-        return false;
-    }
-    var m = new bootstrap.Modal(document.querySelector('.modal'));
-    m.show();
+(function () {
+    document.getElementById('roleEditForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        this.classList.add('was-validated');
+        if (!this.checkValidity()) return;
+
+        var btn = document.getElementById('roleSaveBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+        var payload = {
+            Id:          document.getElementById('roleId').value,
+            Name:        document.getElementById('roleName').value,
+            Description: document.getElementById('roleDescription').value
+        };
+
+        try {
+            await adminFetch('/Permissions/RoleSave', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            bootstrap.Modal.getInstance(document.getElementById('roleEditModal')).hide();
+            showToast('Role saved.', 'success');
+            // Refresh the role list
+            var html = await fetch('/Permissions/Roles', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.text(); });
+            document.getElementById('rolesList').innerHTML = html || '';
+        } catch (err) {
+            showToast('Failed to save role: ' + err.message, 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Save';
+        }
+    });
+}());
 </script>

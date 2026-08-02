@@ -2,6 +2,15 @@
 @{
     ViewData["Title"] = "Background Jobs";
     ViewData["AdminActivePage"] = "BackgroundJobs";
+
+    // Icon map per job ID
+    var jobIcons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["run-health-checks"] = "bi-heart-pulse",
+        ["compact-cache"]     = "bi-database",
+        ["reload-settings"]   = "bi-arrow-repeat",
+        ["audit-report"]      = "bi-clipboard-check"
+    };
 }
 
 @section Breadcrumb {
@@ -11,10 +20,10 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">⏱️ Background Jobs</h5>
-        <p class="text-muted small mb-0">Manually trigger maintenance jobs. Results are shown immediately.</p>
+        <h5><i class="bi bi-clock-history text-ep-accent me-2"></i>Background Jobs</h5>
+        <p>Manually trigger maintenance jobs and inspect execution results.</p>
     </div>
 </div>
 
@@ -28,41 +37,93 @@
             "running"   => "job-status-running",
             _           => "job-status-idle"
         };
+        var iconCls = jobIcons.GetValueOrDefault(job.Id, "bi-gear");
+        var collapseId = "result-collapse-" + job.Id;
 
-        <div class="col-md-6" id="job-@job.Id">
+        <div class="col-md-6" id="job-col-@job.Id">
             <div class="job-card">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <div class="fw-semibold">@job.Name</div>
-                        <div class="text-muted small">@job.Description</div>
+                <!-- Card header -->
+                <div class="d-flex align-items-start gap-3 mb-3">
+                    <div class="ep-avatar" style="width:40px;height:40px;border-radius:0.5rem;flex-shrink:0;font-size:1rem;background:var(--ep-accent-subtle);color:var(--ep-accent-hover)">
+                        <i class="bi @iconCls"></i>
                     </div>
-                    <div class="d-flex flex-column align-items-end gap-1">
-                        <span class="job-status @statusCls" id="status-@job.Id">@job.Status</span>
-                        <span class="badge bg-dark text-muted border small">@job.Category</span>
+                    <div class="flex-grow-1 min-width-0">
+                        <div class="fw-semibold">@job.Name</div>
+                        <div class="text-ep-muted" style="font-size:0.8rem">@job.Description</div>
+                    </div>
+                    <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                        <span class="ep-badge @statusCls" id="status-@job.Id">@job.Status</span>
+                        <span class="ep-badge ep-badge-neutral">@job.Category</span>
                     </div>
                 </div>
-                @if (job.LastRunAt.HasValue)
-                {
-                    <div class="small text-muted mb-2">
-                        Last run: @job.LastRunAt.Value.ToString("yyyy-MM-dd HH:mm:ss") UTC
-                        | @(job.LastDurationMs?.ToString() ?? "—")ms
-                    </div>
-                    <div class="small @(job.LastSuccess ? "text-success" : "text-danger") mb-2" id="result-@job.Id">
-                        @(job.LastSuccess ? "✓" : "✗") @job.LastResult
-                    </div>
-                }
-                else
-                {
-                    <div class="small text-muted mb-2">Never run</div>
-                    <div class="small text-muted mb-2" id="result-@job.Id"></div>
-                }
-                <button class="btn btn-primary btn-sm trigger-btn w-100" data-id="@job.Id" data-name="@job.Name">
-                    ▶ Run Now
+
+                <!-- Last run info -->
+                <div class="mb-3">
+                    @if (job.LastRunAt.HasValue)
+                    {
+                        <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                            <span class="ep-badge ep-badge-neutral">
+                                <i class="bi bi-clock me-1"></i>@job.LastRunAt.Value.ToString("yyyy-MM-dd HH:mm") UTC
+                            </span>
+                            <span class="ep-badge ep-badge-neutral">
+                                <i class="bi bi-stopwatch me-1"></i>@(job.LastDurationMs?.ToString() ?? "—")ms
+                            </span>
+                        </div>
+                        <!-- Collapsible last result -->
+                        <div class="mt-1">
+                            <button class="btn btn-ep-ghost btn-sm py-0 px-2" style="font-size:0.78rem"
+                                    data-bs-toggle="collapse" data-bs-target="#@collapseId"
+                                    aria-expanded="false" aria-controls="@collapseId">
+                                <i class="bi bi-chevron-down me-1"></i>Last result
+                            </button>
+                            <div class="collapse mt-2" id="@collapseId">
+                                <div class="ep-card ep-card-body py-2 px-3 font-mono" id="result-@job.Id"
+                                     style="font-size:0.8rem;color:@(job.LastSuccess ? "var(--ep-success-text)" : "var(--ep-danger-text)")">
+                                    <i class="bi @(job.LastSuccess ? "bi-check-circle" : "bi-x-circle") me-1"></i>@job.LastResult
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-ep-muted" style="font-size:0.82rem">
+                            <i class="bi bi-clock-history me-1"></i>Never run
+                        </div>
+                        <div class="mt-1">
+                            <button class="btn btn-ep-ghost btn-sm py-0 px-2"
+                                    style="font-size:0.78rem;display:none"
+                                    data-bs-toggle="collapse" data-bs-target="#@collapseId"
+                                    aria-expanded="false" aria-controls="@collapseId"
+                                    id="result-toggle-@job.Id">
+                                <i class="bi bi-chevron-down me-1"></i>Last result
+                            </button>
+                            <div class="collapse mt-2" id="@collapseId">
+                                <div class="ep-card ep-card-body py-2 px-3 font-mono" id="result-@job.Id"
+                                     style="font-size:0.8rem"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Run Now button -->
+                <button class="btn btn-ep-primary btn-sm w-100 trigger-btn"
+                        data-id="@job.Id" data-name="@job.Name"
+                        data-collapse="@collapseId">
+                    <i class="bi bi-play-fill me-1"></i>Run Now
                 </button>
             </div>
         </div>
     }
 </div>
+
+@if (!Model.Any())
+{
+    <div class="ep-empty-state">
+        <i class="bi bi-clock-history empty-icon"></i>
+        <h6>No background jobs registered</h6>
+        <p>Add jobs to the IBackgroundJobService to manage them here.</p>
+    </div>
+}
 
 @section Scripts {
 <script>
@@ -70,32 +131,48 @@ document.addEventListener('click', async function (e) {
     var btn = e.target.closest('.trigger-btn');
     if (!btn) return;
 
-    var id   = btn.dataset.id;
-    var name = btn.dataset.name;
+    var id          = btn.dataset.id;
+    var name        = btn.dataset.name;
+    var collapseId  = btn.dataset.collapse;
+    var statusEl    = document.getElementById('status-' + id);
+    var resultEl    = document.getElementById('result-' + id);
 
     btn.disabled = true;
-    btn.textContent = '⏳ Running…';
-    document.getElementById('status-' + id).textContent  = 'Running';
-    document.getElementById('status-' + id).className    = 'job-status job-status-running';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running…';
+    if (statusEl) { statusEl.textContent = 'Running'; statusEl.className = 'ep-badge job-status-running'; }
 
     try {
         var result = await adminFetch('/Administration/TriggerJob?id=' + encodeURIComponent(id), { method: 'POST' });
 
-        document.getElementById('status-' + id).textContent = result.success ? 'Completed' : 'Failed';
-        document.getElementById('status-' + id).className   = 'job-status ' + (result.success ? 'job-status-completed' : 'job-status-failed');
-        document.getElementById('result-' + id).textContent = (result.success ? '✓ ' : '✗ ') + result.message + ' (' + result.durationMs + 'ms)';
-        document.getElementById('result-' + id).className   = 'small ' + (result.success ? 'text-success' : 'text-danger') + ' mb-2';
-
-        showToast(name + ': ' + (result.success ? 'Completed' : 'Failed'), result.success ? 'success' : 'danger');
+        var success = result.success;
+        if (statusEl) {
+            statusEl.textContent = success ? 'Completed' : 'Failed';
+            statusEl.className   = 'ep-badge ' + (success ? 'job-status-completed' : 'job-status-failed');
+        }
+        if (resultEl) {
+            resultEl.style.color = success ? 'var(--ep-success-text)' : 'var(--ep-danger-text)';
+            resultEl.innerHTML =
+                '<i class="bi ' + (success ? 'bi-check-circle' : 'bi-x-circle') + ' me-1"></i>' +
+                escapeHtml(result.message) + ' (' + result.durationMs + 'ms)';
+        }
+        // Expand result section and reveal toggle button (never-run jobs have it hidden initially)
+        if (collapseId) {
+            var collapseEl = document.getElementById(collapseId);
+            if (collapseEl) new bootstrap.Collapse(collapseEl, { show: true });
+        }
+        var toggleBtn = document.getElementById('result-toggle-' + id);
+        if (toggleBtn) toggleBtn.style.display = '';
+        showToast(escapeHtml(name) + ': ' + (success ? 'Completed successfully' : 'Failed'), success ? 'success' : 'danger');
     } catch (err) {
-        document.getElementById('status-' + id).textContent = 'Failed';
-        document.getElementById('status-' + id).className   = 'job-status job-status-failed';
-        document.getElementById('result-' + id).textContent = '✗ ' + err.message;
-        document.getElementById('result-' + id).className   = 'small text-danger mb-2';
+        if (statusEl) { statusEl.textContent = 'Failed'; statusEl.className = 'ep-badge job-status-failed'; }
+        if (resultEl) {
+            resultEl.style.color = 'var(--ep-danger-text)';
+            resultEl.innerHTML = '<i class="bi bi-x-circle me-1"></i>' + escapeHtml(err.message);
+        }
         showToast(err.message, 'danger');
     } finally {
         btn.disabled = false;
-        btn.textContent = '▶ Run Now';
+        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Run Now';
     }
 });
 </script>

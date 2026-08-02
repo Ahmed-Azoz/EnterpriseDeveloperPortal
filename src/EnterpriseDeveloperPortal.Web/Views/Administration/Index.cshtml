@@ -9,102 +9,120 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-4">
+<div class="page-header">
     <div>
-        <h4 class="mb-1">⚙️ Administration</h4>
-        <p class="text-muted mb-0 small">Manage system settings, infrastructure, and operational tools.</p>
+        <h4 class="mb-1"><i class="bi bi-gear-fill text-ep-accent me-2"></i>Administration</h4>
+        <p>Manage system settings, infrastructure, and operational tools.</p>
+    </div>
+    <div>
+        <input type="search" id="hubSearch" class="form-control form-control-sm"
+               placeholder="&#xF52A; Search sections…" style="width:200px"
+               aria-label="Filter administration sections" />
     </div>
 </div>
 
-<div class="row g-3">
+<div class="row g-3" id="hubCards">
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/SystemSettings" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">⚙️</div>
-                <div class="fw-semibold mb-1">System Settings</div>
-                <div class="text-muted small">Manage application-wide key-value configuration settings stored in the database.</div>
-            </div>
+        <a href="/Administration/SystemSettings" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-sliders"></i></div>
+            <h6 class="hub-title">System Settings</h6>
+            <p class="hub-desc">Manage application-wide key-value configuration stored in the database. Changes take effect immediately.</p>
+            <span class="hub-link">Open Settings <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/FeatureFlags" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">🚩</div>
-                <div class="fw-semibold mb-1">Feature Flags</div>
-                <div class="text-muted small">Toggle feature flags on/off to control application behaviour without redeployment.</div>
-            </div>
+        <a href="/Administration/FeatureFlags" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-toggle-on"></i></div>
+            <h6 class="hub-title">Feature Flags</h6>
+            <p class="hub-desc">Toggle application features on/off without redeployment. Flags are persisted as settings.</p>
+            <span class="hub-link">Manage Flags <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/SwaggerSync" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">🔄</div>
-                <div class="fw-semibold mb-1">Swagger Synchronization</div>
-                <div class="text-muted small">Import and browse API operations from any Swagger/OpenAPI endpoint URL.</div>
-            </div>
+        <a href="/Administration/SwaggerSync" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-arrow-repeat"></i></div>
+            <h6 class="hub-title">Swagger Synchronization</h6>
+            <p class="hub-desc">Import and browse API operations from any Swagger / OpenAPI 3 endpoint URL.</p>
+            <span class="hub-link">Open Swagger Sync <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/ProjectSettings" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">📂</div>
-                <div class="fw-semibold mb-1">Project Settings</div>
-                <div class="text-muted small">View all projects, their categories, and configured integrations.</div>
-            </div>
+        <a href="/Administration/ProjectSettings" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-folder2-open"></i></div>
+            <h6 class="hub-title">Project Settings</h6>
+            <p class="hub-desc">View all registered projects, their categories, and configured service integrations.</p>
+            <span class="hub-link">View Projects <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/TokenConfig" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">🔑</div>
-                <div class="fw-semibold mb-1">Token Configuration</div>
-                <div class="text-muted small">Review the JWT authentication settings — issuer, audience, and token expiry.</div>
-            </div>
+        <a href="/Administration/TokenConfig" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-key-fill"></i></div>
+            <h6 class="hub-title">Token Configuration</h6>
+            <p class="hub-desc">Review JWT authentication settings — issuer, audience, token lifetime, and secret source.</p>
+            <span class="hub-link">View Token Config <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/SystemHealth" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">❤️</div>
-                <div class="fw-semibold mb-1">System Health</div>
-                <div class="text-muted small">Live health check results for the database, EF Core context, and all registered checks.</div>
-            </div>
+        <a href="/Administration/SystemHealth" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-heart-pulse"></i></div>
+            <h6 class="hub-title">System Health</h6>
+            <p class="hub-desc">Live health check results for the database, EF Core context, and all registered checks.</p>
+            <span class="hub-link">Check Health <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/SystemLogs" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">📋</div>
-                <div class="fw-semibold mb-1">System Logs</div>
-                <div class="text-muted small">Browse recent application log entries with level filtering and search.</div>
-            </div>
+        <a href="/Administration/SystemLogs" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-journal-text"></i></div>
+            <h6 class="hub-title">System Logs</h6>
+            <p class="hub-desc">Browse recent application log entries from Serilog rolling files with level filtering.</p>
+            <span class="hub-link">Browse Logs <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/BackgroundJobs" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">⏱️</div>
-                <div class="fw-semibold mb-1">Background Jobs</div>
-                <div class="text-muted small">Manually trigger maintenance jobs and view their last execution results.</div>
-            </div>
+        <a href="/Administration/BackgroundJobs" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-clock-history"></i></div>
+            <h6 class="hub-title">Background Jobs</h6>
+            <p class="hub-desc">Manually trigger maintenance jobs and view their last execution results and duration.</p>
+            <span class="hub-link">Manage Jobs <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/CacheManagement" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">💾</div>
-                <div class="fw-semibold mb-1">Cache Management</div>
-                <div class="text-muted small">View in-memory cache statistics and clear all cached entries.</div>
-            </div>
+        <a href="/Administration/CacheManagement" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-database"></i></div>
+            <h6 class="hub-title">Cache Management</h6>
+            <p class="hub-desc">View in-memory cache entry count statistics and clear or compact the cache on demand.</p>
+            <span class="hub-link">Manage Cache <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-4">
-        <a href="/Administration/AppConfig" class="text-decoration-none">
-            <div class="admin-stat-card h-100">
-                <div class="fs-2 mb-2">📄</div>
-                <div class="fw-semibold mb-1">Application Configuration</div>
-                <div class="text-muted small">Read-only view of the current IConfiguration tree with sensitive values masked.</div>
-            </div>
+        <a href="/Administration/AppConfig" class="ep-hub-card ep-card-hover">
+            <div class="hub-icon"><i class="bi bi-file-earmark-code"></i></div>
+            <h6 class="hub-title">Application Configuration</h6>
+            <p class="hub-desc">Read-only view of the current IConfiguration tree. Sensitive values are masked.</p>
+            <span class="hub-link">Browse Config <i class="bi bi-arrow-right ms-1"></i></span>
         </a>
     </div>
 </div>
+
+<div id="hubEmpty" class="ep-empty-state" style="display:none">
+    <i class="bi bi-search empty-icon"></i>
+    <h6>No matching sections</h6>
+    <p>Try a different search term.</p>
+</div>
+
+@section Scripts {
+<script>
+document.getElementById('hubSearch').addEventListener('input', debounce(function () {
+    var q = this.value.toLowerCase().trim();
+    var cards = document.querySelectorAll('#hubCards > .col-sm-6');
+    var visible = 0;
+    cards.forEach(function (col) {
+        var text = col.textContent.toLowerCase();
+        var match = !q || text.includes(q);
+        col.style.display = match ? '' : 'none';
+        if (match) visible++;
+    });
+    document.getElementById('hubEmpty').style.display = visible === 0 ? 'block' : 'none';
+}, 200));
+</script>
+}

@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Application Configuration";
     ViewData["AdminActivePage"] = "AppConfig";
+    var totalKeys = Model.Sum(s => s.Entries.Count);
 }
 
 @section Breadcrumb {
@@ -11,83 +12,115 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">📄 Application Configuration</h5>
-        <p class="text-muted small mb-0">
-            Read-only view of <code>IConfiguration</code>. Sensitive values (passwords, secrets, keys) are masked.
-        </p>
+        <h5><i class="bi bi-file-earmark-code text-ep-accent me-2"></i>Application Configuration</h5>
+        <p>Read-only view of <code>IConfiguration</code>. Sensitive values are masked.</p>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-        <input type="text" class="form-control form-control-sm bg-dark text-light border-secondary"
-               id="configSearch" placeholder="Filter…" style="width:180px" />
-        <button class="btn btn-outline-secondary btn-sm" id="expandAllBtn">Expand All</button>
-        <button class="btn btn-outline-secondary btn-sm" id="collapseAllBtn">Collapse All</button>
+    <div class="d-flex gap-2">
+        <button class="btn btn-ep-ghost btn-sm" id="expandAllBtn">
+            <i class="bi bi-arrows-expand me-1"></i>Expand All
+        </button>
+        <button class="btn btn-ep-ghost btn-sm" id="collapseAllBtn">
+            <i class="bi bi-arrows-collapse me-1"></i>Collapse All
+        </button>
     </div>
 </div>
 
-<div class="mb-2 d-flex gap-2 align-items-center small text-muted">
-    <span>@Model.Count section(s)</span>
-    <span>•</span>
-    <span>@Model.Sum(s => s.Entries.Count) key(s) total</span>
-    <span>•</span>
-    <span class="badge bg-secondary">***masked***</span> = sensitive values hidden
-</div>
-
-<div id="configTree">
-    @foreach (var cfgSec in Model)
-    {
-        var collapseId = "cs-" + cfgSec.Name.Replace(":", "-").Replace(" ", "_");
-        <div class="config-section mb-1">
-            <div class="config-section-header d-flex justify-content-between align-items-center"
-                 data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="true">
-                <span class="fw-semibold">@cfgSec.Name</span>
-                <span class="text-muted small">@cfgSec.Entries.Count key(s)</span>
-            </div>
-            <div class="collapse show" id="@collapseId">
-                @foreach (var entry in cfgSec.Entries)
-                {
-                    <div class="config-entry d-flex">
-                        <div class="config-key me-3" style="min-width:220px;flex-shrink:0">
-                            <code>@entry.Key</code>
-                        </div>
-                        <div class="config-val @(entry.Sensitive ? "masked" : "")">
-                            @if (entry.Sensitive)
-                            {
-                                <span>***masked***</span>
-                            }
-                            else
-                            {
-                                @entry.Value
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
+<div class="ep-card mb-3">
+    <div class="ep-card-body py-2 d-flex align-items-center gap-3 flex-wrap">
+        <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width:320px">
+            <i class="bi bi-search text-ep-muted"></i>
+            <input type="text" class="form-control form-control-sm" id="configSearch"
+                   placeholder="Filter keys and values…" />
         </div>
-    }
+        <div class="d-flex gap-3 text-ep-muted" style="font-size:0.82rem">
+            <span><i class="bi bi-layers me-1"></i>@Model.Count section(s)</span>
+            <span><i class="bi bi-key me-1"></i>@totalKeys key(s)</span>
+            <span class="ep-badge ep-badge-warning">masked</span> = sensitive value hidden
+        </div>
+    </div>
 </div>
 
 @if (!Model.Any())
 {
-    <div class="text-center text-muted py-5">No configuration entries found.</div>
+    <div class="ep-empty-state">
+        <i class="bi bi-file-earmark-code empty-icon"></i>
+        <h6>No configuration entries found</h6>
+        <p>IConfiguration returned no sections.</p>
+    </div>
+}
+else
+{
+    <div id="configTree">
+        @foreach (var cfgSec in Model)
+        {
+            var collapseId = "cs-" + cfgSec.Name.Replace(":", "-").Replace(" ", "_");
+            <div class="ep-card mb-2 config-section">
+                <div class="ep-card-header config-section-header"
+                     style="cursor:pointer;user-select:none"
+                     data-bs-toggle="collapse" data-bs-target="#@collapseId"
+                     aria-expanded="true" aria-controls="@collapseId">
+                    <i class="bi bi-folder text-ep-accent"></i>
+                    <h6 class="ep-card-title">@cfgSec.Name</h6>
+                    <span class="ep-badge ep-badge-neutral ms-auto">@cfgSec.Entries.Count key(s)</span>
+                    <i class="bi bi-chevron-down ms-2 text-ep-muted" style="font-size:0.75rem;transition:transform 0.2s"></i>
+                </div>
+                <div class="collapse show" id="@collapseId">
+                    <div class="ep-card-body p-0">
+                        @foreach (var entry in cfgSec.Entries)
+                        {
+                            <div class="config-entry d-flex align-items-center gap-3 px-3 py-2"
+                                 style="border-bottom:1px solid var(--ep-border);font-size:0.84rem">
+                                <code class="text-ep-accent flex-shrink-0" style="min-width:200px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@entry.Key</code>
+                                <span class="flex-grow-1 font-mono text-ep-secondary"
+                                      style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                                    @if (entry.Sensitive)
+                                    {
+                                        <span class="ep-badge ep-badge-warning">
+                                            <i class="bi bi-shield-lock me-1"></i>masked
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        @(string.IsNullOrEmpty(entry.Value) ? "(empty)" : entry.Value)
+                                    }
+                                </span>
+                                <div class="ms-auto d-flex gap-1 flex-shrink-0">
+                                    @if (!entry.Sensitive)
+                                    {
+                                        <button class="btn btn-ep-ghost btn-icon btn-sm copy-btn"
+                                                title="Copy value" aria-label="Copy @entry.Key value"
+                                                data-value="@entry.Value">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
 }
 
 @section Scripts {
 <script>
+// Expand / Collapse All
 document.getElementById('expandAllBtn').addEventListener('click', function () {
     document.querySelectorAll('#configTree .collapse').forEach(function (el) {
-        new bootstrap.Collapse(el, { show: true });
+        bootstrap.Collapse.getOrCreateInstance(el).show();
     });
 });
-
 document.getElementById('collapseAllBtn').addEventListener('click', function () {
     document.querySelectorAll('#configTree .collapse').forEach(function (el) {
-        new bootstrap.Collapse(el, { hide: true });
+        bootstrap.Collapse.getOrCreateInstance(el).hide();
     });
 });
 
-document.getElementById('configSearch').addEventListener('input', function () {
+// Search filter
+document.getElementById('configSearch').addEventListener('input', debounce(function () {
     var q = this.value.toLowerCase().trim();
     document.querySelectorAll('.config-section').forEach(function (secEl) {
         var entries = secEl.querySelectorAll('.config-entry');
@@ -97,11 +130,30 @@ document.getElementById('configSearch').addEventListener('input', function () {
             row.style.display = match ? '' : 'none';
             if (match) anyMatch = true;
         });
-        secEl.style.display = !q || anyMatch ? '' : 'none';
+        secEl.style.display = (!q || anyMatch) ? '' : 'none';
         if (q && anyMatch) {
             var collapseEl = secEl.querySelector('.collapse');
-            if (collapseEl) new bootstrap.Collapse(collapseEl, { show: true });
+            if (collapseEl) bootstrap.Collapse.getOrCreateInstance(collapseEl).show();
         }
+    });
+}, 200));
+
+// Copy buttons (only wired for non-sensitive values)
+document.querySelectorAll('.copy-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        copyToClipboard(this.dataset.value || '');
+    });
+});
+
+// Chevron rotation on collapse toggle
+document.querySelectorAll('.config-section-header').forEach(function (hdr) {
+    var target = document.querySelector(hdr.dataset.bsTarget);
+    if (!target) return;
+    target.addEventListener('show.bs.collapse', function () {
+        hdr.querySelector('.bi-chevron-down').style.transform = '';
+    });
+    target.addEventListener('hide.bs.collapse', function () {
+        hdr.querySelector('.bi-chevron-down').style.transform = 'rotate(-90deg)';
     });
 });
 </script>

@@ -1,43 +1,46 @@
-@* Reusable create/edit modal for Settings and Feature Flags *@
-<div class="modal fade" id="settingModal" tabindex="-1" aria-labelledby="settingModalLabel" aria-hidden="true">
+@* Reusable create/edit setting modal *@
+<div class="modal fade" id="settingModal" tabindex="-1" aria-modal="true" aria-labelledby="settingModalLabel">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="background:var(--panel);color:#e6eef6;border:1px solid rgba(255,255,255,0.1)">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title" id="settingModalLabel">Setting</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="settingModalLabel">New Setting</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="settingForm" novalidate>
+                <input type="hidden" id="settingId" />
                 <div class="modal-body">
-                    <input type="hidden" id="settingId" />
                     <div class="mb-3">
-                        <label for="settingKey" class="form-label text-muted small">
-                            Key <span class="text-danger">*</span>
+                        <label for="settingKey" class="form-label">
+                            Key <span class="text-ep-danger">*</span>
                         </label>
-                        <input type="text" class="form-control bg-dark text-light border-secondary"
-                               id="settingKey" required maxlength="500"
-                               placeholder="e.g. App:MaxPageSize" />
-                        <div class="invalid-feedback">Key is required (max 500 chars).</div>
+                        <input type="text" class="form-control" id="settingKey"
+                               required maxlength="200"
+                               placeholder="e.g. App:MaxRetries" />
+                        <div class="invalid-feedback">Key is required.</div>
+                        <div id="settingKeyCounter" class="char-counter">0 / 200</div>
                     </div>
                     <div class="mb-3">
-                        <label for="settingValue" class="form-label text-muted small">
-                            Value <span class="text-danger">*</span>
+                        <label for="settingValue" class="form-label">
+                            Value <span class="text-ep-danger">*</span>
                         </label>
-                        <input type="text" class="form-control bg-dark text-light border-secondary"
-                               id="settingValue" required maxlength="4000"
+                        <input type="text" class="form-control" id="settingValue"
+                               required maxlength="2000"
                                placeholder="Setting value" />
-                        <div class="invalid-feedback">Value is required (max 4000 chars).</div>
+                        <div class="invalid-feedback">Value is required.</div>
+                        <div id="settingValueCounter" class="char-counter">0 / 2000</div>
                     </div>
                     <div class="mb-1">
-                        <label for="settingDescription" class="form-label text-muted small">Description</label>
-                        <textarea class="form-control bg-dark text-light border-secondary"
-                                  id="settingDescription" rows="2" maxlength="500"
-                                  placeholder="Optional description"></textarea>
+                        <label for="settingDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="settingDescription"
+                                  rows="2" maxlength="500"
+                                  placeholder="Optional description of what this setting controls"></textarea>
+                        <div id="settingDescCounter" class="char-counter">0 / 500</div>
                     </div>
                 </div>
-                <div class="modal-footer border-secondary">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="saveSettingBtn">
-                        <span class="btn-text">Save</span>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ep-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-ep-primary btn-sm" id="settingSaveBtn">
+                        <i class="bi bi-check-lg me-1"></i>Save
                     </button>
                 </div>
             </form>

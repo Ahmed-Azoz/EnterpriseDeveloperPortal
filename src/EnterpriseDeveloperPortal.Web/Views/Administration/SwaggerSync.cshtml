@@ -10,81 +10,123 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<h5 class="mb-1">🔄 Swagger Synchronization</h5>
-<p class="text-muted small mb-3">Enter a Swagger/OpenAPI JSON URL to import and browse its operations.</p>
-
-<div class="card card-panel p-3 mb-3">
-    <form id="swaggerForm" novalidate>
-        <div class="row g-2 align-items-end">
-            <div class="col">
-                <label for="swaggerUrl" class="form-label text-muted small">Swagger JSON URL</label>
-                <input type="url" class="form-control bg-dark text-light border-secondary" id="swaggerUrl"
-                       required placeholder="https://api.example.com/swagger/v1/swagger.json"
-                       value="" />
-                <div class="invalid-feedback">Please enter a valid URL.</div>
-            </div>
-            <div class="col-auto">
-                <button type="submit" class="btn btn-primary">🔄 Load</button>
-            </div>
-        </div>
-    </form>
-</div>
-
-<div id="swaggerResults" class="d-none">
-    <div class="d-flex align-items-center justify-content-between mb-2">
-        <div>
-            <span class="fw-semibold" id="swaggerTitle"></span>
-            <span class="text-muted small ms-2" id="swaggerOpCount"></span>
-        </div>
-        <button class="btn btn-outline-secondary btn-sm" id="clearResultsBtn">✕ Clear</button>
-    </div>
-    <div class="card card-panel p-3">
-        <table id="swaggerTable" class="table table-dark table-striped table-hover w-100">
-            <thead>
-                <tr>
-                    <th style="width:80px">Method</th>
-                    <th>Path</th>
-                    <th>Operation ID</th>
-                    <th>Summary</th>
-                    <th class="text-center" style="width:70px">Params</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
+<div class="page-header">
+    <div>
+        <h5><i class="bi bi-arrow-repeat text-ep-accent me-2"></i>Swagger Synchronization</h5>
+        <p>Enter a Swagger / OpenAPI JSON endpoint URL to import and browse its operations.</p>
     </div>
 </div>
 
-<div id="swaggerEmpty" class="text-center text-muted py-5">
-    <div class="fs-1 mb-2">🔄</div>
-    <p>Enter a Swagger URL above and click <strong>Load</strong> to import operations.</p>
+<!-- URL input card -->
+<div class="ep-card mb-3">
+    <div class="ep-card-body">
+        <form id="swaggerForm" novalidate>
+            <div class="row g-2 align-items-end">
+                <div class="col">
+                    <label for="swaggerUrl" class="form-label">
+                        <i class="bi bi-link-45deg me-1"></i>Swagger JSON URL
+                    </label>
+                    <input type="url" class="form-control" id="swaggerUrl" required
+                           placeholder="https://api.example.com/swagger/v1/swagger.json"
+                           autocomplete="url" />
+                    <div class="invalid-feedback">Please enter a valid URL.</div>
+                    <div class="form-text">
+                        Supports OpenAPI 2 (Swagger) and OpenAPI 3 JSON endpoints.
+                        Example: <code>https://petstore3.swagger.io/api/v3/openapi.json</code>
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-ep-primary" id="loadSwaggerBtn">
+                        <i class="bi bi-cloud-download me-1"></i>Load
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Skeleton -->
+<div id="swaggerSkeleton" style="display:none">
+    <div class="ep-card mb-2">
+        <div class="ep-card-body">
+            <span class="skeleton skeleton-text w-50 d-block mb-2"></span>
+            <span class="skeleton skeleton-text w-25 d-block"></span>
+        </div>
+    </div>
+    <div class="ep-card">
+        <div class="ep-card-body">
+            @for (int i = 0; i < 6; i++)
+            {
+                <span class="skeleton skeleton-row d-block mb-2"></span>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Results -->
+<div id="swaggerResults" style="display:none">
+    <div class="ep-card">
+        <div class="ep-card-header">
+            <i class="bi bi-braces text-ep-accent"></i>
+            <div>
+                <h6 class="ep-card-title mb-0" id="swaggerTitle">API</h6>
+                <span class="text-ep-muted" style="font-size:0.78rem" id="swaggerOpCount"></span>
+            </div>
+            <button class="btn btn-ep-ghost btn-sm ms-auto" id="clearResultsBtn">
+                <i class="bi bi-x me-1"></i>Clear
+            </button>
+        </div>
+        <div class="ep-card-body p-0">
+            <table id="swaggerTable" class="table table-hover w-100 mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:90px">Method</th>
+                        <th>Path</th>
+                        <th>Operation ID</th>
+                        <th>Summary</th>
+                        <th class="text-center" style="width:70px">Params</th>
+                        <th class="text-center" style="width:56px">Copy</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Empty state -->
+<div id="swaggerEmpty" class="ep-empty-state mt-3">
+    <i class="bi bi-arrow-repeat empty-icon"></i>
+    <h6>Ready to import</h6>
+    <p>Enter a Swagger/OpenAPI URL above and click <strong>Load</strong> to browse operations.</p>
 </div>
 
 @section Scripts {
 <script>
 var swaggerDt;
 
-var methodBadge = {
-    GET:    'bg-success',
-    POST:   'bg-primary',
-    PUT:    'bg-warning text-dark',
-    PATCH:  'bg-info text-dark',
-    DELETE: 'bg-danger'
-};
-
 document.getElementById('swaggerForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     this.classList.add('was-validated');
     if (!this.checkValidity()) return;
 
-    var url = document.getElementById('swaggerUrl').value.trim();
+    var url  = document.getElementById('swaggerUrl').value.trim();
+    var btn  = document.getElementById('loadSwaggerBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
+
+    document.getElementById('swaggerEmpty').style.display = 'none';
+    document.getElementById('swaggerResults').style.display = 'none';
+    document.getElementById('swaggerSkeleton').style.display = 'block';
+
     try {
         var result = await adminFetch('/Administration/ReadSwagger', {
             method: 'POST',
             body: JSON.stringify({ url: url })
         });
 
-        document.getElementById('swaggerEmpty').classList.add('d-none');
-        document.getElementById('swaggerResults').classList.remove('d-none');
+        document.getElementById('swaggerSkeleton').style.display = 'none';
+        document.getElementById('swaggerResults').style.display = 'block';
         document.getElementById('swaggerTitle').textContent = result.title || 'API';
         document.getElementById('swaggerOpCount').textContent = result.operations.length + ' operation(s)';
 
@@ -94,28 +136,53 @@ document.getElementById('swaggerForm').addEventListener('submit', async function
             data: result.operations,
             columns: [
                 {
-                    data: 'method',
-                    render: m => '<span class="badge ' + (methodBadge[m] || 'bg-secondary') + '">' + escapeHtml(m) + '</span>'
+                    data: 'method', width: '90px',
+                    render: function (m) { return verbBadge(m); }
                 },
-                { data: 'path', render: p => '<code class="text-info">' + escapeHtml(p) + '</code>' },
-                { data: 'operationId', defaultContent: '<span class="text-muted">—</span>' },
-                { data: 'summary',     defaultContent: '<span class="text-muted">—</span>' },
-                { data: 'paramCount',  className: 'text-center' }
+                {
+                    data: 'path',
+                    render: function (p) { return '<code style="font-size:0.82rem">' + escapeHtml(p) + '</code>'; }
+                },
+                { data: 'operationId', defaultContent: '<span class="text-ep-muted">—</span>' },
+                { data: 'summary',     defaultContent: '<span class="text-ep-muted">—</span>' },
+                { data: 'paramCount',  className: 'text-center' },
+                {
+                    data: null, orderable: false, className: 'text-center', width: '56px',
+                    render: function (row) {
+                        return '<button class="btn btn-ep-ghost btn-icon copy-ep-btn" ' +
+                               'data-path="' + escapeHtml(row.path) + '" ' +
+                               'data-method="' + escapeHtml(row.method) + '" title="Copy path">' +
+                               '<i class="bi bi-clipboard"></i></button>';
+                    }
+                }
             ],
             order: [[1, 'asc']],
-            pageLength: 25
+            pageLength: 25,
+            language: {
+                emptyTable: '<div class="ep-empty-state py-3"><i class="bi bi-braces empty-icon fs-2 d-block mb-2"></i><p>No operations found.</p></div>'
+            }
         });
 
-        showToast('Loaded ' + result.operations.length + ' operation(s).', 'success');
+        showToast('Loaded ' + result.operations.length + ' operation(s) from ' + escapeHtml(result.title || 'API') + '.', 'success');
     } catch (err) {
+        document.getElementById('swaggerSkeleton').style.display = 'none';
+        document.getElementById('swaggerEmpty').style.display = 'block';
         showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-cloud-download me-1"></i>Load';
     }
 });
 
 document.getElementById('clearResultsBtn').addEventListener('click', function () {
-    document.getElementById('swaggerResults').classList.add('d-none');
-    document.getElementById('swaggerEmpty').classList.remove('d-none');
+    document.getElementById('swaggerResults').style.display = 'none';
+    document.getElementById('swaggerEmpty').style.display = 'block';
     if (swaggerDt) { swaggerDt.destroy(); swaggerDt = null; }
+});
+
+// Copy endpoint path
+$('#swaggerTable').on('click', '.copy-ep-btn', function () {
+    copyToClipboard(this.dataset.method + ' ' + this.dataset.path, 'Endpoint');
 });
 </script>
 }

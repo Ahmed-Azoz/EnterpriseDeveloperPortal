@@ -3,122 +3,231 @@
     ViewData["Title"] = "Dashboard";
 }
 
-<div class="row g-3">
-    <div class="col-12 col-lg-8">
-        <div class="row g-3">
-            <div class="col-6 col-md-3">
-                <div class="card card-panel p-3 text-center">
-                    <h6 class="text-muted">Projects</h6>
-                    <h2>@Model.NumberOfProjects</h2>
-                </div>
-            </div>
-            <div class="col-6 col-md-3">
-                <div class="card card-panel p-3 text-center">
-                    <h6 class="text-muted">APIs</h6>
-                    <h2>@Model.NumberOfApis</h2>
-                </div>
-            </div>
-            <div class="col-6 col-md-3">
-                <div class="card card-panel p-3 text-center">
-                    <h6 class="text-muted">Tables</h6>
-                    <h2>@Model.NumberOfTables</h2>
-                </div>
-            </div>
-            <div class="col-6 col-md-3">
-                <div class="card card-panel p-3 text-center">
-                    <h6 class="text-muted">Users</h6>
-                    <h2>@Model.NumberOfUsers</h2>
-                </div>
-            </div>
-
-            <div class="col-12">
-                <div class="card card-panel p-3">
-                    <h5>System Status</h5>
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="mb-2 text-muted">CPU</div>
-                            <div class="progress" style="height:18px">
-                                <div class="progress-bar bg-info" role="progressbar" style="width:@Model.SystemStatus.Cpu%">@Model.SystemStatus.Cpu%</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-2 text-muted">Memory</div>
-                            <div class="progress" style="height:18px">
-                                <div class="progress-bar bg-warning" role="progressbar" style="width:@Model.SystemStatus.Memory%">@Model.SystemStatus.Memory%</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-2 text-muted">Uptime</div>
-                            <div>@Model.SystemStatus.UptimeMinutes minutes</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12">
-                <div class="card card-panel p-3">
-                    <h5>Recent Activities</h5>
-                    <table class="table table-dark table-striped">
-                        <thead>
-                            <tr><th>Time</th><th>User</th><th>Event</th><th>Action</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach(var a in Model.RecentActivities)
-                            {
-                                <tr>
-                                    <td>@a.Timestamp.ToLocalTime().ToString("g")</td>
-                                    <td>@a.UserName</td>
-                                    <td>@a.EventType</td>
-                                    <td>@a.Action</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+<!-- Stat cards row -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-info">
+            <div class="stat-icon"><i class="bi bi-folder"></i></div>
+            <div class="stat-value">@Model.NumberOfProjects</div>
+            <div class="stat-label">Projects</div>
+            <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/projects" class="text-ep-muted text-decoration-none">View all</a></div>
         </div>
     </div>
-
-    <div class="col-12 col-lg-4">
-        <div class="card card-panel p-3 mb-3">
-            <h6>Quick Actions</h6>
-            <div class="d-grid gap-2">
-                <a class="btn btn-outline-light" href="/admin/settings">Settings</a>
-                <a class="btn btn-outline-light" href="/projects/create">New Project</a>
-                <a class="btn btn-outline-light" href="/explorer">Query Database</a>
-            </div>
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-success">
+            <div class="stat-icon"><i class="bi bi-braces"></i></div>
+            <div class="stat-value">@Model.NumberOfApis</div>
+            <div class="stat-label">APIs</div>
+            <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/apiexplorer" class="text-ep-muted text-decoration-none">Explore</a></div>
         </div>
-
-        <div class="card card-panel p-3 mb-3">
-            <h6>Recent Projects</h6>
-            <ul class="list-unstyled mb-0">
-                @foreach(var p in Model.RecentProjects)
-                {
-                    <li class="py-2 border-bottom"><a class="text-decoration-none" href="/projects/@p.Id">@p.Name</a><div class="small text-muted">@p.Description</div></li>
-                }
-            </ul>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-warning">
+            <div class="stat-icon"><i class="bi bi-table"></i></div>
+            <div class="stat-value">@Model.NumberOfTables</div>
+            <div class="stat-label">Tables</div>
+            <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/explorer" class="text-ep-muted text-decoration-none">Query data</a></div>
         </div>
-
-        <div class="card card-panel p-3">
-            <h6>Latest Audit Logs</h6>
-            <table class="table table-dark table-sm mb-0">
-                <tbody>
-                    @foreach(var a in Model.RecentActivities.Take(5))
-                    {
-                        <tr><td class="small text-muted">@a.Timestamp.ToLocalTime().ToShortTimeString()</td><td>@a.EventType</td></tr>
-                    }
-                </tbody>
-            </table>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-danger">
+            <div class="stat-icon"><i class="bi bi-people"></i></div>
+            <div class="stat-value">@Model.NumberOfUsers</div>
+            <div class="stat-label">Users</div>
+            <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/permissions" class="text-ep-muted text-decoration-none">Permissions</a></div>
         </div>
     </div>
 </div>
 
-@section Scripts{
-    <script>
-        // AJAX load metrics
-        fetch('/Dashboard/Metrics').then(r => r.json()).then(js => {
-            console.log('metrics', js);
-            // future: update cards dynamically
-        }).catch(() => {});
-    </script>
-}
+<div class="row g-3">
+    <!-- Left column (8/12) -->
+    <div class="col-12 col-lg-8">
+
+        <!-- System Status -->
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-activity text-ep-accent"></i>
+                <h6 class="ep-card-title">System Status</h6>
+                <a href="/Administration/SystemHealth" class="ms-auto ep-badge ep-badge-accent text-decoration-none" style="font-size:0.72rem">
+                    Full Report <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="ep-card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-ep-secondary" style="font-size:0.825rem">CPU</span>
+                            <span class="fw-semibold" style="font-size:0.825rem">@Model.SystemStatus.Cpu%</span>
+                        </div>
+                        <div class="progress" style="height:6px">
+                            <div class="progress-bar @(Model.SystemStatus.Cpu > 80 ? "bg-danger" : Model.SystemStatus.Cpu > 60 ? "bg-warning" : "bg-success")"
+                                 role="progressbar"
+                                 style="width:@Model.SystemStatus.Cpu%"
+                                 aria-valuenow="@Model.SystemStatus.Cpu" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-ep-secondary" style="font-size:0.825rem">Memory</span>
+                            <span class="fw-semibold" style="font-size:0.825rem">@Model.SystemStatus.Memory%</span>
+                        </div>
+                        <div class="progress" style="height:6px">
+                            <div class="progress-bar @(Model.SystemStatus.Memory > 85 ? "bg-danger" : Model.SystemStatus.Memory > 70 ? "bg-warning" : "bg-info")"
+                                 role="progressbar"
+                                 style="width:@Model.SystemStatus.Memory%"
+                                 aria-valuenow="@Model.SystemStatus.Memory" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-ep-secondary" style="font-size:0.825rem">Uptime</span>
+                            <span class="fw-semibold" style="font-size:0.825rem">@Model.SystemStatus.UptimeMinutes min</span>
+                        </div>
+                        <div class="progress" style="height:6px">
+                            <div class="progress-bar bg-success" role="progressbar" style="width:100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-clock-history text-ep-accent"></i>
+                <h6 class="ep-card-title">Recent Activity</h6>
+                <a href="/audit" class="ms-auto ep-badge ep-badge-accent text-decoration-none" style="font-size:0.72rem">
+                    Audit Log <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="ep-card-body p-0">
+                @if (Model.RecentActivities.Any())
+                {
+                    <ul class="ep-timeline px-3 py-2">
+                        @foreach (var a in Model.RecentActivities)
+                        {
+                            <li class="ep-timeline-item">
+                                <div class="ep-timeline-dot">
+                                    <i class="bi bi-activity text-ep-accent"></i>
+                                </div>
+                                <div class="flex-grow-1 min-width-0">
+                                    <div style="font-size:0.875rem">
+                                        <span class="fw-500">@a.UserName</span>
+                                        <span class="text-ep-muted mx-1">·</span>
+                                        <span class="ep-badge ep-badge-neutral">@a.EventType</span>
+                                    </div>
+                                    <div class="text-ep-muted" style="font-size:0.78rem">@a.Action</div>
+                                </div>
+                                <div class="ep-timeline-time">@a.Timestamp.ToLocalTime().ToString("HH:mm")</div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="ep-empty-state py-3">
+                        <i class="bi bi-clock-history empty-icon fs-2 d-block mb-2"></i>
+                        <p>No recent activity recorded.</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Right column (4/12) -->
+    <div class="col-12 col-lg-4">
+
+        <!-- Quick Actions -->
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-lightning-fill text-ep-accent"></i>
+                <h6 class="ep-card-title">Quick Actions</h6>
+            </div>
+            <div class="ep-card-body">
+                <div class="d-grid gap-2">
+                    <a href="/Administration/SystemSettings" class="btn btn-ep-ghost text-start d-flex align-items-center gap-2">
+                        <i class="bi bi-sliders text-ep-accent"></i>System Settings
+                    </a>
+                    <a href="/projects" class="btn btn-ep-ghost text-start d-flex align-items-center gap-2">
+                        <i class="bi bi-folder-plus text-ep-accent"></i>Manage Projects
+                    </a>
+                    <a href="/explorer" class="btn btn-ep-ghost text-start d-flex align-items-center gap-2">
+                        <i class="bi bi-search text-ep-accent"></i>Query Database
+                    </a>
+                    <a href="/Administration/SystemHealth" class="btn btn-ep-ghost text-start d-flex align-items-center gap-2">
+                        <i class="bi bi-heart-pulse text-ep-accent"></i>Check Health
+                    </a>
+                    <a href="/Administration/SystemLogs" class="btn btn-ep-ghost text-start d-flex align-items-center gap-2">
+                        <i class="bi bi-journal-text text-ep-accent"></i>Browse Logs
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Projects -->
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-folder text-ep-accent"></i>
+                <h6 class="ep-card-title">Recent Projects</h6>
+                <a href="/projects" class="ms-auto ep-badge ep-badge-accent text-decoration-none" style="font-size:0.72rem">
+                    All <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="ep-card-body p-0">
+                @if (Model.RecentProjects.Any())
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var p in Model.RecentProjects)
+                        {
+                            <li class="px-3 py-2 border-bottom border-ep d-flex align-items-center gap-2">
+                                <div class="ep-avatar" style="width:28px;height:28px;font-size:0.7rem;border-radius:0.375rem;flex-shrink:0">
+                                    @(p.Name.Length > 0 ? p.Name[0].ToString().ToUpper() : "P")
+                                </div>
+                                <div style="min-width:0">
+                                    <a href="/projects/@p.Id" class="text-decoration-none fw-500 d-block text-truncate" style="font-size:0.875rem">@p.Name</a>
+                                    @if (!string.IsNullOrEmpty(p.Description))
+                                    {
+                                        <div class="text-ep-muted text-truncate" style="font-size:0.78rem">@p.Description</div>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="text-ep-muted text-center py-3" style="font-size:0.875rem">No projects yet.</div>
+                }
+            </div>
+        </div>
+
+        <!-- Audit snapshot -->
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-clipboard-check text-ep-accent"></i>
+                <h6 class="ep-card-title">Latest Audit</h6>
+                <a href="/audit" class="ms-auto ep-badge ep-badge-accent text-decoration-none" style="font-size:0.72rem">
+                    Full Log <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="ep-card-body p-0">
+                @if (Model.RecentActivities.Any())
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var a in Model.RecentActivities.Take(5))
+                        {
+                            <li class="px-3 py-2 d-flex align-items-center gap-2 border-bottom border-ep">
+                                <span class="text-ep-muted" style="font-size:0.75rem;white-space:nowrap">@a.Timestamp.ToLocalTime().ToShortTimeString()</span>
+                                <span class="ep-badge ep-badge-neutral text-truncate">@a.EventType</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="text-ep-muted text-center py-3" style="font-size:0.875rem">No audit entries.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

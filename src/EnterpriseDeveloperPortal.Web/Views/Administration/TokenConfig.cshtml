@@ -2,6 +2,9 @@
 @{
     ViewData["Title"] = "Token Configuration";
     ViewData["AdminActivePage"] = "TokenConfig";
+    var expiryH = Math.Floor(Model.ExpiryMinutes / 60.0);
+    var expiryM = Model.ExpiryMinutes % 60;
+    var secretOk = Model.SecretLength >= 32;
 }
 
 @section Breadcrumb {
@@ -11,99 +14,159 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<h5 class="mb-1">🔑 Token Configuration</h5>
-<p class="text-muted small mb-3">
-    Current JWT Bearer authentication settings. The signing secret is never displayed — manage it via
-    environment variables or Replit Secrets.
-</p>
+<div class="page-header">
+    <div>
+        <h5><i class="bi bi-key-fill text-ep-accent me-2"></i>Token Configuration</h5>
+        <p>Current JWT Bearer authentication settings. The signing secret is never displayed.</p>
+    </div>
+</div>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-6 col-xl-3">
-        <div class="admin-stat-card text-center">
+<!-- Stat cards row -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="ep-stat-card stat-info">
+            <div class="stat-icon"><i class="bi bi-building"></i></div>
+            <div class="stat-value fs-5" style="word-break:break-all">@Model.Issuer</div>
             <div class="stat-label">Issuer</div>
-            <div class="stat-value fs-5 mt-1">@Model.Issuer</div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
-        <div class="admin-stat-card text-center">
+    <div class="col-sm-6 col-xl-3">
+        <div class="ep-stat-card">
+            <div class="stat-icon"><i class="bi bi-people"></i></div>
+            <div class="stat-value fs-5" style="word-break:break-all">@Model.Audience</div>
             <div class="stat-label">Audience</div>
-            <div class="stat-value fs-5 mt-1">@Model.Audience</div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
-        <div class="admin-stat-card text-center">
+    <div class="col-sm-6 col-xl-3">
+        <div class="ep-stat-card stat-warning">
+            <div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
+            <div class="stat-value">@Model.ExpiryMinutes<small class="text-ep-muted" style="font-size:1rem">m</small></div>
             <div class="stat-label">Token Expiry</div>
-            <div class="stat-value mt-1">@Model.ExpiryMinutes <small class="text-muted" style="font-size:.8rem">min</small></div>
-            <div class="small text-muted mt-1">≈ @(Math.Round(Model.ExpiryMinutes / 60.0, 1)) hour(s)</div>
+            <div class="stat-trend">
+                @if (expiryH > 0) { <span>@expiryH h @expiryM m</span> }
+                else { <span>@expiryM minutes</span> }
+            </div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
-        <div class="admin-stat-card text-center">
+    <div class="col-sm-6 col-xl-3">
+        <div class="ep-stat-card @(secretOk ? "stat-success" : "stat-danger")">
+            <div class="stat-icon">
+                <i class="bi @(secretOk ? "bi-shield-check" : "bi-shield-x")"></i>
+            </div>
+            <div class="stat-value fs-4">
+                @Model.SecretLength
+                <small class="text-ep-muted" style="font-size:1rem">chars</small>
+            </div>
             <div class="stat-label">Secret Length</div>
-            <div class="stat-value mt-1">
-                @if (Model.SecretLength >= 32)
+            <div class="stat-trend">
+                @if (secretOk)
                 {
-                    <span class="text-success">@Model.SecretLength chars ✓</span>
+                    <span class="text-ep-success"><i class="bi bi-check-circle me-1"></i>Meets 32-char minimum</span>
                 }
                 else
                 {
-                    <span class="text-danger">@Model.SecretLength chars ✗</span>
+                    <span class="text-ep-danger"><i class="bi bi-x-circle me-1"></i>Below 32-char minimum</span>
                 }
             </div>
-            <div class="small text-muted mt-1">Min required: 32</div>
         </div>
     </div>
 </div>
 
-<div class="card card-panel p-3 mb-3">
-    <h6 class="mb-3">Configuration Details</h6>
-    <table class="table table-dark table-sm mb-0">
-        <tbody>
-            <tr>
-                <td class="text-muted" style="width:220px">Issuer</td>
-                <td><code>@Model.Issuer</code></td>
-            </tr>
-            <tr>
-                <td class="text-muted">Audience</td>
-                <td><code>@Model.Audience</code></td>
-            </tr>
-            <tr>
-                <td class="text-muted">Token Lifetime</td>
-                <td><code>@Model.ExpiryMinutes minutes</code></td>
-            </tr>
-            <tr>
-                <td class="text-muted">Signing Secret</td>
-                <td>
-                    <span class="badge bg-secondary">***masked***</span>
-                    <span class="text-muted small ms-2">(@Model.SecretLength chars)</span>
-                </td>
-            </tr>
-            <tr>
-                <td class="text-muted">Secret Source</td>
-                <td>
-                    @if (Model.SecretSource.Contains("Environment"))
-                    {
-                        <span class="badge badge-healthy">@Model.SecretSource</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-warning text-dark">@Model.SecretSource</span>
-                    }
-                </td>
-            </tr>
-            <tr>
-                <td class="text-muted">Algorithm</td>
-                <td><code>HMACSHA256 (HS256)</code></td>
-            </tr>
-        </tbody>
-    </table>
+<!-- Token lifetime visualisation -->
+<div class="ep-card mb-3">
+    <div class="ep-card-header">
+        <i class="bi bi-hourglass text-ep-accent"></i>
+        <h6 class="ep-card-title">Token Lifetime</h6>
+    </div>
+    <div class="ep-card-body">
+        <div class="d-flex justify-content-between mb-1">
+            <span class="text-ep-secondary" style="font-size:0.825rem">0 min (issued)</span>
+            <span class="text-ep-secondary" style="font-size:0.825rem">@Model.ExpiryMinutes min (expires)</span>
+        </div>
+        <div class="progress" style="height:8px">
+            @{
+                var pct = Math.Min(100, (int)(100.0 * Model.ExpiryMinutes / (24 * 60)));
+                var barCls = Model.ExpiryMinutes <= 15 ? "bg-danger" : Model.ExpiryMinutes <= 60 ? "bg-warning" : "bg-success";
+            }
+            <div class="progress-bar @barCls" role="progressbar" style="width:@pct%" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <div class="text-ep-muted mt-1" style="font-size:0.78rem">
+            @if (expiryH > 0)
+            {
+                <span>@expiryH hour(s) @expiryM min &mdash; </span>
+            }
+            @(pct)% of a 24-hour day
+        </div>
+    </div>
 </div>
 
-<div class="alert" style="background:rgba(0,120,212,.12);border:1px solid rgba(0,120,212,.3);border-radius:.5rem">
-    <strong>🔒 Security reminder</strong><br />
-    <span class="small text-muted">
-        Set <code>Jwt__Secret</code> as a Replit Secret or environment variable — never in
-        <code>appsettings.json</code>. The application will refuse to start if the secret is missing or shorter
-        than 32 characters.
-    </span>
+<!-- Config details table -->
+<div class="ep-card mb-3">
+    <div class="ep-card-header">
+        <i class="bi bi-table text-ep-accent"></i>
+        <h6 class="ep-card-title">Configuration Details</h6>
+    </div>
+    <div class="ep-card-body p-0">
+        <table class="table table-hover w-100 mb-0">
+            <tbody>
+                <tr>
+                    <td class="text-ep-secondary fw-500 ps-3" style="width:220px">Issuer</td>
+                    <td><code>@Model.Issuer</code></td>
+                    <td class="text-end pe-3">
+                        <button class="btn btn-ep-ghost btn-icon" onclick="copyToClipboard('@Model.Issuer', 'Issuer')" title="Copy">
+                            <i class="bi bi-clipboard"></i>
+                        </button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="text-ep-secondary fw-500 ps-3">Audience</td>
+                    <td><code>@Model.Audience</code></td>
+                    <td class="text-end pe-3">
+                        <button class="btn btn-ep-ghost btn-icon" onclick="copyToClipboard('@Model.Audience', 'Audience')" title="Copy">
+                            <i class="bi bi-clipboard"></i>
+                        </button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="text-ep-secondary fw-500 ps-3">Token Lifetime</td>
+                    <td><code>@Model.ExpiryMinutes minutes</code></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-ep-secondary fw-500 ps-3">Signing Secret</td>
+                    <td>
+                        <span class="ep-badge ep-badge-neutral">***masked***</span>
+                        <span class="text-ep-muted ms-2" style="font-size:0.8rem">(@Model.SecretLength chars)</span>
+                    </td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-ep-secondary fw-500 ps-3">Secret Source</td>
+                    <td>
+                        @if (Model.SecretSource.Contains("Environment", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="ep-badge ep-badge-success"><i class="bi bi-check-circle me-1"></i>@Model.SecretSource</span>
+                        }
+                        else
+                        {
+                            <span class="ep-badge ep-badge-warning"><i class="bi bi-exclamation-triangle me-1"></i>@Model.SecretSource</span>
+                        }
+                    </td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-ep-secondary fw-500 ps-3">Algorithm</td>
+                    <td><code>HMACSHA256 (HS256)</code></td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="alert alert-info">
+    <i class="bi bi-shield-lock me-2"></i>
+    <strong>Security reminder:</strong>
+    Set <code>Jwt__Secret</code> as an environment variable or Replit Secret — never in <code>appsettings.json</code>.
+    The application will refuse to start if the secret is missing or shorter than 32 characters.
 </div>

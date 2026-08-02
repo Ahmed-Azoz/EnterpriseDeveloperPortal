@@ -1,19 +1,41 @@
+@* Administration module tab navigation *@
 @{
-    var active = ViewData["AdminActivePage"]?.ToString() ?? "";
-    Func<string, string> cls = p => active == p ? "active" : "";
+    var activePage = ViewData["AdminActivePage"] as string ?? "";
+    bool IsAdminPage(string name) => activePage.Equals(name, StringComparison.OrdinalIgnoreCase);
 }
-<div class="overflow-auto mb-3">
-    <ul class="nav nav-pills flex-nowrap admin-nav pb-1" style="gap:.25rem">
-        <li class="nav-item"><a class="nav-link @cls("Index")"           href="/Administration">🏠 Hub</a></li>
-        <li class="nav-item"><a class="nav-link @cls("SystemSettings")"  href="/Administration/SystemSettings">⚙️ Settings</a></li>
-        <li class="nav-item"><a class="nav-link @cls("FeatureFlags")"    href="/Administration/FeatureFlags">🚩 Flags</a></li>
-        <li class="nav-item"><a class="nav-link @cls("SwaggerSync")"     href="/Administration/SwaggerSync">🔄 Swagger</a></li>
-        <li class="nav-item"><a class="nav-link @cls("ProjectSettings")" href="/Administration/ProjectSettings">📂 Projects</a></li>
-        <li class="nav-item"><a class="nav-link @cls("TokenConfig")"     href="/Administration/TokenConfig">🔑 Tokens</a></li>
-        <li class="nav-item"><a class="nav-link @cls("SystemHealth")"    href="/Administration/SystemHealth">❤️ Health</a></li>
-        <li class="nav-item"><a class="nav-link @cls("SystemLogs")"      href="/Administration/SystemLogs">📋 Logs</a></li>
-        <li class="nav-item"><a class="nav-link @cls("BackgroundJobs")"  href="/Administration/BackgroundJobs">⏱️ Jobs</a></li>
-        <li class="nav-item"><a class="nav-link @cls("CacheManagement")" href="/Administration/CacheManagement">💾 Cache</a></li>
-        <li class="nav-item"><a class="nav-link @cls("AppConfig")"       href="/Administration/AppConfig">📄 Config</a></li>
-    </ul>
-</div>
+
+<nav class="admin-module-nav" aria-label="Administration sections">
+    <a href="/Administration" class="nav-link @(IsAdminPage("Index") ? "active" : "")" aria-current="@(IsAdminPage("Index") ? "page" : "false")">
+        <i class="bi bi-grid-3x3-gap"></i> Overview
+    </a>
+    <a href="/Administration/SystemSettings" class="nav-link @(IsAdminPage("SystemSettings") ? "active" : "")">
+        <i class="bi bi-sliders"></i> Settings
+    </a>
+    <a href="/Administration/FeatureFlags" class="nav-link @(IsAdminPage("FeatureFlags") ? "active" : "")">
+        <i class="bi bi-toggle-on"></i> Feature Flags
+    </a>
+    <a href="/Administration/SwaggerSync" class="nav-link @(IsAdminPage("SwaggerSync") ? "active" : "")">
+        <i class="bi bi-arrow-repeat"></i> Swagger Sync
+    </a>
+    <a href="/Administration/ProjectSettings" class="nav-link @(IsAdminPage("ProjectSettings") ? "active" : "")">
+        <i class="bi bi-folder2-open"></i> Projects
+    </a>
+    <a href="/Administration/TokenConfig" class="nav-link @(IsAdminPage("TokenConfig") ? "active" : "")">
+        <i class="bi bi-key-fill"></i> Token Config
+    </a>
+    <a href="/Administration/SystemHealth" class="nav-link @(IsAdminPage("SystemHealth") ? "active" : "")">
+        <i class="bi bi-heart-pulse"></i> Health
+    </a>
+    <a href="/Administration/SystemLogs" class="nav-link @(IsAdminPage("SystemLogs") ? "active" : "")">
+        <i class="bi bi-journal-text"></i> Logs
+    </a>
+    <a href="/Administration/BackgroundJobs" class="nav-link @(IsAdminPage("BackgroundJobs") ? "active" : "")">
+        <i class="bi bi-clock-history"></i> Jobs
+    </a>
+    <a href="/Administration/CacheManagement" class="nav-link @(IsAdminPage("CacheManagement") ? "active" : "")">
+        <i class="bi bi-database"></i> Cache
+    </a>
+    <a href="/Administration/AppConfig" class="nav-link @(IsAdminPage("AppConfig") ? "active" : "")">
+        <i class="bi bi-file-earmark-code"></i> Config
+    </a>
+</nav>

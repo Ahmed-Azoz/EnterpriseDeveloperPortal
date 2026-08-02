@@ -1,113 +1,185 @@
-@* Sidebar partial *@
+@* Sidebar navigation *@
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 @{
     var path = HttpContextAccessor.HttpContext?.Request.Path.Value ?? "";
     bool IsActive(string prefix) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     bool IsAdminActive = IsActive("/administration");
+    bool IsExact(string p) => string.Equals(path, p, StringComparison.OrdinalIgnoreCase);
 }
 
-<nav class="sidebar d-flex flex-column p-2">
-    <div class="px-2 py-3 d-flex align-items-center">
-        <a class="header-brand ms-1" href="/">EnterprisePortal</a>
+<nav class="ep-sidebar" id="epSidebar" aria-label="Main navigation">
+
+    <!-- Brand -->
+    <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">
+            <i class="bi bi-layers"></i>
+        </div>
+        <span class="brand-text">EnterprisePortal</span>
+        <!-- Desktop collapse toggle -->
+        <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarCollapseBtn" title="Collapse sidebar" aria-label="Toggle sidebar">
+            <i class="bi bi-chevron-left"></i>
+        </button>
     </div>
 
-    <ul class="nav nav-pills flex-column mb-auto">
-        <li class="nav-item">
-            <a href="/" class="nav-link @(IsActive("/dashboard") || path == "/" ? "active" : "") d-flex align-items-center py-2 px-3">
-                <span class="nav-icon me-3">🏠</span>
-                <span class="nav-text">Dashboard</span>
-            </a>
-        </li>
-        <li><hr class="dropdown-divider" /></li>
+    <!-- Navigation -->
+    <div class="sidebar-nav">
+        <ul class="nav flex-column" role="list">
 
-        @* Administration *@
-        <li class="nav-item">
-            <a href="/Administration"
-               class="nav-link @(IsAdminActive ? "active" : "") d-flex align-items-center py-2 px-3"
-               data-bs-toggle="collapse" data-bs-target="#adminSubMenu" aria-expanded="@(IsAdminActive ? "true" : "false")">
-                <span class="nav-icon me-3">⚙️</span>
-                <span class="nav-text">Administration</span>
-                <span class="ms-auto nav-text small">@(IsAdminActive ? "▲" : "▼")</span>
-            </a>
-        </li>
-        <div class="collapse @(IsAdminActive ? "show" : "")" id="adminSubMenu">
-            <ul class="nav nav-pills flex-column ps-3">
-                <li class="nav-item">
-                    <a href="/Administration/SystemSettings" class="nav-link @(IsActive("/administration/systemsettings") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">⚙️</span><span class="nav-text">System Settings</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/FeatureFlags" class="nav-link @(IsActive("/administration/featureflags") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">🚩</span><span class="nav-text">Feature Flags</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/SwaggerSync" class="nav-link @(IsActive("/administration/swaggersync") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">🔄</span><span class="nav-text">Swagger Sync</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/ProjectSettings" class="nav-link @(IsActive("/administration/projectsettings") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">📂</span><span class="nav-text">Project Settings</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/TokenConfig" class="nav-link @(IsActive("/administration/tokenconfig") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">🔑</span><span class="nav-text">Token Config</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/SystemHealth" class="nav-link @(IsActive("/administration/systemhealth") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">❤️</span><span class="nav-text">System Health</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/SystemLogs" class="nav-link @(IsActive("/administration/systemlogs") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">📋</span><span class="nav-text">System Logs</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/BackgroundJobs" class="nav-link @(IsActive("/administration/backgroundjobs") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">⏱️</span><span class="nav-text">Background Jobs</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/CacheManagement" class="nav-link @(IsActive("/administration/cachemanagement") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">💾</span><span class="nav-text">Cache</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/Administration/AppConfig" class="nav-link @(IsActive("/administration/appconfig") ? "active" : "") d-flex align-items-center py-1 px-3 small">
-                        <span class="nav-icon me-2">📄</span><span class="nav-text">App Config</span>
-                    </a>
-                </li>
-            </ul>
-        </div>
+            <!-- Dashboard -->
+            <li class="nav-item">
+                <a href="/"
+                   class="nav-link @(IsActive("/dashboard") || IsExact("/") ? "active" : "")"
+                   aria-current="@(IsActive("/dashboard") || IsExact("/") ? "page" : "false")">
+                    <i class="bi bi-speedometer2 nav-icon"></i>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+            </li>
 
-        <li><hr class="dropdown-divider" /></li>
-        <li class="nav-item">
-            <a href="/explorer" class="nav-link @(IsActive("/explorer") ? "active" : "") d-flex align-items-center py-2 px-3">
-                <span class="nav-icon me-3">🔍</span>
-                <span class="nav-text">Explorer</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="/projects" class="nav-link @(IsActive("/projects") ? "active" : "") d-flex align-items-center py-2 px-3">
-                <span class="nav-icon me-3">📁</span>
-                <span class="nav-text">Projects</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="/audit" class="nav-link @(IsActive("/audit") ? "active" : "") d-flex align-items-center py-2 px-3">
-                <span class="nav-icon me-3">📝</span>
-                <span class="nav-text">Audit</span>
-            </a>
-        </li>
+            <li class="nav-item">
+                <span class="nav-section-label">Management</span>
+            </li>
 
-        <li class="mt-auto">
-            <hr />
-            <div class="px-3 py-2 text-muted small">v1.0 • © @DateTime.UtcNow.Year</div>
-        </li>
-    </ul>
+            <!-- Administration (expandable) -->
+            <li class="nav-item">
+                <a href="#adminSubMenu"
+                   class="nav-link @(IsAdminActive ? "active" : "")"
+                   data-bs-toggle="collapse"
+                   aria-expanded="@(IsAdminActive ? "true" : "false")"
+                   aria-controls="adminSubMenu">
+                    <i class="bi bi-gear-fill nav-icon"></i>
+                    <span class="nav-text">Administration</span>
+                    <i class="bi bi-chevron-down nav-chevron ms-auto"></i>
+                </a>
+                <div class="collapse @(IsAdminActive ? "show" : "")" id="adminSubMenu">
+                    <ul class="sub-menu" role="list">
+                        <li class="nav-item">
+                            <a href="/Administration/SystemSettings"
+                               class="nav-link @(IsActive("/administration/systemsettings") ? "active" : "")">
+                                <i class="bi bi-sliders nav-icon"></i>
+                                <span class="nav-text">System Settings</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/FeatureFlags"
+                               class="nav-link @(IsActive("/administration/featureflags") ? "active" : "")">
+                                <i class="bi bi-toggle-on nav-icon"></i>
+                                <span class="nav-text">Feature Flags</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/SwaggerSync"
+                               class="nav-link @(IsActive("/administration/swaggersync") ? "active" : "")">
+                                <i class="bi bi-arrow-repeat nav-icon"></i>
+                                <span class="nav-text">Swagger Sync</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/ProjectSettings"
+                               class="nav-link @(IsActive("/administration/projectsettings") ? "active" : "")">
+                                <i class="bi bi-folder2-open nav-icon"></i>
+                                <span class="nav-text">Project Settings</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/TokenConfig"
+                               class="nav-link @(IsActive("/administration/tokenconfig") ? "active" : "")">
+                                <i class="bi bi-key-fill nav-icon"></i>
+                                <span class="nav-text">Token Config</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/SystemHealth"
+                               class="nav-link @(IsActive("/administration/systemhealth") ? "active" : "")">
+                                <i class="bi bi-heart-pulse nav-icon"></i>
+                                <span class="nav-text">System Health</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/SystemLogs"
+                               class="nav-link @(IsActive("/administration/systemlogs") ? "active" : "")">
+                                <i class="bi bi-journal-text nav-icon"></i>
+                                <span class="nav-text">System Logs</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/BackgroundJobs"
+                               class="nav-link @(IsActive("/administration/backgroundjobs") ? "active" : "")">
+                                <i class="bi bi-clock-history nav-icon"></i>
+                                <span class="nav-text">Background Jobs</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/CacheManagement"
+                               class="nav-link @(IsActive("/administration/cachemanagement") ? "active" : "")">
+                                <i class="bi bi-database nav-icon"></i>
+                                <span class="nav-text">Cache</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/Administration/AppConfig"
+                               class="nav-link @(IsActive("/administration/appconfig") ? "active" : "")">
+                                <i class="bi bi-file-earmark-code nav-icon"></i>
+                                <span class="nav-text">App Config</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </li>
+
+            <!-- Projects -->
+            <li class="nav-item">
+                <a href="/projects"
+                   class="nav-link @(IsActive("/projects") ? "active" : "")">
+                    <i class="bi bi-folder nav-icon"></i>
+                    <span class="nav-text">Projects</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <span class="nav-section-label">Tools</span>
+            </li>
+
+            <!-- Explorer -->
+            <li class="nav-item">
+                <a href="/explorer"
+                   class="nav-link @(IsActive("/explorer") ? "active" : "")">
+                    <i class="bi bi-search nav-icon"></i>
+                    <span class="nav-text">Explorer</span>
+                </a>
+            </li>
+
+            <!-- API Explorer -->
+            <li class="nav-item">
+                <a href="/apiexplorer"
+                   class="nav-link @(IsActive("/apiexplorer") ? "active" : "")">
+                    <i class="bi bi-braces nav-icon"></i>
+                    <span class="nav-text">API Explorer</span>
+                </a>
+            </li>
+
+            <!-- Audit -->
+            <li class="nav-item">
+                <a href="/audit"
+                   class="nav-link @(IsActive("/audit") ? "active" : "")">
+                    <i class="bi bi-clipboard-check nav-icon"></i>
+                    <span class="nav-text">Audit</span>
+                </a>
+            </li>
+
+            <!-- Permissions -->
+            <li class="nav-item">
+                <a href="/permissions"
+                   class="nav-link @(IsActive("/permissions") ? "active" : "")">
+                    <i class="bi bi-shield-lock nav-icon"></i>
+                    <span class="nav-text">Permissions</span>
+                </a>
+            </li>
+
+        </ul>
+    </div>
+
+    <!-- Footer -->
+    <div class="sidebar-footer">
+        <span class="nav-text">v1.0 &bull; &copy; @DateTime.UtcNow.Year</span>
+    </div>
 </nav>

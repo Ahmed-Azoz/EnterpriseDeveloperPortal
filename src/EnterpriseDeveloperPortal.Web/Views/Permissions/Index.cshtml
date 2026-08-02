@@ -2,53 +2,205 @@
     ViewData["Title"] = "Permissions";
 }
 
-<div class="row">
+@section Breadcrumb {
+    <li class="breadcrumb-item active">Permissions</li>
+}
+
+<div class="page-header">
+    <div>
+        <h5><i class="bi bi-shield-lock text-ep-accent me-2"></i>Permissions</h5>
+        <p>Manage roles and resource permissions per project.</p>
+    </div>
+    <button class="btn btn-ep-primary btn-sm" id="btnNewRole">
+        <i class="bi bi-plus-lg me-1"></i>New Role
+    </button>
+</div>
+
+<div class="row g-3">
+    <!-- Left: project tree + roles -->
     <div class="col-md-3">
-        <div class="card card-panel p-3">
-            <h6>Projects</h6>
-            <input class="form-control mb-2" id="projSearch" placeholder="Search..." />
-            <ul id="projTree" class="list-unstyled">
-                @foreach(var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>)){
-                    <li data-id="@p.Id"><a href="#" class="proj-link">@p.Name</a></li>
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-folder text-ep-accent"></i>
+                <h6 class="ep-card-title">Projects</h6>
+            </div>
+            <div class="ep-card-body">
+                <div class="mb-2">
+                    <input class="form-control form-control-sm" id="projSearch" placeholder="Search projects…" />
+                </div>
+                <ul id="projTree" class="list-unstyled mb-0">
+                    @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Domain.Entities.Project>()))
+                    {
+                        <li class="proj-item" data-id="@p.Id">
+                            <a href="#" class="proj-link d-flex align-items-center gap-2 py-2 px-1 text-decoration-none text-ep-secondary rounded"
+                               style="transition:background 0.1s">
+                                <i class="bi bi-folder text-ep-accent" style="font-size:0.85rem"></i>
+                                <span style="font-size:0.875rem">@p.Name</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                @if (!(ViewBag.Projects is IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>) ||
+                     !(ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>).Any())
+                {
+                    <div class="text-ep-muted text-center py-2" style="font-size:0.875rem">No projects found.</div>
                 }
-            </ul>
+            </div>
         </div>
 
-        <div class="card card-panel p-3 mt-3">
-            <h6>Roles</h6>
-            <div id="rolesList"></div>
-            <button class="btn btn-sm btn-outline-light mt-2" id="btnNewRole">New Role</button>
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-person-badge text-ep-accent"></i>
+                <h6 class="ep-card-title">Roles</h6>
+            </div>
+            <div class="ep-card-body p-0" id="rolesList">
+                <div class="ep-empty-state py-3">
+                    <i class="bi bi-person-badge empty-icon fs-2 d-block mb-2"></i>
+                    <p>Loading roles…</p>
+                </div>
+            </div>
         </div>
     </div>
 
+    <!-- Right: permissions grid -->
     <div class="col-md-9">
-        <div class="card card-panel p-3">
-            <h5>Permissions for <span id="projectName">(select project)</span></h5>
-            <div class="mb-2 d-flex gap-2">
-                <input id="permSearch" class="form-control" placeholder="Search permissions" />
-                <select id="permFilter" class="form-select" style="width:200px"><option value="all">All</option><option value="api">API</option><option value="db">DB</option></select>
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-grid-3x3 text-ep-accent"></i>
+                <h6 class="ep-card-title">
+                    Permissions for: <span id="projectName" class="text-ep-secondary fw-400">(select a project)</span>
+                </h6>
             </div>
-
-            <div id="permTree"></div>
-            <nav><ul class="pagination" id="permPager"></ul></nav>
+            <div class="ep-card-body pb-2">
+                <div class="d-flex gap-2 mb-3">
+                    <input id="permSearch" class="form-control form-control-sm" placeholder="Search permissions…" style="max-width:260px" />
+                    <select id="permFilter" class="form-select form-select-sm" style="max-width:140px">
+                        <option value="all">All types</option>
+                        <option value="api">API</option>
+                        <option value="db">Database</option>
+                    </select>
+                </div>
+                <div id="permTree">
+                    <div class="ep-empty-state py-4">
+                        <i class="bi bi-shield-lock empty-icon"></i>
+                        <h6>Select a project</h6>
+                        <p>Click a project on the left to view its permissions.</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
-@section Scripts{
-    <script>
-        document.getElementById('projSearch').addEventListener('input', function(){
-            var q=this.value.toLowerCase(); document.querySelectorAll('#projTree li').forEach(li=>{ li.style.display= li.textContent.toLowerCase().includes(q)?'block':'none' });
+<div id="rolesModalPlaceholder"></div>
+
+@section Scripts {
+<script>
+// Project search filter
+document.getElementById('projSearch').addEventListener('input', debounce(function () {
+    var q = this.value.toLowerCase();
+    document.querySelectorAll('.proj-item').forEach(function (li) {
+        li.style.display = li.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+}, 200));
+
+// Project selection
+document.querySelectorAll('.proj-link').forEach(function (a) {
+    a.addEventListener('click', async function (e) {
+        e.preventDefault();
+        var id = this.closest('.proj-item').dataset.id;
+        var name = this.querySelector('span').textContent;
+
+        // Highlight active
+        document.querySelectorAll('.proj-link').forEach(function (l) {
+            l.classList.remove('active');
+            l.style.background = '';
         });
+        this.style.background = 'var(--ep-accent-subtle)';
+        this.style.color = 'var(--ep-accent-hover)';
 
-        document.querySelectorAll('.proj-link').forEach(a=> a.addEventListener('click', async function(e){ e.preventDefault(); const id=this.parentElement.dataset.id; document.getElementById('projectName').textContent=this.textContent; const perms = await fetch('/Permissions/ProjectPermissions?projectId='+id).then(r=>r.json()); renderPerms(perms); }));
+        document.getElementById('projectName').textContent = name;
+        document.getElementById('permTree').innerHTML =
+            '<div class="row g-2">' +
+            [1,2,3].map(function () { return '<div class="col-12"><span class="skeleton skeleton-row d-block"></span></div>'; }).join('') +
+            '</div>';
 
-        function renderPerms(perms){ var container = document.getElementById('permTree'); container.innerHTML=''; perms.forEach(p=>{ const div=document.createElement('div'); div.className='card bg-transparent p-2 mb-1'; div.innerHTML = `<div class='d-flex justify-content-between'><div><strong>${p.resourceType}</strong> / ${p.resourceIdentifier}</div><div><input type='checkbox' ${p.action.includes('Read')?'checked':''}/> Read <input type='checkbox'/> Write</div></div>`; container.appendChild(div); }); }
+        try {
+            var perms = await fetch('/Permissions/ProjectPermissions?projectId=' + id, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(r => r.json());
+            renderPerms(perms);
+        } catch (err) {
+            showToast(err.message, 'danger');
+            document.getElementById('permTree').innerHTML =
+                '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div>';
+        }
+    });
+});
 
-        // Roles
-        async function loadRoles(){ const r = await fetch('/Permissions/Roles'); const html = await r.text(); document.getElementById('rolesList').innerHTML=html; }
-        loadRoles();
+function renderPerms(perms) {
+    var container = document.getElementById('permTree');
+    if (!perms || perms.length === 0) {
+        container.innerHTML =
+            '<div class="ep-empty-state py-3"><i class="bi bi-shield-slash empty-icon fs-2 d-block mb-2"></i>' +
+            '<h6>No permissions configured</h6>' +
+            '<p>This project has no resource permissions yet.</p></div>';
+        return;
+    }
+    container.innerHTML = perms.map(function (p) {
+        var hasRead  = p.action && p.action.includes('Read');
+        var hasWrite = p.action && p.action.includes('Write');
+        return '<div class="ep-card mb-2">' +
+            '<div class="ep-card-body py-2 d-flex align-items-center gap-3 flex-wrap">' +
+            '<div class="flex-grow-1" style="min-width:0">' +
+            '<div class="fw-semibold" style="font-size:0.875rem">' + escapeHtml(p.resourceType) + '</div>' +
+            '<div class="text-ep-muted font-mono" style="font-size:0.78rem">' + escapeHtml(p.resourceIdentifier) + '</div>' +
+            '</div>' +
+            '<div class="d-flex gap-3">' +
+            '<div class="form-check mb-0"><input type="checkbox" class="form-check-input" ' + (hasRead ? 'checked' : '') + ' />' +
+            '<label class="form-check-label" style="font-size:0.82rem">Read</label></div>' +
+            '<div class="form-check mb-0"><input type="checkbox" class="form-check-input" ' + (hasWrite ? 'checked' : '') + ' />' +
+            '<label class="form-check-label" style="font-size:0.82rem">Write</label></div>' +
+            '</div>' +
+            '</div></div>';
+    }).join('');
 
-        document.getElementById('btnNewRole').addEventListener('click', function(){ fetch('/Permissions/RoleEdit?id=').then(r=>r.text()).then(h=>{ const div=document.createElement('div'); div.innerHTML=h; document.body.appendChild(div); var m=new bootstrap.Modal(div.querySelector('.modal')); m.show(); }); });
-    </script>
+    applyPermFilter();
+}
+
+function applyPermFilter() {
+    var q      = document.getElementById('permSearch').value.toLowerCase();
+    var filter = document.getElementById('permFilter').value;
+    document.querySelectorAll('#permTree .ep-card').forEach(function (card) {
+        var text = card.textContent.toLowerCase();
+        var typeMatch = filter === 'all' || text.includes(filter === 'api' ? 'api' : 'db');
+        var qMatch    = !q || text.includes(q);
+        card.style.display = (typeMatch && qMatch) ? '' : 'none';
+    });
+}
+
+document.getElementById('permSearch').addEventListener('input', debounce(applyPermFilter, 200));
+document.getElementById('permFilter').addEventListener('change', applyPermFilter);
+
+// Roles
+async function loadRoles() {
+    try {
+        var html = await fetch('/Permissions/Roles', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.text());
+        document.getElementById('rolesList').innerHTML = html ||
+            '<div class="ep-empty-state py-3 text-center"><p style="font-size:0.8rem">No roles defined.</p></div>';
+    } catch (err) { /* silently ignore */ }
+}
+
+document.getElementById('btnNewRole').addEventListener('click', function () {
+    fetch('/Permissions/RoleEdit?id=', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(r => r.text())
+        .then(function (h) {
+            document.getElementById('rolesModalPlaceholder').innerHTML = h;
+            var modal = document.querySelector('#rolesModalPlaceholder .modal');
+            if (modal) new bootstrap.Modal(modal).show();
+        });
+});
+
+loadRoles();
+</script>
 }
