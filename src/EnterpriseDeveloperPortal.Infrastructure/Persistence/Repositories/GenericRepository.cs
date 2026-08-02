@@ -17,9 +17,26 @@ public class GenericRepository<TEntity, TKey> : IGenericRepository<TEntity, TKey
         _dbSet = context.Set<TEntity>();
     }
 
+    /// <summary>
+    /// Returns a tracked entity for use in command (write) paths.
+    /// EF's identity map means a second FindAsync for the same key within the same request
+    /// is served from cache — do not change this to AsNoTracking.
+    /// </summary>
     public virtual async Task<TEntity?> GetByIdAsync(TKey id, CancellationToken cancellationToken = default)
     {
         return await _dbSet.FindAsync(new object[] { id }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Returns an untracked entity for use in read-only query paths.
+    /// Uses AsNoTracking to avoid change-tracker overhead when the caller will not call
+    /// SaveChangesAsync on this entity.
+    /// </summary>
+    protected async Task<TEntity?> FindByIdReadOnlyAsync(TKey id, CancellationToken cancellationToken = default)
+    {
+        // e.Id is declared on BaseEntity<TKey> so this lambda translates directly to SQL.
+        return await _dbSet.AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id!.Equals(id), cancellationToken);
     }
 
     public virtual async Task<IReadOnlyList<TEntity>> GetAllAsync(CancellationToken cancellationToken = default)

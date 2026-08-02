@@ -12,9 +12,10 @@ public class PermissionRepository : GenericRepository<EnterpriseDeveloperPortal.
     private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Permission d)
         => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity { Id = d.Id == default ? Guid.NewGuid() : d.Id, ProjectId = d.ProjectId, ResourceType = d.ResourceType, ResourceIdentifier = d.ResourceIdentifier, Action = d.Action, Description = d.Description };
 
+    /// <summary>Read-only point-lookup; uses <c>AsNoTracking</c> for query efficiency.</summary>
     public async Task<EnterpriseDeveloperPortal.Domain.Entities.Permission?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var e = await base.GetByIdAsync(id, cancellationToken);
+        var e = await _dbSet.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
         if (e == null) return null;
         return MapToDomain(e);
     }

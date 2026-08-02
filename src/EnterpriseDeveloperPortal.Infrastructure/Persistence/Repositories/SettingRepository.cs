@@ -12,6 +12,11 @@ public class SettingRepository : GenericRepository<EnterpriseDeveloperPortal.Inf
     private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Setting d)
         => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity { Id = d.Id == default ? Guid.NewGuid() : d.Id, Key = d.Key, Value = d.Value, Description = d.Description };
 
+    /// <summary>
+    /// Tracked lookup — for use by command (write) handlers.
+    /// FindAsync populates the context identity map, eliminating a second DB roundtrip when
+    /// the same key is fetched inside UpdateAsync / RemoveAsync on the same request.
+    /// </summary>
     public async Task<EnterpriseDeveloperPortal.Domain.Entities.Setting?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var e = await base.GetByIdAsync(id, cancellationToken);
@@ -19,9 +24,20 @@ public class SettingRepository : GenericRepository<EnterpriseDeveloperPortal.Inf
         return MapToDomain(e);
     }
 
+    /// <summary>
+    /// Untracked lookup — for use by read-only query handlers.
+    /// </summary>
+    public async Task<EnterpriseDeveloperPortal.Domain.Entities.Setting?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var e = await FindByIdReadOnlyAsync(id, cancellationToken);
+        if (e == null) return null;
+        return MapToDomain(e);
+    }
+
+    /// <summary>Read-only key lookup; uses <c>AsNoTracking</c> for query efficiency.</summary>
     public async Task<EnterpriseDeveloperPortal.Domain.Entities.Setting?> GetByKeyAsync(string key, CancellationToken cancellationToken = default)
     {
-        var e = await _dbSet.FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
+        var e = await _dbSet.AsNoTracking().FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
         if (e == null) return null;
         return MapToDomain(e);
     }

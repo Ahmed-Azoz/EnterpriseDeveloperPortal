@@ -13,9 +13,13 @@ public class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, RoleDto
         _repository = repository;
     }
 
+    /// <summary>
+    /// Uses the untracked read-only lookup to avoid change-tracker overhead;
+    /// this handler never writes to the database.
+    /// </summary>
     public async Task<RoleDto?> Handle(GetRoleByIdQuery request, CancellationToken cancellationToken)
     {
-        var role = await _repository.GetByIdAsync(request.Id, cancellationToken);
+        var role = await _repository.GetByIdReadOnlyAsync(request.Id, cancellationToken);
         if (role is null) return null;
         return new RoleDto { Id = role.Id, Name = role.Name, Description = role.Description };
     }

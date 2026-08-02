@@ -46,6 +46,16 @@ public class AuditRepository : IAuditRepository
         // NOTE: No SaveChangesAsync here — commit is the caller's responsibility via IUnitOfWork.
     }
 
+    /// <inheritdoc />
+    public async Task<AuditRecord?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var e = await _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
+        return e is null ? null : MapToRecord(e);
+    }
+
     public async Task<IReadOnlyList<AuditRecord>> QueryAsync(
         DateTime? from        = null,
         DateTime? to          = null,
@@ -64,25 +74,29 @@ public class AuditRepository : IAuditRepository
 
         var list = await q.OrderByDescending(a => a.Timestamp).ToListAsync(cancellationToken);
 
-        return list.Select(e => new AuditRecord
-        {
-            Id                  = e.Id,
-            EventType           = Enum.TryParse<AuditEventType>(e.EventType, out var et) ? et : AuditEventType.Administration,
-            Timestamp           = e.Timestamp,
-            UserId              = e.UserId,
-            UserName            = e.UserName,
-            ResourceType        = e.ResourceType,
-            ResourceIdentifier  = e.ResourceIdentifier,
-            Action              = e.Action,
-            OldValuesJson       = e.OldValuesJson,
-            NewValuesJson       = e.NewValuesJson,
-            DeletedSnapshotJson = e.DeletedSnapshotJson,
-            ExecutionTimeMs     = e.ExecutionTimeMs,
-            Browser             = e.Browser,
-            IpAddress           = e.IpAddress,
-            CorrelationId       = e.CorrelationId,
-            Endpoint            = e.Endpoint,
-            ReplayData          = e.ReplayData
-        }).ToList();
+        return list.Select(MapToRecord).ToList();
     }
+
+    // ── Private helpers ───────────────────────────────────────────────────────
+
+    private static AuditRecord MapToRecord(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity e) => new()
+    {
+        Id                  = e.Id,
+        EventType           = Enum.TryParse<AuditEventType>(e.EventType, out var et) ? et : AuditEventType.Administration,
+        Timestamp           = e.Timestamp,
+        UserId              = e.UserId,
+        UserName            = e.UserName,
+        ResourceType        = e.ResourceType,
+        ResourceIdentifier  = e.ResourceIdentifier,
+        Action              = e.Action,
+        OldValuesJson       = e.OldValuesJson,
+        NewValuesJson       = e.NewValuesJson,
+        DeletedSnapshotJson = e.DeletedSnapshotJson,
+        ExecutionTimeMs     = e.ExecutionTimeMs,
+        Browser             = e.Browser,
+        IpAddress           = e.IpAddress,
+        CorrelationId       = e.CorrelationId,
+        Endpoint            = e.Endpoint,
+        ReplayData          = e.ReplayData,
+    };
 }
