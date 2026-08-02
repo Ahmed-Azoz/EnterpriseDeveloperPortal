@@ -1,64 +1,95 @@
-using System.Text;
+using System.Linq.Expressions;
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
-using EnterpriseDeveloperPortal.Application.Explorer;
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
-using EnterpriseDeveloperPortal.SharedKernel.Results;
+using EnterpriseDeveloperPortal.Application.Explorer;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence;
+using EnterpriseDeveloperPortal.SharedKernel.Results;
+using Entities = EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Explorer;
 
+/// <summary>
+/// Implements IDynamicQueryService.
+/// Persistence entity types are resolved from the internal registry and never exposed to callers.
+/// All public methods return plain dictionaries or primitive counts.
+/// </summary>
 public class DynamicQueryService : IDynamicQueryService
 {
-    private readonly EnterpriseDeveloperPortal.Infrastructure.Persistence.ApplicationDbContext _dbContext;
+    private readonly ApplicationDbContext _dbContext;
     private readonly ICurrentUserService _currentUser;
+
+    // ── Internal entity registry ─────────────────────────────────────────────
+    // Persistence types are referenced only here; callers interact via string names.
+    private static readonly IReadOnlyDictionary<string, Type> EntityRegistry =
+        new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Category",           typeof(Entities.Category)           },
+            { "Project",            typeof(Entities.Project)            },
+            { "ProjectIntegration", typeof(Entities.ProjectIntegration) },
+            { "Setting",            typeof(Entities.SettingEntity)      },
+            { "Permission",         typeof(Entities.PermissionEntity)   },
+            { "Role",               typeof(Entities.RoleEntity)         },
+            { "Audit",              typeof(Entities.AuditEntity)        },
+        };
 
     public DynamicQueryService(ApplicationDbContext dbContext, ICurrentUserService currentUser)
     {
-        _dbContext = dbContext;
+        _dbContext   = dbContext;
         _currentUser = currentUser;
     }
 
-    // Map DTO type to EF DbSet and entity type via a simple convention or attribute. For now require TDto == persistence entity type
-    private IQueryable<object> GetQueryableFor<TDto>() where TDto : class
+    // ── Public interface ─────────────────────────────────────────────────────
+
+    public async Task<Result<PagedResult<Dictionary<string, object?>>>> QueryAsync(
+        ExplorerQueryRequest request,
+        CancellationToken cancellationToken = default)
     {
-        // Use DbContext.Set<T>() directly to get the queryable for the entity/persistence type
-        return _dbContext.Set<TDto>().AsQueryable();
+        if (!EntityRegistry.TryGetValue(request.EntityName, out var entityType))
+            return Result<PagedResult<Dictionary<string, object?>>>.Failure(
+                $"Unknown entity '{request.EntityName}'.");
+
+        var canonicalName = GetCanonicalEntityName(request.EntityName)!;
+        if (!HasPermission("Query", canonicalName))
+            return Result<PagedResult<Dictionary<string, object?>>>.Failure("Forbidden");
+
+        var query    = GetDbSet(entityType);
+        var filtered = ApplyFilter(query, request.Filter, entityType);
+        var total    = await CountAsync(filtered, entityType, cancellationToken);
+        var sorted   = ApplySorting(filtered, request.Sorts, entityType);
+        var paged    = ApplyPaging(sorted, request.Pagination, entityType);
+        var items    = await MaterializeToDictionariesAsync(paged, entityType, cancellationToken);
+
+        return Result<PagedResult<Dictionary<string, object?>>>.Success(new PagedResult<Dictionary<string, object?>>
+        {
+            Items    = items,
+            Total    = total,
+            Page     = request.Pagination?.Page ?? 1,
+            PageSize = request.Pagination?.PageSize ?? 50,
+        });
     }
 
-    public async Task<Result<PagedResult<TDto>>> QueryAsync<TDto>(QueryRequest<TDto> request, CancellationToken cancellationToken = default) where TDto : class
+    public async Task<Result<int>> ExecuteUpdateAsync(
+        ExplorerQueryRequest request,
+        Dictionary<string, object?> updateValues,
+        CancellationToken cancellationToken = default)
     {
-        if (!HasPermission("Query", typeof(TDto).Name)) return Result<PagedResult<TDto>>.Failure("Forbidden");
+        if (!EntityRegistry.TryGetValue(request.EntityName, out var entityType))
+            return Result<int>.Failure($"Unknown entity '{request.EntityName}'.");
 
-        var query = GetQueryableFor<TDto>();
+        if (!HasPermission("Update", GetCanonicalEntityName(request.EntityName)!))
+            return Result<int>.Failure("Forbidden");
 
-        // Build expression using EF parameterized queries to avoid SQL injection
-        // We'll translate the condition groups to LINQ expressions dynamically
+        var query    = GetDbSet(entityType);
+        var filtered = ApplyFilter(query, request.Filter, entityType);
+        var entities = await MaterializeObjectsAsync(filtered, entityType, cancellationToken);
 
-        var filtered = ApplyFilter(query, request.Filter);
-        var total = await ((IQueryable<object>)filtered).CountAsync<object>(cancellationToken);
-
-        var sorted = ApplySorting((IQueryable<TDto>)filtered, request.Sorts);
-        var paged = ApplyPaging(sorted, request.Pagination);
-
-        var items = await ((IQueryable<TDto>)paged).ToListAsync(cancellationToken);
-
-        var result = new PagedResult<TDto> { Items = items, Total = total, Page = request.Pagination?.Page ?? 1, PageSize = request.Pagination?.PageSize ?? 50 };
-        return Result<PagedResult<TDto>>.Success(result);
-    }
-
-    public async Task<Result<int>> ExecuteUpdateAsync<TDto>(QueryRequest<TDto> request, Dictionary<string, object?> updateValues, CancellationToken cancellationToken = default) where TDto : class
-    {
-        if (!HasPermission("Update", typeof(TDto).Name)) return Result<int>.Failure("Forbidden");
-
-        var query = (IQueryable<TDto>)ApplyFilter(GetQueryableFor<TDto>().Cast<TDto>(), request.Filter);
-        var list = await query.ToListAsync(cancellationToken);
-        foreach (var entity in list)
+        foreach (var entity in entities)
         {
             foreach (var kvp in updateValues)
             {
-                var prop = entity.GetType().GetProperty(kvp.Key);
-                if (prop == null) continue;
-                prop.SetValue(entity, kvp.Value);
+                var prop = entityType.GetProperty(kvp.Key, BindingFlags.Public | BindingFlags.Instance);
+                prop?.SetValue(entity, kvp.Value);
             }
         }
 
@@ -66,156 +97,240 @@ public class DynamicQueryService : IDynamicQueryService
         return Result<int>.Success(saved);
     }
 
-    public async Task<Result<int>> ExecuteDeleteAsync<TDto>(QueryRequest<TDto> request, CancellationToken cancellationToken = default) where TDto : class
+    public async Task<Result<int>> ExecuteDeleteAsync(
+        ExplorerQueryRequest request,
+        CancellationToken cancellationToken = default)
     {
-        if (!HasPermission("Delete", typeof(TDto).Name)) return Result<int>.Failure("Forbidden");
+        if (!EntityRegistry.TryGetValue(request.EntityName, out var entityType))
+            return Result<int>.Failure($"Unknown entity '{request.EntityName}'.");
 
-        var query = (IQueryable<TDto>)ApplyFilter(GetQueryableFor<TDto>().Cast<TDto>(), request.Filter);
-        var list = await query.ToListAsync(cancellationToken);
-        _dbContext.RemoveRange(list);
+        if (!HasPermission("Delete", GetCanonicalEntityName(request.EntityName)!))
+            return Result<int>.Failure("Forbidden");
+
+        var query    = GetDbSet(entityType);
+        var filtered = ApplyFilter(query, request.Filter, entityType);
+        var entities = await MaterializeObjectsAsync(filtered, entityType, cancellationToken);
+
+        _dbContext.RemoveRange(entities);
         var saved = await _dbContext.SaveChangesAsync(cancellationToken);
         return Result<int>.Success(saved);
     }
 
-    private IQueryable ApplyFilter(IQueryable query, ConditionGroup? group)
+    // ── Private helpers — EF dispatch via private generic methods ────────────
+
+    private IQueryable GetDbSet(Type entityType)
     {
-        if (group == null) return query;
+        var method = typeof(DbContext)
+            .GetMethod(nameof(DbContext.Set), Type.EmptyTypes)!
+            .MakeGenericMethod(entityType);
+        return (IQueryable)method.Invoke(_dbContext, null)!;
+    }
 
-        var elementType = query.ElementType;
-        var param = System.Linq.Expressions.Expression.Parameter(elementType, "x");
+    // Dispatch: materialize to List<Dictionary<string,object?>>
+    private Task<IReadOnlyList<Dictionary<string, object?>>> MaterializeToDictionariesAsync(
+        IQueryable query, Type entityType, CancellationToken ct)
+    {
+        var method = GetType()
+            .GetMethod(nameof(MaterializeToDictionariesTypedAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .MakeGenericMethod(entityType);
+        return (Task<IReadOnlyList<Dictionary<string, object?>>>)method.Invoke(this, new object[] { query, ct })!;
+    }
 
-        System.Linq.Expressions.Expression? BuildGroup(ConditionGroup g)
+    private async Task<IReadOnlyList<Dictionary<string, object?>>> MaterializeToDictionariesTypedAsync<TEntity>(
+        IQueryable query, CancellationToken ct) where TEntity : class
+    {
+        var props = typeof(TEntity).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        var list  = await ((IQueryable<TEntity>)query).AsNoTracking().ToListAsync(ct);
+        return list
+            .Select(e => props.ToDictionary(p => p.Name, p => p.GetValue(e)))
+            .ToList()
+            .AsReadOnly();
+    }
+
+    // Dispatch: materialize to List<object> (for update/delete — tracking required)
+    private Task<List<object>> MaterializeObjectsAsync(IQueryable query, Type entityType, CancellationToken ct)
+    {
+        var method = GetType()
+            .GetMethod(nameof(MaterializeObjectsTypedAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .MakeGenericMethod(entityType);
+        return (Task<List<object>>)method.Invoke(this, new object[] { query, ct })!;
+    }
+
+    private async Task<List<object>> MaterializeObjectsTypedAsync<TEntity>(
+        IQueryable query, CancellationToken ct) where TEntity : class
+    {
+        var list = await ((IQueryable<TEntity>)query).ToListAsync(ct);
+        return list.Cast<object>().ToList();
+    }
+
+    // Dispatch: count
+    private Task<int> CountAsync(IQueryable query, Type entityType, CancellationToken ct)
+    {
+        var method = GetType()
+            .GetMethod(nameof(CountTypedAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .MakeGenericMethod(entityType);
+        return (Task<int>)method.Invoke(this, new object[] { query, ct })!;
+    }
+
+    private async Task<int> CountTypedAsync<TEntity>(IQueryable query, CancellationToken ct) where TEntity : class
+        => await ((IQueryable<TEntity>)query).CountAsync(ct);
+
+    // Dispatch: sort
+    private IQueryable ApplySorting(IQueryable query, List<SortDescriptor>? sorts, Type entityType)
+    {
+        if (sorts == null || sorts.Count == 0) return query;
+        var method = GetType()
+            .GetMethod(nameof(ApplySortingTyped), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .MakeGenericMethod(entityType);
+        return (IQueryable)method.Invoke(this, new object[] { query, sorts })!;
+    }
+
+    private IQueryable<TEntity> ApplySortingTyped<TEntity>(IQueryable query, List<SortDescriptor> sorts)
+        where TEntity : class
+    {
+        var typedQuery = (IQueryable<TEntity>)query;
+        IOrderedQueryable<TEntity>? ordered = null;
+        foreach (var s in sorts)
         {
-            System.Linq.Expressions.Expression? groupBody = null;
+            if (typeof(TEntity).GetProperty(s.Field) is null) continue;
+            if (ordered is null)
+                ordered = s.Descending
+                    ? typedQuery.OrderByDescending(x => EF.Property<object>(x, s.Field))
+                    : typedQuery.OrderBy(x => EF.Property<object>(x, s.Field));
+            else
+                ordered = s.Descending
+                    ? ordered.ThenByDescending(x => EF.Property<object>(x, s.Field))
+                    : ordered.ThenBy(x => EF.Property<object>(x, s.Field));
+        }
+        return ordered ?? typedQuery;
+    }
 
-            // conditions
+    // Dispatch: paging
+    private IQueryable ApplyPaging(IQueryable query, Pagination? pagination, Type entityType)
+    {
+        if (pagination is null) return query;
+        var method = GetType()
+            .GetMethod(nameof(ApplyPagingTyped), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .MakeGenericMethod(entityType);
+        return (IQueryable)method.Invoke(this, new object[] { query, pagination })!;
+    }
+
+    private IQueryable<TEntity> ApplyPagingTyped<TEntity>(IQueryable query, Pagination pagination)
+        where TEntity : class
+    {
+        var skip = (pagination.Page - 1) * pagination.PageSize;
+        return ((IQueryable<TEntity>)query).Skip(skip).Take(pagination.PageSize);
+    }
+
+    // ── Filter ───────────────────────────────────────────────────────────────
+
+    private static IQueryable ApplyFilter(IQueryable query, ConditionGroup? group, Type elementType)
+    {
+        if (group is null) return query;
+
+        var param = Expression.Parameter(elementType, "x");
+
+        Expression? BuildGroup(ConditionGroup g)
+        {
+            Expression? body = null;
+
             foreach (var c in g.Conditions ?? Enumerable.Empty<Condition>())
             {
-                var member = System.Linq.Expressions.Expression.PropertyOrField(param, c.Field);
+                var member = Expression.PropertyOrField(param, c.Field);
+                Expression expr;
 
-                System.Linq.Expressions.Expression expr;
-                // null handling
-                if (c.Value == null)
+                if (c.Value is null)
                 {
                     expr = c.Operator == ConditionOperator.Equal
-                        ? System.Linq.Expressions.Expression.Equal(member, System.Linq.Expressions.Expression.Constant(null, member.Type))
-                        : System.Linq.Expressions.Expression.NotEqual(member, System.Linq.Expressions.Expression.Constant(null, member.Type));
+                        ? Expression.Equal(member, Expression.Constant(null, member.Type))
+                        : Expression.NotEqual(member, Expression.Constant(null, member.Type));
                 }
                 else
                 {
-                    switch (c.Operator)
+                    expr = c.Operator switch
                     {
-                        case ConditionOperator.Equal:
-                            expr = System.Linq.Expressions.Expression.Equal(member, System.Linq.Expressions.Expression.Convert(System.Linq.Expressions.Expression.Constant(c.Value), member.Type));
-                            break;
-                        case ConditionOperator.NotEqual:
-                            expr = System.Linq.Expressions.Expression.NotEqual(member, System.Linq.Expressions.Expression.Convert(System.Linq.Expressions.Expression.Constant(c.Value), member.Type));
-                            break;
-                        case ConditionOperator.GreaterThan:
-                            expr = System.Linq.Expressions.Expression.GreaterThan(member, System.Linq.Expressions.Expression.Convert(System.Linq.Expressions.Expression.Constant(c.Value), member.Type));
-                            break;
-                        case ConditionOperator.LessThan:
-                            expr = System.Linq.Expressions.Expression.LessThan(member, System.Linq.Expressions.Expression.Convert(System.Linq.Expressions.Expression.Constant(c.Value), member.Type));
-                            break;
-                        case ConditionOperator.GreaterOrEqual:
-                            expr = System.Linq.Expressions.Expression.GreaterThanOrEqual(member, System.Linq.Expressions.Expression.Convert(System.Linq.Expressions.Expression.Constant(c.Value), member.Type));
-                            break;
-                        case ConditionOperator.LessOrEqual:
-                            expr = System.Linq.Expressions.Expression.LessThanOrEqual(member, System.Linq.Expressions.Expression.Convert(System.Linq.Expressions.Expression.Constant(c.Value), member.Type));
-                            break;
-                        case ConditionOperator.Contains:
-                            // string contains
-                            if (member.Type == typeof(string))
-                            {
-                                var method = typeof(string).GetMethod("Contains", new[] { typeof(string) })!;
-                                expr = System.Linq.Expressions.Expression.Call(member, method, System.Linq.Expressions.Expression.Constant(c.Value.ToString()));
-                            }
-                            else
-                            {
-                                throw new NotSupportedException("Contains is only supported on string fields in this implementation.");
-                            }
-                            break;
-                        case ConditionOperator.StartsWith:
-                            if (member.Type == typeof(string))
-                            {
-                                var method = typeof(string).GetMethod("StartsWith", new[] { typeof(string) })!;
-                                expr = System.Linq.Expressions.Expression.Call(member, method, System.Linq.Expressions.Expression.Constant(c.Value.ToString()));
-                            }
-                            else throw new NotSupportedException("StartsWith supported only on string fields");
-                            break;
-                        case ConditionOperator.EndsWith:
-                            if (member.Type == typeof(string))
-                            {
-                                var method = typeof(string).GetMethod("EndsWith", new[] { typeof(string) })!;
-                                expr = System.Linq.Expressions.Expression.Call(member, method, System.Linq.Expressions.Expression.Constant(c.Value.ToString()));
-                            }
-                            else throw new NotSupportedException("EndsWith supported only on string fields");
-                            break;
-                        case ConditionOperator.In:
-                            // Expect c.Value to be IEnumerable of member.Type
-                            var enumerableConst = System.Linq.Expressions.Expression.Constant(c.Value);
-                            expr = System.Linq.Expressions.Expression.Call(typeof(Enumerable), "Contains", new[] { member.Type }, enumerableConst, member);
-                            break;
-                        default:
-                            throw new NotSupportedException($"Operator {c.Operator} not supported");
-                    }
+                        ConditionOperator.Equal =>
+                            Expression.Equal(member, Expression.Convert(Expression.Constant(c.Value), member.Type)),
+
+                        ConditionOperator.NotEqual =>
+                            Expression.NotEqual(member, Expression.Convert(Expression.Constant(c.Value), member.Type)),
+
+                        ConditionOperator.GreaterThan =>
+                            Expression.GreaterThan(member, Expression.Convert(Expression.Constant(c.Value), member.Type)),
+
+                        ConditionOperator.LessThan =>
+                            Expression.LessThan(member, Expression.Convert(Expression.Constant(c.Value), member.Type)),
+
+                        ConditionOperator.GreaterOrEqual =>
+                            Expression.GreaterThanOrEqual(member, Expression.Convert(Expression.Constant(c.Value), member.Type)),
+
+                        ConditionOperator.LessOrEqual =>
+                            Expression.LessThanOrEqual(member, Expression.Convert(Expression.Constant(c.Value), member.Type)),
+
+                        ConditionOperator.Contains when member.Type == typeof(string) =>
+                            Expression.Call(member,
+                                typeof(string).GetMethod("Contains", new[] { typeof(string) })!,
+                                Expression.Constant(c.Value.ToString())),
+
+                        ConditionOperator.StartsWith when member.Type == typeof(string) =>
+                            Expression.Call(member,
+                                typeof(string).GetMethod("StartsWith", new[] { typeof(string) })!,
+                                Expression.Constant(c.Value.ToString())),
+
+                        ConditionOperator.EndsWith when member.Type == typeof(string) =>
+                            Expression.Call(member,
+                                typeof(string).GetMethod("EndsWith", new[] { typeof(string) })!,
+                                Expression.Constant(c.Value.ToString())),
+
+                        ConditionOperator.In =>
+                            Expression.Call(typeof(Enumerable), "Contains", new[] { member.Type },
+                                Expression.Constant(c.Value), member),
+
+                        _ => throw new NotSupportedException($"Operator '{c.Operator}' is not supported.")
+                    };
                 }
 
-                groupBody = groupBody == null ? expr : (g.Operator == GroupOperator.And ? System.Linq.Expressions.Expression.AndAlso(groupBody, expr) : System.Linq.Expressions.Expression.OrElse(groupBody, expr));
+                body = body is null ? expr
+                    : g.Operator == GroupOperator.And
+                        ? Expression.AndAlso(body, expr)
+                        : Expression.OrElse(body, expr);
             }
 
-            // nested groups
             foreach (var sub in g.Groups ?? Enumerable.Empty<ConditionGroup>())
             {
                 var subExpr = BuildGroup(sub);
-                if (subExpr == null) continue;
-                groupBody = groupBody == null ? subExpr : (g.Operator == GroupOperator.And ? System.Linq.Expressions.Expression.AndAlso(groupBody, subExpr) : System.Linq.Expressions.Expression.OrElse(groupBody, subExpr));
+                if (subExpr is null) continue;
+                body = body is null ? subExpr
+                    : g.Operator == GroupOperator.And
+                        ? Expression.AndAlso(body, subExpr)
+                        : Expression.OrElse(body, subExpr);
             }
 
-            return groupBody;
+            return body;
         }
 
-        var body = BuildGroup(group);
-        if (body == null) return query;
+        var filterBody = BuildGroup(group);
+        if (filterBody is null) return query;
 
-        var lambda = System.Linq.Expressions.Expression.Lambda(body, param);
-        var whereMethod = typeof(Queryable).GetMethods().First(m => m.Name == "Where" && m.GetParameters().Length == 2).MakeGenericMethod(elementType);
-        var newQuery = whereMethod.Invoke(null, new object[] { query, lambda }) as IQueryable;
-        return newQuery ?? query;
+        var lambda = Expression.Lambda(filterBody, param);
+        var whereMethod = typeof(Queryable)
+            .GetMethods()
+            .First(m => m.Name == "Where" && m.GetParameters().Length == 2)
+            .MakeGenericMethod(elementType);
+
+        return (IQueryable)(whereMethod.Invoke(null, new object[] { query, lambda }) ?? query);
     }
 
-    private IQueryable<TDto> ApplySorting<TDto>(IQueryable<TDto> query, List<SortDescriptor>? sorts)
-    {
-        if (sorts == null || sorts.Count == 0) return query;
-        IOrderedQueryable<TDto>? ordered = null;
-        foreach (var s in sorts)
-        {
-            var prop = typeof(TDto).GetProperty(s.Field);
-            if (prop == null) continue;
-            if (ordered == null)
-            {
-                ordered = s.Descending ? query.OrderByDescending(x => EF.Property<object>(x, s.Field)) : query.OrderBy(x => EF.Property<object>(x, s.Field));
-            }
-            else
-            {
-                ordered = s.Descending ? ordered.ThenByDescending(x => EF.Property<object>(x, s.Field)) : ordered.ThenBy(x => EF.Property<object>(x, s.Field));
-            }
-        }
-        return ordered ?? query;
-    }
+    // ── Permission check ─────────────────────────────────────────────────────
 
-    private IQueryable<TDto> ApplyPaging<TDto>(IQueryable<TDto> query, Pagination? pagination)
-    {
-        if (pagination == null) return query;
-        var skip = (pagination.Page - 1) * pagination.PageSize;
-        return query.Skip(skip).Take(pagination.PageSize);
-    }
+    /// <summary>Returns the registry's canonical (properly-cased) name for <paramref name="name"/>, or null.</summary>
+    private static string? GetCanonicalEntityName(string name)
+        => EntityRegistry.Keys.FirstOrDefault(k =>
+            string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
 
     private bool HasPermission(string action, string resource)
     {
-        // Validate using CurrentUserService permissions
-        var perms = _currentUser.Permissions;
-        // Example permission format: "Resource:Action" e.g., "Permission:Query" or "Table:Delete"
+        var perms    = _currentUser.Permissions;
         var required = $"{resource}:{action}";
         return perms.Contains(required) || perms.Contains("*:*");
     }

@@ -1,66 +1,69 @@
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 using EnterpriseDeveloperPortal.Application.Explorer;
+using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
+using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
 public class ExplorerController : Controller
 {
-    private readonly IProjectRepository _projectRepo;
+    private readonly IMediator _mediator;
     private readonly IDynamicQueryService _dynamicQuery;
-    private readonly EnterpriseDeveloperPortal.Application.Projects.Interfaces.IProjectIntegrationRepository _integrationRepo;
 
-    public ExplorerController(IProjectRepository projectRepo, IDynamicQueryService dynamicQuery, EnterpriseDeveloperPortal.Application.Projects.Interfaces.IProjectIntegrationRepository integrationRepo)
+    // Entity names exposed to the UI — must match keys in DynamicQueryService.EntityRegistry.
+    private static readonly string[] KnownEntities =
     {
-        _projectRepo = projectRepo;
+        "Category", "Project", "ProjectIntegration",
+        "Setting",  "Permission", "Role", "Audit"
+    };
+
+    public ExplorerController(IMediator mediator, IDynamicQueryService dynamicQuery)
+    {
+        _mediator     = mediator;
         _dynamicQuery = dynamicQuery;
-        _integrationRepo = integrationRepo;
     }
 
     public async Task<IActionResult> Index()
     {
-        var projects = await _projectRepo.GetAllDomainAsync();
-        return View(projects);
+        var projects = await _mediator.Send(new GetAllProjectsQuery());
+        // Map to domain entities so the existing view's @model is satisfied.
+        var domainProjects = projects
+            .Select(p => new EnterpriseDeveloperPortal.Domain.Entities.Project
+            {
+                Id          = p.Id,
+                Name        = p.Name,
+                Description = p.Description,
+                CategoryId  = p.CategoryId
+            })
+            .ToList();
+        var vm = new ExplorerIndexViewModel { Projects = domainProjects };
+        return View(vm);
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetTables(Guid projectId)
+    public IActionResult GetTables(Guid projectId)
     {
-        // Use ProjectIntegrationRepository to fetch entity metadata or return a simple list of example tables
-        // For now return placeholders
-        var tables = new[] { "Users", "Orders", "Products", "AuditLogs" };
-        return Json(tables);
+        return Json(KnownEntities);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Execute([FromBody] ExplorerRequest request)
+    public async Task<IActionResult> Execute([FromBody] ExplorerRequest request, CancellationToken cancellationToken)
     {
-        // request contains projectId, tableName, action, condition group, paging, sorts
-        // Map table name to DTO type: for simplicity, we'll assume tableName corresponds to entity in persistence assembly
-        var typeName = "EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities." + request.TableName;
-        var asm = typeof(EnterpriseDeveloperPortal.Infrastructure.Persistence.ApplicationDbContext).Assembly;
-        var type = asm.GetType(typeName);
-        if (type == null) return BadRequest(new { error = "Unknown table" });
+        if (string.IsNullOrWhiteSpace(request.TableName))
+            return BadRequest(new { error = "TableName is required." });
 
-        var method = typeof(IDynamicQueryService).GetMethods().First(m => m.Name == "QueryAsync");
-        var gen = method.MakeGenericMethod(type);
+        var queryRequest = new ExplorerQueryRequest
+        {
+            EntityName = request.TableName,
+            Filter     = request.ConditionGroup,
+            Pagination = new Pagination { Page = request.Page, PageSize = request.PageSize }
+        };
 
-        var queryReqType = typeof(QueryRequest<>).MakeGenericType(type);
-        var queryReq = Activator.CreateInstance(queryReqType);
-        // populate pagination
-        var pag = Activator.CreateInstance(typeof(Pagination)) as Pagination;
-        pag.Page = request.Page;
-        pag.PageSize = request.PageSize;
-        queryReqType.GetProperty("Pagination")?.SetValue(queryReq, pag);
+        var result = await _dynamicQuery.QueryAsync(queryRequest, cancellationToken);
+        if (!result.Succeeded)
+            return BadRequest(new { error = result.Errors.FirstOrDefault() ?? "Query failed." });
 
-        // Set filter - convert request.ConditionGroup to domain ConditionGroup
-        queryReqType.GetProperty("Filter")?.SetValue(queryReq, request.ConditionGroup);
-
-        var task = (Task)gen.Invoke(_dynamicQuery, new object[] { queryReq, CancellationToken.None })!;
-        await task.ConfigureAwait(false);
-        var resultProp = task.GetType().GetProperty("Result")!;
-        var res = resultProp.GetValue(task);
-
-        return Json(res);
+        return Json(result.Value);
     }
 }

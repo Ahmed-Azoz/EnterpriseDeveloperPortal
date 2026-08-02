@@ -1,27 +1,27 @@
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using EnterpriseDeveloperPortal.Application.Permissions.Interfaces;
+using EnterpriseDeveloperPortal.Application.Permissions.Commands.CreateRole;
+using EnterpriseDeveloperPortal.Application.Permissions.Commands.UpdateRole;
+using EnterpriseDeveloperPortal.Application.Permissions.Queries.GetAllRoles;
+using EnterpriseDeveloperPortal.Application.Permissions.Queries.GetProjectPermissions;
+using EnterpriseDeveloperPortal.Application.Permissions.Queries.GetRoleById;
+using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
+using EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
 public class PermissionsController : Controller
 {
-    private readonly Application.Permissions.Interfaces.IRoleRepository _roleRepo;
-    private readonly Application.Permissions.Interfaces.IPermissionRepository _permRepo;
-    private readonly Application.Projects.Interfaces.IProjectRepository _projectRepo;
+    private readonly IMediator _mediator;
 
-    public PermissionsController(Application.Permissions.Interfaces.IRoleRepository roleRepo,
-        Application.Permissions.Interfaces.IPermissionRepository permRepo,
-        Application.Projects.Interfaces.IProjectRepository projectRepo)
+    public PermissionsController(IMediator mediator)
     {
-        _roleRepo = roleRepo;
-        _permRepo = permRepo;
-        _projectRepo = projectRepo;
+        _mediator = mediator;
     }
 
     public async Task<IActionResult> Index()
     {
-        // show main permissions hub
-        var projects = await _projectRepo.GetAllDomainAsync();
+        var projects = await _mediator.Send(new GetAllProjectsQuery());
         ViewBag.Projects = projects;
         return View();
     }
@@ -29,30 +29,44 @@ public class PermissionsController : Controller
     [HttpGet]
     public async Task<IActionResult> Roles()
     {
-        var roles = await _roleRepo.GetAllAsync();
-        return View(roles);
+        var roles = await _mediator.Send(new GetAllRolesQuery());
+        // Map DTOs → domain entities to match the existing Roles view's @model.
+        var domainRoles = roles.Select(r => new Role { Id = r.Id, Name = r.Name, Description = r.Description })
+                               .ToList();
+        return View(domainRoles);
     }
 
     [HttpGet]
     public async Task<IActionResult> RoleEdit(Guid id)
     {
-        var r = await _roleRepo.GetByIdAsync(id);
-        if (r == null) return NotFound();
-        return PartialView("_RoleEdit", r);
+        var dto = await _mediator.Send(new GetRoleByIdQuery(id));
+        if (dto is null) return NotFound();
+        // Map DTO → domain entity to match the existing _RoleEdit partial view's @model.
+        var role = new Role { Id = dto.Id, Name = dto.Name, Description = dto.Description };
+        return PartialView("_RoleEdit", role);
     }
 
     [HttpPost]
-    public async Task<IActionResult> RoleSave([FromForm] EnterpriseDeveloperPortal.Domain.Entities.Role role)
+    public async Task<IActionResult> RoleSave([FromForm] Role role)
     {
-        if(role.Id==default) { role.Id=Guid.NewGuid(); await _roleRepo.AddAsync(role); }
-        else await _roleRepo.UpdateAsync(role);
+        if (role.Id == default)
+        {
+            var createResult = await _mediator.Send(new CreateRoleCommand(role.Name, role.Description));
+            if (!createResult.Succeeded) return BadRequest(createResult);
+        }
+        else
+        {
+            var updateResult = await _mediator.Send(new UpdateRoleCommand(role.Id, role.Name, role.Description));
+            if (!updateResult.Succeeded) return BadRequest(updateResult);
+        }
         return Ok(new { success = true });
     }
 
     [HttpGet]
     public async Task<IActionResult> ProjectPermissions(Guid projectId)
     {
-        var perms = await _permRepo.GetForProjectAsync(projectId);
+        var perms = await _mediator.Send(new GetProjectPermissionsQuery(projectId));
+        // Returning DTOs directly — JSON field names are identical to domain entity properties.
         return Json(perms);
     }
 }

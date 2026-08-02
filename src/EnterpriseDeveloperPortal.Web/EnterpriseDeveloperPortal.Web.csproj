@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\EnterpriseDeveloperPortal.Api\EnterpriseDeveloperPortal.Api.csproj" />
+    <!-- Api reference removed: Web is self-contained and must not depend on Api. -->
     <ProjectReference Include="..\EnterpriseDeveloperPortal.Application\EnterpriseDeveloperPortal.Application.csproj" />
     <ProjectReference Include="..\EnterpriseDeveloperPortal.Infrastructure\EnterpriseDeveloperPortal.Infrastructure.csproj" />
     <ProjectReference Include="..\EnterpriseDeveloperPortal.Domain\EnterpriseDeveloperPortal.Domain.csproj" />

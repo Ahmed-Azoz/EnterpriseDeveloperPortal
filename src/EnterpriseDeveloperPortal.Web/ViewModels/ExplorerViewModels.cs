@@ -14,5 +14,6 @@ public class ExplorerRequest
 
 public class ExplorerIndexViewModel
 {
-    public IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project> Projects { get; set; } = Enumerable.Empty<EnterpriseDeveloperPortal.Domain.Entities.Project>();
+    public IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project> Projects { get; set; } =
+        Enumerable.Empty<EnterpriseDeveloperPortal.Domain.Entities.Project>();
 }

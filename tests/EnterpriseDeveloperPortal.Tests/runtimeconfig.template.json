@@ -1,0 +1,8 @@
+{
+  "configProperties": {
+    "Microsoft.NETCore.DotNetHostPolicy.SetAppPaths": true
+  },
+  "additionalProbingPaths": [
+    "$DOTNET_ROOT/sdk/9.0.308"
+  ]
+}

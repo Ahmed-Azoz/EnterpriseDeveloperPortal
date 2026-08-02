@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace EnterpriseDeveloperPortal.Application.Explorer;
 
 public enum ConditionOperator
@@ -48,8 +46,14 @@ public class Pagination
     public int PageSize { get; set; } = 50;
 }
 
-public class QueryRequest<TDto>
+/// <summary>
+/// Non-generic explorer query request.
+/// The entity name is resolved internally by the service; persistence types are never exposed to callers.
+/// </summary>
+public class ExplorerQueryRequest
 {
+    /// <summary>Known entity name: Category, Project, ProjectIntegration, Setting, Permission, Role, Audit.</summary>
+    public string EntityName { get; set; } = null!;
     public ConditionGroup? Filter { get; set; }
     public List<SortDescriptor>? Sorts { get; set; }
     public Pagination? Pagination { get; set; }
