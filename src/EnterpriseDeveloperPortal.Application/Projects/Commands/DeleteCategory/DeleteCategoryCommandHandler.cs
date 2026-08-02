@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.DeleteCategory;
 
+/// <summary>Handles <see cref="DeleteCategoryCommand"/> by soft-deleting the identified category. Returns a failure result if the category is not found.</summary>
 public class DeleteCategoryCommandHandler : IRequestHandler<DeleteCategoryCommand, Result>
 {
     private readonly ICategoryRepository _repository;

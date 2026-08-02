@@ -2,16 +2,33 @@ using EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Application.Permissions.Interfaces;
 
+/// <summary>
+/// Repository contract for <see cref="Role"/> persistence operations.
+/// Provides both tracked (command path) and untracked (query path) lookup methods.
+/// </summary>
 public interface IRoleRepository
 {
-    /// <summary>Tracked lookup for command (write) paths; benefits from EF identity-map caching.</summary>
+    /// <summary>
+    /// Retrieves a <b>tracked</b> <see cref="Role"/> by its ID.
+    /// Use this in command handlers that will subsequently call <c>UpdateAsync</c> or <c>RemoveAsync</c>.
+    /// </summary>
     Task<Role?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Untracked lookup for read-only query paths; avoids change-tracker overhead.</summary>
+    /// <summary>
+    /// Retrieves an <b>untracked</b> <see cref="Role"/> by its ID.
+    /// Use this in query handlers where the entity will not be modified.
+    /// </summary>
     Task<Role?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Returns all non-deleted roles as an unordered list.</summary>
     Task<IReadOnlyList<Role>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Stages a new role for insertion.</summary>
     Task AddAsync(Role role, CancellationToken cancellationToken = default);
+
+    /// <summary>Persists changes to an existing role.</summary>
     Task UpdateAsync(Role role, CancellationToken cancellationToken = default);
+
+    /// <summary>Soft-deletes an existing role.</summary>
     Task RemoveAsync(Role role, CancellationToken cancellationToken = default);
 }

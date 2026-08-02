@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Queries.GetProjectIntegrations;
 
+/// <summary>Handles <see cref="GetProjectIntegrationsQuery"/> using a server-side filter via <c>GetForProjectAsync</c> to avoid loading all integrations into memory.</summary>
 public class GetProjectIntegrationsQueryHandler : IRequestHandler<GetProjectIntegrationsQuery, Result<IReadOnlyList<ProjectIntegrationDto>>>
 {
     private readonly IProjectIntegrationRepository _repository;

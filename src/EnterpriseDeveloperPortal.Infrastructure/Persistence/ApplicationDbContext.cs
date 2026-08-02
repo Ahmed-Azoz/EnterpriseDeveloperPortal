@@ -33,14 +33,14 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ProjectIntegration> ProjectIntegrations { get; set; } = default!;
 
     // Auditing module
-    public DbSet<AuditEntity>    Audits      { get; set; } = default!;
+    public DbSet<AuditRecord>    Audits      { get; set; } = default!;
 
     // Administration module
-    public DbSet<SettingEntity>  Settings    { get; set; } = default!;
+    public DbSet<SettingRecord>  Settings    { get; set; } = default!;
 
     // Permissions module
-    public DbSet<RoleEntity>       Roles       { get; set; } = default!;
-    public DbSet<PermissionEntity> Permissions { get; set; } = default!;
+    public DbSet<RoleRecord>       Roles       { get; set; } = default!;
+    public DbSet<PermissionRecord> Permissions { get; set; } = default!;
 
     // ── Model configuration ───────────────────────────────────────────────────
 
@@ -54,10 +54,10 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
         ApplySoftDeleteFilter<Category>(modelBuilder);
         ApplySoftDeleteFilter<Project>(modelBuilder);
         ApplySoftDeleteFilter<ProjectIntegration>(modelBuilder);
-        ApplySoftDeleteFilter<AuditEntity>(modelBuilder);
-        ApplySoftDeleteFilter<SettingEntity>(modelBuilder);
-        ApplySoftDeleteFilter<RoleEntity>(modelBuilder);
-        ApplySoftDeleteFilter<PermissionEntity>(modelBuilder);
+        ApplySoftDeleteFilter<AuditRecord>(modelBuilder);
+        ApplySoftDeleteFilter<SettingRecord>(modelBuilder);
+        ApplySoftDeleteFilter<RoleRecord>(modelBuilder);
+        ApplySoftDeleteFilter<PermissionRecord>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

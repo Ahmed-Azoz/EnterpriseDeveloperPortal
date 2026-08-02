@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 
+/// <summary>Handles <see cref="GetAllProjectsQuery"/> by loading all non-deleted projects and projecting them to <see cref="ProjectDto"/> objects.</summary>
 public class GetAllProjectsQueryHandler : IRequestHandler<GetAllProjectsQuery, IReadOnlyList<ProjectDto>>
 {
     private readonly IProjectRepository _repository;

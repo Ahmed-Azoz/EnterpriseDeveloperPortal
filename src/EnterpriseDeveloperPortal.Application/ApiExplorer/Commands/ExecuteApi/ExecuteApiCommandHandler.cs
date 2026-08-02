@@ -4,6 +4,10 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.ApiExplorer.Commands.ExecuteApi;
 
+/// <summary>
+/// Handles <see cref="ExecuteApiCommand"/> by loading the Swagger document, resolving the target operation,
+/// and delegating execution to <see cref="IApiExecutionService"/>.
+/// </summary>
 public class ExecuteApiCommandHandler : IRequestHandler<ExecuteApiCommand, Result<string>>
 {
     private readonly ISwaggerReader _swaggerReader;

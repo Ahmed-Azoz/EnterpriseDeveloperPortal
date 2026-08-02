@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Configurations;
 
-public class AuditConfiguration : IEntityTypeConfiguration<AuditEntity>
+public class AuditConfiguration : IEntityTypeConfiguration<AuditRecord>
 {
-    public void Configure(EntityTypeBuilder<AuditEntity> builder)
+    public void Configure(EntityTypeBuilder<AuditRecord> builder)
     {
         builder.ToTable("Audits", "aud");
         builder.HasKey(a => a.Id);

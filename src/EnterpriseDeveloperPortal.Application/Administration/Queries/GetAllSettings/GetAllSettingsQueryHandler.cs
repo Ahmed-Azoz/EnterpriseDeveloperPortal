@@ -4,6 +4,7 @@ using MediatR;
 
 namespace EnterpriseDeveloperPortal.Application.Administration.Queries.GetAllSettings;
 
+/// <summary>Handles <see cref="GetAllSettingsQuery"/> by loading all non-deleted settings and projecting them to <see cref="SettingDto"/> objects.</summary>
 public class GetAllSettingsQueryHandler : IRequestHandler<GetAllSettingsQuery, IReadOnlyList<SettingDto>>
 {
     private readonly ISettingRepository _repo;

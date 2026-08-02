@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.ApiExplorer.Queries.ReadSwagger;
 
+/// <summary>Handles <see cref="ReadSwaggerQuery"/> by fetching and parsing the Swagger document at the given URL.</summary>
 public class ReadSwaggerQueryHandler : IRequestHandler<ReadSwaggerQuery, Result<SwaggerApiDto>>
 {
     private readonly EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces.ISwaggerReader _reader;

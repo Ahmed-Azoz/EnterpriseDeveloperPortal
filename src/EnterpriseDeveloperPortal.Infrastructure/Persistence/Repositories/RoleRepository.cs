@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using PersistenceRole = EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleEntity;
+using PersistenceRole = EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord;
 using DomainRole = EnterpriseDeveloperPortal.Domain.Entities.Role;
 using EnterpriseDeveloperPortal.Domain.Entities;
 

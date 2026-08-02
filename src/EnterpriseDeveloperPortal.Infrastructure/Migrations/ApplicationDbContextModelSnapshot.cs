@@ -22,7 +22,7 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity", b =>
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -144,7 +144,7 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("Categories", "prj");
                 });
 
-            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity", b =>
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -288,7 +288,7 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("ProjectIntegrations", "prj");
                 });
 
-            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleEntity", b =>
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -322,7 +322,7 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("Roles", "cfg");
                 });
 
-            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity", b =>
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()

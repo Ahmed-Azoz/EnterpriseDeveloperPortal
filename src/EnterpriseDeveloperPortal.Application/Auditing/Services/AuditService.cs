@@ -10,6 +10,11 @@ namespace EnterpriseDeveloperPortal.Application.Auditing.Services;
 /// Command/query handlers that already own a UoW transaction can call IAuditRepository
 /// directly and commit once for both the domain change and the audit record.
 /// </summary>
+/// <summary>
+/// Application service that creates and persists <see cref="AuditRecord"/> instances.
+/// Called by controllers and other services to record auditable events; each call commits immediately
+/// so that audit records are never silently lost inside a surrounding transaction.
+/// </summary>
 public class AuditService
 {
     private readonly IAuditRepository _repo;

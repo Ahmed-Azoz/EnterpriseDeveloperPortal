@@ -3,6 +3,7 @@ using EnterpriseDeveloperPortal.Application.Administration.Commands.CreateSettin
 
 namespace EnterpriseDeveloperPortal.Application.Administration.Validators;
 
+/// <summary>FluentValidation validator for <see cref="CreateSettingCommand"/>. Enforces key/value length constraints.</summary>
 public class CreateSettingCommandValidator : AbstractValidator<CreateSettingCommand>
 {
     public CreateSettingCommandValidator()

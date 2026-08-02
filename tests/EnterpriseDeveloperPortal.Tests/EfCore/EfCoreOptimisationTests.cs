@@ -35,8 +35,8 @@ public class EfCoreOptimisationTests
         await using (var ctx = BuildContext(dbName))
         {
             ctx.Audits.AddRange(
-                new AuditEntity { Id = targetId, EventType = "Administration", Timestamp = DateTime.UtcNow },
-                new AuditEntity { Id = Guid.NewGuid(), EventType = "Administration", Timestamp = DateTime.UtcNow });
+                new AuditRecord { Id = targetId, EventType = "Administration", Timestamp = DateTime.UtcNow },
+                new AuditRecord { Id = Guid.NewGuid(), EventType = "Administration", Timestamp = DateTime.UtcNow });
             await ctx.SaveChangesAsync();
         }
 
@@ -113,7 +113,7 @@ public class EfCoreOptimisationTests
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.Audits.Add(new AuditEntity { Id = id, EventType = "Administration", Timestamp = ts, UserName = "alice" });
+            ctx.Audits.Add(new AuditRecord { Id = id, EventType = "Administration", Timestamp = ts, UserName = "alice" });
             await ctx.SaveChangesAsync();
         }
 
@@ -181,8 +181,8 @@ public class EfCoreOptimisationTests
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity>()
-               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity
+            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord>()
+               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord
                { Id = id, Key = "k", Value = "v" });
             await ctx.SaveChangesAsync();
         }
@@ -202,7 +202,7 @@ public class EfCoreOptimisationTests
         await using (var ctx = BuildContext(dbName))
         {
             var setting = await ctx
-                .Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity>()
+                .Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord>()
                 .FindAsync(id);
             Assert.Equal("updated", setting!.Value);
         }
@@ -216,8 +216,8 @@ public class EfCoreOptimisationTests
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleEntity>()
-               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleEntity
+            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord>()
+               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord
                { Id = id, Name = "Viewer" });
             await ctx.SaveChangesAsync();
         }
@@ -239,8 +239,8 @@ public class EfCoreOptimisationTests
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity>()
-               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity
+            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord>()
+               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord
                { Id = id, Key = "ro-key", Value = "ro-val" });
             await ctx.SaveChangesAsync();
         }

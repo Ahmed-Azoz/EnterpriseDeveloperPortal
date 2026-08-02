@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAuditById;
 
+/// <summary>Handles <see cref="GetAuditByIdQuery"/> using a server-side point-lookup rather than loading the full audit table.</summary>
 public class GetAuditByIdQueryHandler : IRequestHandler<GetAuditByIdQuery, AuditDto?>
 {
     private readonly IAuditRepository _repository;

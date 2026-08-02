@@ -19,7 +19,7 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task AddAsync(AuditRecord record, CancellationToken cancellationToken = default)
     {
-        var entity = new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity
+        var entity = new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord
         {
             Id                  = record.Id == default ? Guid.NewGuid() : record.Id,
             EventType           = record.EventType.ToString(),
@@ -40,7 +40,7 @@ public class AuditRepository : IAuditRepository
             ReplayData          = record.ReplayData
         };
 
-        await _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity>()
+        await _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord>()
             .AddAsync(entity, cancellationToken);
 
         // NOTE: No SaveChangesAsync here — commit is the caller's responsibility via IUnitOfWork.
@@ -49,7 +49,7 @@ public class AuditRepository : IAuditRepository
     /// <inheritdoc />
     public async Task<AuditRecord?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var e = await _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity>()
+        var e = await _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord>()
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
@@ -63,7 +63,7 @@ public class AuditRepository : IAuditRepository
         string?   eventType   = null,
         CancellationToken cancellationToken = default)
     {
-        var q = _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity>()
+        var q = _context.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord>()
             .AsNoTracking()
             .AsQueryable();
 
@@ -79,7 +79,7 @@ public class AuditRepository : IAuditRepository
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
-    private static AuditRecord MapToRecord(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditEntity e) => new()
+    private static AuditRecord MapToRecord(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord e) => new()
     {
         Id                  = e.Id,
         EventType           = Enum.TryParse<AuditEventType>(e.EventType, out var et) ? et : AuditEventType.Administration,

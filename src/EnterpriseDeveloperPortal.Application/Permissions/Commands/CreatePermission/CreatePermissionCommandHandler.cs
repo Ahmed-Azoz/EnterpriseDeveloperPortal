@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Permissions.Commands.CreatePermission;
 
+/// <summary>Handles <see cref="CreatePermissionCommand"/> by persisting a new permission entry and returning the created <see cref="PermissionDto"/>.</summary>
 public class CreatePermissionCommandHandler : IRequestHandler<CreatePermissionCommand, Result<PermissionDto>>
 {
     private readonly IPermissionRepository _repository;

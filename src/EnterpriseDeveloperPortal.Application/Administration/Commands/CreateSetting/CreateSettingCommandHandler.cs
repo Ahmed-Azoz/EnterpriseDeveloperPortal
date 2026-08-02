@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Administration.Commands.CreateSetting;
 
+/// <summary>Handles <see cref="CreateSettingCommand"/> by persisting a new configuration setting and returning the created DTO.</summary>
 public class CreateSettingCommandHandler : IRequestHandler<CreateSettingCommand, Result<SettingDto>>
 {
     private readonly ISettingRepository _repo;

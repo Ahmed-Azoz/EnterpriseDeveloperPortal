@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Queries.GetProject;
 
+/// <summary>Handles <see cref="GetProjectQuery"/> using an untracked read-only lookup to avoid change-tracker overhead.</summary>
 public class GetProjectQueryHandler : IRequestHandler<GetProjectQuery, ProjectDto?>
 {
     private readonly IProjectRepository _repository;

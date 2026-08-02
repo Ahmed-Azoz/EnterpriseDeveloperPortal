@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Configurations;
 
-public class PermissionConfiguration : IEntityTypeConfiguration<PermissionEntity>
+public class PermissionConfiguration : IEntityTypeConfiguration<PermissionRecord>
 {
-    public void Configure(EntityTypeBuilder<PermissionEntity> builder)
+    public void Configure(EntityTypeBuilder<PermissionRecord> builder)
     {
         builder.ToTable("Permissions", "cfg");
         builder.HasKey(p => p.Id);

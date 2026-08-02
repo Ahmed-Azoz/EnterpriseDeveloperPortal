@@ -2,15 +2,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Repositories;
 
-public class PermissionRepository : GenericRepository<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity, Guid>, Application.Permissions.Interfaces.IPermissionRepository
+public class PermissionRepository : GenericRepository<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord, Guid>, Application.Permissions.Interfaces.IPermissionRepository
 {
     public PermissionRepository(ApplicationDbContext context) : base(context) { }
 
-    private static EnterpriseDeveloperPortal.Domain.Entities.Permission MapToDomain(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity e)
+    private static EnterpriseDeveloperPortal.Domain.Entities.Permission MapToDomain(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord e)
         => new EnterpriseDeveloperPortal.Domain.Entities.Permission { Id = e.Id, ProjectId = e.ProjectId, ResourceType = e.ResourceType, ResourceIdentifier = e.ResourceIdentifier, Action = e.Action, Description = e.Description };
 
-    private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Permission d)
-        => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionEntity { Id = d.Id == default ? Guid.NewGuid() : d.Id, ProjectId = d.ProjectId, ResourceType = d.ResourceType, ResourceIdentifier = d.ResourceIdentifier, Action = d.Action, Description = d.Description };
+    private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Permission d)
+        => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord { Id = d.Id == default ? Guid.NewGuid() : d.Id, ProjectId = d.ProjectId, ResourceType = d.ResourceType, ResourceIdentifier = d.ResourceIdentifier, Action = d.Action, Description = d.Description };
 
     /// <summary>Read-only point-lookup; uses <c>AsNoTracking</c> for query efficiency.</summary>
     public async Task<EnterpriseDeveloperPortal.Domain.Entities.Permission?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

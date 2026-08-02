@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.DeleteProject;
 
+/// <summary>Handles <see cref="DeleteProjectCommand"/> by soft-deleting the identified project. Returns a failure result if the project is not found.</summary>
 public class DeleteProjectCommandHandler : IRequestHandler<DeleteProjectCommand, Result>
 {
     private readonly IProjectRepository _repository;

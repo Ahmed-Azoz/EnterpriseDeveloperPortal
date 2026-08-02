@@ -4,6 +4,7 @@ using MediatR;
 
 namespace EnterpriseDeveloperPortal.Application.Administration.Queries.GetSettingById;
 
+/// <summary>Handles <see cref="GetSettingByIdQuery"/> using the untracked read-only repository lookup to avoid change-tracker overhead.</summary>
 public class GetSettingByIdQueryHandler : IRequestHandler<GetSettingByIdQuery, SettingDto?>
 {
     private readonly ISettingRepository _repo;
