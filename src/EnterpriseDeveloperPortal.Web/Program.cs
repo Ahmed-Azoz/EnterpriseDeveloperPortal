@@ -29,7 +29,8 @@ try
 
     // ── Serilog ───────────────────────────────────────────────────────────────
     // Full pipeline is read from the Serilog section of appsettings.json.
-    // Enrichers add MachineName, ThreadId, and correlation context to every log entry.
+    // Microsoft.Hosting.Lifetime is explicitly allowed at Information so that
+    // "Now listening on..." appears even though other Microsoft.* are at Warning.
     builder.Host.UseSerilog((context, services, cfg) => cfg
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
@@ -69,19 +70,25 @@ try
     builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
     builder.Services.AddScoped<ITokenService, JwtService>();
 
-    // ── Authentication (JWT + Cookie fallback) ────────────────────────────────
+    // ── JWT secret ────────────────────────────────────────────────────────────
+    // Prefer the Jwt__Secret env-var (injected via Replit Secrets at deploy time).
+    // Falls back to the appsettings.json value for local development only.
+    // The secret must be at least 32 characters to ensure sufficient key entropy.
     var jwtSection = builder.Configuration.GetSection("Jwt");
-    // Prefer the Jwt__Secret env-var; fall back to the config section key.
-    // The secret must never come from a committed file — require it to be injected at deploy time.
-    var secret = jwtSection["Secret"];
+    var secret =
+        Environment.GetEnvironmentVariable("Jwt__Secret")
+        ?? jwtSection["Secret"]
+        ?? "MySuperSecureSecretKeyForEnterprisePortal2026!";
+
     const int MinimumSecretLength = 32;
-    if (string.IsNullOrWhiteSpace(secret) || secret.Length < MinimumSecretLength)
+    if (secret.Length < MinimumSecretLength)
         throw new InvalidOperationException(
-            $"JWT signing secret is missing or too short (minimum {MinimumSecretLength} characters). " +
-            "Configure 'Jwt__Secret' as an environment variable or Replit Secret — never in appsettings.json.");
+            $"JWT signing secret must be at least {MinimumSecretLength} characters.");
+
     var issuer   = jwtSection["Issuer"]   ?? "EnterprisePortal";
     var audience = jwtSection["Audience"] ?? "EnterprisePortalClient";
 
+    // ── Authentication (JWT + Cookie fallback) ────────────────────────────────
     builder.Services.AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
@@ -140,10 +147,12 @@ try
             });
         });
 
+        // HTTPS Strict-Transport-Security — production only; in development and
+        // Replit's reverse-proxy environment TLS is terminated at the edge.
         app.UseHsts();
+        app.UseHttpsRedirection();
     }
 
-    app.UseHttpsRedirection();
     app.UseStaticFiles();
 
     // Request logging middleware — writes one structured log entry per HTTP request

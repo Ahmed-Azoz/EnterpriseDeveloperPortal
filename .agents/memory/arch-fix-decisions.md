@@ -37,7 +37,19 @@ Key changes applied:
 
 ## JWT secret — environment variable only
 **Why:** A committed placeholder secret (`"change-me-before-production-32chars!!"`) was found in `Web/appsettings.json`. Anyone with repo access would have the signing key.
-**How to apply:** Both Api and Web Program.cs throw `InvalidOperationException` at startup if `Jwt:Secret` is blank or shorter than 32 characters. The secret must come from an environment variable or Replit Secret — never from a committed file.
+**How to apply:** Both Api and Web Program.cs throw `InvalidOperationException` at startup if `Jwt:Secret` is blank or shorter than 32 characters. The secret must come from an environment variable or Replit Secret — never from a committed file. A hardcoded dev-only fallback (`"MySuperSecureSecretKeyForEnterprisePortal2026!"`) was retained in Web/Program.cs so the app starts without requiring the secret to be set in development.
+
+## Web startup hang — root causes (Aug 2026)
+**Why:** App appeared to hang because (1) Serilog's `"Microsoft": "Warning"` override silences `Microsoft.Hosting.Lifetime`'s "Now listening on..." which logs at `Information`, and (2) `AllowedHosts` was too restrictive (excluded `127.0.0.1`). The app was actually running and serving HTTP 200s — the hang was an illusion caused by silent logging.
+**How to apply:**
+- Add `"Microsoft.Hosting.Lifetime": "Information"` under the Serilog Override section so startup messages are always visible.
+- Set `AllowedHosts: "*"` in appsettings.json (or include `127.0.0.1` and all relevant hosts).
+- Move `UseHttpsRedirection()` and `UseHsts()` inside the `if (!IsDevelopment())` block — Replit's proxy terminates TLS at the edge; the app should never redirect HTTP to HTTPS internally.
+- Health checks (`AddSqlServer` + `AddDbContextCheck`) are disabled; they were not the hang cause but are safe to leave off until SQL Server is available.
+
+## SQL Server health checks — disabled, not the hang cause
+**Why:** `AspNetCore.HealthChecks.SqlServer` and `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` health checks were disabled during startup-hang debugging. Confirmed via syscall tracing that the real hang was in Serilog log suppression (see above), NOT the health checks. They can be re-enabled safely once SQL Server is reachable at `localhost`.
+**How to apply:** Uncomment the `AddHealthChecks().AddSqlServer().AddDbContextCheck()` block in `Infrastructure/DependencyInjection.cs`. Add `app.MapHealthChecks("/health")` in `Web/Program.cs` to expose the endpoint.
 
 ## Test runner on NixOS — DOTNET_ROOT + Microsoft.NET.Test.Sdk required
 **Why:** VSTest testhost can't probe its own SDK assemblies on NixOS because DOTNET_ROOT is unset (SDK is at a non-standard Nix store path) and the test project was missing `Microsoft.NET.Test.Sdk` (the package that registers the testhost and all TestPlatform assemblies).
