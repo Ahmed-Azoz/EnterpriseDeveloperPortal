@@ -1,0 +1,54 @@
+@{
+    ViewData["Title"] = "Permissions";
+}
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card card-panel p-3">
+            <h6>Projects</h6>
+            <input class="form-control mb-2" id="projSearch" placeholder="Search..." />
+            <ul id="projTree" class="list-unstyled">
+                @foreach(var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>)){
+                    <li data-id="@p.Id"><a href="#" class="proj-link">@p.Name</a></li>
+                }
+            </ul>
+        </div>
+
+        <div class="card card-panel p-3 mt-3">
+            <h6>Roles</h6>
+            <div id="rolesList"></div>
+            <button class="btn btn-sm btn-outline-light mt-2" id="btnNewRole">New Role</button>
+        </div>
+    </div>
+
+    <div class="col-md-9">
+        <div class="card card-panel p-3">
+            <h5>Permissions for <span id="projectName">(select project)</span></h5>
+            <div class="mb-2 d-flex gap-2">
+                <input id="permSearch" class="form-control" placeholder="Search permissions" />
+                <select id="permFilter" class="form-select" style="width:200px"><option value="all">All</option><option value="api">API</option><option value="db">DB</option></select>
+            </div>
+
+            <div id="permTree"></div>
+            <nav><ul class="pagination" id="permPager"></ul></nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+    <script>
+        document.getElementById('projSearch').addEventListener('input', function(){
+            var q=this.value.toLowerCase(); document.querySelectorAll('#projTree li').forEach(li=>{ li.style.display= li.textContent.toLowerCase().includes(q)?'block':'none' });
+        });
+
+        document.querySelectorAll('.proj-link').forEach(a=> a.addEventListener('click', async function(e){ e.preventDefault(); const id=this.parentElement.dataset.id; document.getElementById('projectName').textContent=this.textContent; const perms = await fetch('/Permissions/ProjectPermissions?projectId='+id).then(r=>r.json()); renderPerms(perms); }));
+
+        function renderPerms(perms){ var container = document.getElementById('permTree'); container.innerHTML=''; perms.forEach(p=>{ const div=document.createElement('div'); div.className='card bg-transparent p-2 mb-1'; div.innerHTML = `<div class='d-flex justify-content-between'><div><strong>${p.resourceType}</strong> / ${p.resourceIdentifier}</div><div><input type='checkbox' ${p.action.includes('Read')?'checked':''}/> Read <input type='checkbox'/> Write</div></div>`; container.appendChild(div); }); }
+
+        // Roles
+        async function loadRoles(){ const r = await fetch('/Permissions/Roles'); const html = await r.text(); document.getElementById('rolesList').innerHTML=html; }
+        loadRoles();
+
+        document.getElementById('btnNewRole').addEventListener('click', function(){ fetch('/Permissions/RoleEdit?id=').then(r=>r.text()).then(h=>{ const div=document.createElement('div'); div.innerHTML=h; document.body.appendChild(div); var m=new bootstrap.Modal(div.querySelector('.modal')); m.show(); }); });
+    </script>
+}

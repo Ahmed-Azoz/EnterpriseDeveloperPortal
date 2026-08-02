@@ -1,0 +1,9 @@
+@model IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Role>
+<ul class="list-unstyled mb-0">
+@foreach(var r in Model){
+    <li class="py-1 border-bottom d-flex justify-content-between align-items-center"><span>@r.Name</span><div><button class="btn btn-sm btn-light me-1" data-id="@r.Id" data-action="edit">Edit</button><button class="btn btn-sm btn-danger" data-id="@r.Id" data-action="delete">Delete</button></div></li>
+}
+</ul>
+<script>
+    document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click', function(){ const id=this.dataset.id; const action=this.dataset.action; if(action==='edit'){ fetch('/Permissions/RoleEdit?id='+id).then(r=>r.text()).then(h=>{ const div=document.createElement('div'); div.innerHTML=h; document.body.appendChild(div); new bootstrap.Modal(div.querySelector('.modal')).show(); }); } else if(action==='delete'){ if(confirm('Delete role?')) fetch('/Permissions/RoleSave?id='+id, {method:'POST'}).then(()=>loadRoles()); }}));
+</script>

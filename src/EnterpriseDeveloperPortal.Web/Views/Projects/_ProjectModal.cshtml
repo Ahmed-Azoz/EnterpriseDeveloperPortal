@@ -1,0 +1,38 @@
+@model EnterpriseDeveloperPortal.Web.ViewModels.ProjectEditViewModel
+
+<div class="modal fade" id="entityModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content bg-dark text-light">
+            <form method="post" action="@((Model.Id==Guid.Empty)? Url.Action("Create","Projects") : Url.Action("Edit","Projects"))" onsubmit="return handleEntityFormSubmit(this)">
+                <div class="modal-header">
+                    <h5 class="modal-title">@((Model.Id==Guid.Empty)? "Create Project" : "Edit Project")</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="Id" value="@Model.Id" />
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input name="Name" class="form-control" required maxlength="200" value="@Model.Name" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <select name="CategoryId" class="form-select">
+                            <option value="">-- none --</option>
+                            @foreach(var c in Model.Categories){
+                                <option value="@c.Id" @(c.Id==Model.CategoryId?"selected":"")>@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="Description" class="form-control">@Model.Description</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

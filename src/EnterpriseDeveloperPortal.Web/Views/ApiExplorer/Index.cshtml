@@ -1,0 +1,139 @@
+@model EnterpriseDeveloperPortal.Web.ViewModels.ApiExplorerIndexModel
+@{
+    ViewData["Title"] = "API Explorer";
+}
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card card-panel p-3">
+            <h6>Project</h6>
+            <select id="projectSelect" class="form-select">
+                <option value="">Select project</option>
+                @foreach(var p in Model.Projects){ <option value="@p.Id">@p.Name</option> }
+            </select>
+
+            <div class="mt-3">
+                <h6>Swagger URL</h6>
+                <input id="swaggerUrl" class="form-control" placeholder="https://example.com/swagger/v1/swagger.json" />
+                <button id="loadSwagger" class="btn btn-sm btn-outline-light mt-2">Load</button>
+            </div>
+
+            <div class="mt-3">
+                <h6>Controllers / Paths</h6>
+                <select id="pathSelect" class="form-select"></select>
+            </div>
+
+            <div class="mt-3">
+                <h6>Operations</h6>
+                <select id="operationSelect" class="form-select"></select>
+            </div>
+        </div>
+
+        <div class="card card-panel p-3 mt-3">
+            <h6>Parameters</h6>
+            <div id="paramsForm"></div>
+        </div>
+
+        <div class="card card-panel p-3 mt-3">
+            <button id="execBtn" class="btn btn-primary w-100">Execute</button>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card card-panel p-3">
+            <div class="accordion" id="resultAccordion">
+                <div class="accordion-item bg-dark text-light">
+                    <h2 class="accordion-header" id="headingOne">
+                        <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne">Pretty JSON</button>
+                    </h2>
+                    <div id="collapseOne" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
+                        <div class="accordion-body">
+                            <pre id="prettyJson" style="white-space:pre-wrap;"></pre>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item bg-dark text-light">
+                    <h2 class="accordion-header" id="headingTwo">
+                        <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo">Raw JSON</button>
+                    </h2>
+                    <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
+                        <div class="accordion-body">
+                            <pre id="rawJson"></pre>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item bg-dark text-light">
+                    <h2 class="accordion-header" id="headingThree">
+                        <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree">Details</button>
+                    </h2>
+                    <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
+                        <div class="accordion-body">
+                            <ul class="list-unstyled">
+                                <li><strong>Status:</strong> <span id="statusCode"></span></li>
+                                <li><strong>Time:</strong> <span id="execTime"></span> ms</li>
+                                <li><strong>Headers:</strong> <pre id="respHeaders"></pre></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+    <script>
+        document.getElementById('loadSwagger').addEventListener('click', async function(){
+            const url = document.getElementById('swaggerUrl').value;
+            const paths = await fetch('/ApiExplorer/GetControllers?url='+encodeURIComponent(url)).then(r=>r.json());
+            const sel = document.getElementById('pathSelect'); sel.innerHTML=''; paths.forEach(p=>{ const o=document.createElement('option'); o.value=p; o.textContent=p; sel.appendChild(o); });
+        });
+
+        document.getElementById('pathSelect').addEventListener('change', async function(){
+            const url = document.getElementById('swaggerUrl').value; const path = this.value;
+            const ops = await fetch('/ApiExplorer/GetOperations?url='+encodeURIComponent(url)+'&path='+encodeURIComponent(path)).then(r=>r.json());
+            const sel = document.getElementById('operationSelect'); sel.innerHTML=''; ops.forEach(op=>{ const o=document.createElement('option'); o.value=op.operationId; o.textContent=(op.summary||op.operationId); o.dataset.raw=JSON.stringify(op); sel.appendChild(o); });
+            // dynamically build params form when operation selected
+        });
+
+        document.getElementById('operationSelect').addEventListener('change', function(){
+            const raw = JSON.parse(this.options[this.selectedIndex].dataset.raw||'{}');
+            const params = raw.parameters||[];
+            const container = document.getElementById('paramsForm'); container.innerHTML='';
+            params.forEach(p=>{
+                const id = 'p_'+p.name;
+                const div = document.createElement('div'); div.className='mb-2';
+                div.innerHTML = `<label class='form-label'>${p.name} ${p.required?"*":""}</label><input class='form-control' id='${id}' name='${p.name}' placeholder='${p.description||""}' />`;
+                container.appendChild(div);
+            });
+        });
+
+        document.getElementById('execBtn').addEventListener('click', async function(){
+            const url = document.getElementById('swaggerUrl').value;
+            const path = document.getElementById('pathSelect').value;
+            const opId = document.getElementById('operationSelect').value;
+            const opRaw = JSON.parse(document.getElementById('operationSelect').options[document.getElementById('operationSelect').selectedIndex].dataset.raw||'{}');
+            const params = {};
+            (opRaw.parameters||[]).forEach(p=>{ const el=document.getElementById('p_'+p.name); if(el) params[p.name]=el.value; });
+
+            const req = { SwaggerUrl: url, Path: path, OperationId: opId, QueryParameters: params };
+
+            const start = performance.now();
+            const resp = await fetch('/ApiExplorer/Execute', { method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(req) });
+            const end = performance.now();
+            const ms = Math.round(end-start);
+            const js = await resp.json();
+            const raw = js.raw || js;
+            try{
+                const obj = JSON.parse(raw);
+                document.getElementById('prettyJson').textContent = JSON.stringify(obj, null, 2);
+            }catch{ document.getElementById('prettyJson').textContent = raw; }
+            document.getElementById('rawJson').textContent = raw;
+            document.getElementById('statusCode').textContent = resp.status;
+            document.getElementById('execTime').textContent = ms;
+            document.getElementById('respHeaders').textContent = JSON.stringify(Object.fromEntries(resp.headers.entries()), null, 2);
+            // expand first accordion
+            var collapseOne = new bootstrap.Collapse(document.getElementById('collapseOne'), { toggle: true });
+        });
+    </script>
+}

@@ -1,0 +1,112 @@
+@model EnterpriseDeveloperPortal.Web.ViewModels.ExplorerIndexViewModel
+@{
+    ViewData["Title"] = "Database Explorer";
+}
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card card-panel p-3">
+            <h6>Project</h6>
+            <select id="projectSelect" class="form-select">
+                <option value="">Select project</option>
+                @foreach(var p in Model.Projects)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+
+            <div class="mt-3">
+                <h6>Table</h6>
+                <select id="tableSelect" class="form-select"></select>
+            </div>
+
+            <div class="mt-3">
+                <h6>Action</h6>
+                <select id="actionSelect" class="form-select"><option>Select</option><option>Update</option><option>Delete</option></select>
+            </div>
+        </div>
+
+        <div class="card card-panel p-3 mt-3">
+            <h6>Conditions</h6>
+            <div id="conditionBuilder"></div>
+            <button class="btn btn-sm btn-outline-light mt-2" id="addCondition">Add Condition</button>
+        </div>
+
+        <div class="card card-panel p-3 mt-3">
+            <button class="btn btn-primary w-100" id="executeBtn">Execute</button>
+        </div>
+    </div>
+
+    <div class="col-md-9">
+        <div class="card card-panel p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5>Results</h5>
+                <div>
+                    <button class="btn btn-sm btn-outline-light" id="exportCsv">Export CSV</button>
+                    <button class="btn btn-sm btn-outline-light" id="exportXlsx">Export Excel</button>
+                </div>
+            </div>
+
+            <div id="resultsContainer">
+                <table id="resultsTable" class="table table-dark table-striped" style="width:100%">
+                    <thead id="resultsHead"></thead>
+                    <tbody id="resultsBody"></tbody>
+                </table>
+            </div>
+
+            <nav>
+                <ul class="pagination" id="pager"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+    <script>
+        const apiGetTables = url => fetch(url).then(r => r.json());
+        document.getElementById('projectSelect').addEventListener('change', function(){
+            var pid = this.value;
+            if(!pid) return;
+            apiGetTables('/Explorer/GetTables?projectId='+pid).then(t => {
+                const sel = document.getElementById('tableSelect'); sel.innerHTML=''; t.forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); });
+            });
+        });
+
+        document.getElementById('addCondition').addEventListener('click', function(){
+            const cb = document.getElementById('conditionBuilder');
+            const idx = cb.children.length;
+            const row = document.createElement('div'); row.className='d-flex gap-2 mb-2';
+            row.innerHTML = `<select class='form-select cond-field'><option>Id</option><option>Name</option><option>CreatedBy</option></select><select class='form-select cond-op'><option value='Equal'>=</option><option value='Contains'>Contains</option></select><input class='form-control cond-val' />`;
+            cb.appendChild(row);
+        });
+
+        document.getElementById('executeBtn').addEventListener('click', async function(){
+            const req = { projectId: document.getElementById('projectSelect').value, tableName: document.getElementById('tableSelect').value, action: document.getElementById('actionSelect').value, page:1, pageSize:50 };
+            // build condition group
+            const cg = { Operator: 0, Conditions: [] };
+            document.querySelectorAll('#conditionBuilder .d-flex').forEach(r=>{
+                const field = r.querySelector('.cond-field').value;
+                const op = r.querySelector('.cond-op').value;
+                const val = r.querySelector('.cond-val').value;
+                cg.Conditions.push({ Field: field, Operator: op, Value: val });
+            });
+            req.ConditionGroup = cg;
+            const res = await fetch('/Explorer/Execute', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(req) });
+            const js = await res.json();
+            renderResults(js.value || js);
+        });
+
+        function renderResults(data){
+            // data is PagedResult with Items array
+            const items = data.items || data.Items || [];
+            const head = document.getElementById('resultsHead'); head.innerHTML='';
+            const body = document.getElementById('resultsBody'); body.innerHTML='';
+            if(items.length===0) return;
+            const cols = Object.keys(items[0]);
+            const trHead = document.createElement('tr'); cols.forEach(c=>{ const th=document.createElement('th'); th.textContent=c; trHead.appendChild(th); }); head.appendChild(trHead);
+            items.forEach(it=>{
+                const tr = document.createElement('tr'); cols.forEach(c=>{ const td=document.createElement('td'); td.textContent=it[c]; tr.appendChild(td); }); body.appendChild(tr);
+            });
+        }
+    </script>
+}

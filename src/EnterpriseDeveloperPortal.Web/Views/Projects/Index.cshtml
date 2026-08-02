@@ -1,0 +1,62 @@
+@{
+    ViewData["Title"] = "Projects";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Projects</h3>
+    <div>
+        <button class="btn btn-primary" id="btnCreate">New Project</button>
+    </div>
+</div>
+
+<div class="card card-panel p-3">
+    <table id="projectsTable" class="table table-dark table-striped" style="width:100%">
+        <thead>
+            <tr><th>Name</th><th>Category</th><th>Description</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- Modal placeholder -->
+<div id="modalPlaceholder"></div>
+
+@section Scripts{
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <script>
+        $(function(){
+            var table = $('#projectsTable').DataTable({
+                ajax: '/Projects/ListData',
+                columns: [
+                    { data: 'name' },
+                    { data: 'category' },
+                    { data: 'description' },
+                    { data: 'id', render: function(d){ return '<button class="btn btn-sm btn-light me-1" data-id="'+d+'" data-action="edit">Edit</button><button class="btn btn-sm btn-danger" data-id="'+d+'" data-action="delete">Delete</button>'; } }
+                ]
+            });
+
+            $('#btnCreate').on('click', function(){
+                fetch('/Projects/Create').then(r => r.text()).then(html => { $('#modalPlaceholder').html(html); var m = new bootstrap.Modal(document.getElementById('entityModal')); m.show(); });
+            });
+
+            $('#projectsTable').on('click', 'button[data-action]', function(){
+                var id = $(this).data('id');
+                var action = $(this).data('action');
+                if(action === 'edit'){
+                    fetch('/Projects/Edit?id='+id).then(r => r.text()).then(html => { $('#modalPlaceholder').html(html); var m = new bootstrap.Modal(document.getElementById('entityModal')); m.show(); });
+                } else if(action === 'delete'){
+                    if(!confirm('Delete project?')) return;
+                    fetch('/Projects/Delete?id='+id, { method: 'POST' }).then(r => r.json()).then(js => { if(js.success){ table.ajax.reload(); alert(js.message); } });
+                }
+            });
+
+            // Handle form submit inside modal
+            window.handleEntityFormSubmit = function(form){
+                var fd = new FormData(form);
+                fetch(form.action, { method: 'POST', body: fd }).then(r => r.json()).then(js => { if(js.success){ $('#entityModal').modal('hide'); table.ajax.reload(); alert(js.message); } else { alert('Error'); } });
+                return false;
+            }
+        });
+    </script>
+}

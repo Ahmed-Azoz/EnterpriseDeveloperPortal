@@ -1,0 +1,60 @@
+@model EnterpriseDeveloperPortal.Domain.Entities.AuditRecord
+
+<div class="modal fade" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content bg-dark text-light">
+            <div class="modal-header">
+                <h5 class="modal-title">Audit Details - @Model.EventType</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <dl class="row">
+                            <dt class="col-sm-4">Time</dt><dd class="col-sm-8">@Model.Timestamp.ToLocalTime()</dd>
+                            <dt class="col-sm-4">User</dt><dd class="col-sm-8">@Model.UserName ?? Model.UserId?.ToString()</dd>
+                            <dt class="col-sm-4">Resource</dt><dd class="col-sm-8">@Model.ResourceType : @Model.ResourceIdentifier</dd>
+                            <dt class="col-sm-4">Action</dt><dd class="col-sm-8">@Model.Action</dd>
+                        </dl>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="accordion" id="auditDetailAccordion">
+                            <div class="accordion-item bg-transparent">
+                                <h2 class="accordion-header" id="headingOld">
+                                    <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOld">Old Values</button>
+                                </h2>
+                                <div id="collapseOld" class="accordion-collapse collapse" data-bs-parent="#auditDetailAccordion">
+                                    <div class="accordion-body"><pre>@Model.OldValuesJson</pre></div>
+                                </div>
+                            </div>
+                            <div class="accordion-item bg-transparent">
+                                <h2 class="accordion-header" id="headingNew">
+                                    <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseNew">New Values</button>
+                                </h2>
+                                <div id="collapseNew" class="accordion-collapse collapse" data-bs-parent="#auditDetailAccordion">
+                                    <div class="accordion-body"><pre>@Model.NewValuesJson</pre></div>
+                                </div>
+                            </div>
+                            <div class="accordion-item bg-transparent">
+                                <h2 class="accordion-header" id="headingDeleted">
+                                    <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDeleted">Deleted Snapshot</button>
+                                </h2>
+                                <div id="collapseDeleted" class="accordion-collapse collapse" data-bs-parent="#auditDetailAccordion">
+                                    <div class="accordion-body"><pre>@Model.DeletedSnapshotJson</pre></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="replay('@Model.Id')">Replay</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    var m = new bootstrap.Modal(document.querySelector('.modal'));
+    m.show();
+</script>

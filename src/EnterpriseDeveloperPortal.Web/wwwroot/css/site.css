@@ -1,0 +1,40 @@
+/* Modern admin dashboard styles inspired by Azure Portal */
+:root{
+    --bg:#0b1220;
+    --panel:#0f1724;
+    --muted:#9aa6b2;
+    --accent:#0078d4; /* Azure blue */
+    --accent-2:#0ea5a4;
+}
+body{
+    background:var(--bg);
+    color:#e6eef6;
+    font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;
+}
+.header-brand{font-weight:600;color:var(--accent);}
+.sidebar{
+    width:260px;
+    background:linear-gradient(180deg,#071226 0%, #0b1220 100%);
+    min-height:100vh;
+}
+.sidebar .nav-link{color:var(--muted)}
+.sidebar .nav-link.active{color:#fff;background:rgba(255,255,255,0.03)}
+.topbar{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0));backdrop-filter: blur(6px)}
+.content{padding:1.5rem}
+.card-panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);}
+.breadcrumb a{color:var(--muted)}
+.footer{color:var(--muted);padding:1rem 0}
+/* Collapsed sidebar */
+.sidebar-collapsed .sidebar{width:72px}
+.sidebar-collapsed .sidebar .nav-text{display:none}
+.sidebar-collapsed .sidebar .nav-icon{margin-right:0}
+/* Dark/Light toggle */
+.theme-toggle{cursor:pointer}
+/* Loading overlay */
+.loading-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.6));z-index:2000}
+.loading-spinner{width:64px;height:64px;border-radius:50%;border:8px solid rgba(255,255,255,0.08);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:991px){
+    .sidebar{position:fixed;z-index:1050;left:-300px;transition:all .3s}
+    .sidebar.show{left:0}
+}

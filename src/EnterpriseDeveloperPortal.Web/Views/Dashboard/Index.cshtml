@@ -1,0 +1,124 @@
+@model EnterpriseDeveloperPortal.Web.ViewModels.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="card card-panel p-3 text-center">
+                    <h6 class="text-muted">Projects</h6>
+                    <h2>@Model.NumberOfProjects</h2>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card card-panel p-3 text-center">
+                    <h6 class="text-muted">APIs</h6>
+                    <h2>@Model.NumberOfApis</h2>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card card-panel p-3 text-center">
+                    <h6 class="text-muted">Tables</h6>
+                    <h2>@Model.NumberOfTables</h2>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card card-panel p-3 text-center">
+                    <h6 class="text-muted">Users</h6>
+                    <h2>@Model.NumberOfUsers</h2>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card card-panel p-3">
+                    <h5>System Status</h5>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-2 text-muted">CPU</div>
+                            <div class="progress" style="height:18px">
+                                <div class="progress-bar bg-info" role="progressbar" style="width:@Model.SystemStatus.Cpu%">@Model.SystemStatus.Cpu%</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-2 text-muted">Memory</div>
+                            <div class="progress" style="height:18px">
+                                <div class="progress-bar bg-warning" role="progressbar" style="width:@Model.SystemStatus.Memory%">@Model.SystemStatus.Memory%</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-2 text-muted">Uptime</div>
+                            <div>@Model.SystemStatus.UptimeMinutes minutes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card card-panel p-3">
+                    <h5>Recent Activities</h5>
+                    <table class="table table-dark table-striped">
+                        <thead>
+                            <tr><th>Time</th><th>User</th><th>Event</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach(var a in Model.RecentActivities)
+                            {
+                                <tr>
+                                    <td>@a.Timestamp.ToLocalTime().ToString("g")</td>
+                                    <td>@a.UserName</td>
+                                    <td>@a.EventType</td>
+                                    <td>@a.Action</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card card-panel p-3 mb-3">
+            <h6>Quick Actions</h6>
+            <div class="d-grid gap-2">
+                <a class="btn btn-outline-light" href="/admin/settings">Settings</a>
+                <a class="btn btn-outline-light" href="/projects/create">New Project</a>
+                <a class="btn btn-outline-light" href="/explorer">Query Database</a>
+            </div>
+        </div>
+
+        <div class="card card-panel p-3 mb-3">
+            <h6>Recent Projects</h6>
+            <ul class="list-unstyled mb-0">
+                @foreach(var p in Model.RecentProjects)
+                {
+                    <li class="py-2 border-bottom"><a class="text-decoration-none" href="/projects/@p.Id">@p.Name</a><div class="small text-muted">@p.Description</div></li>
+                }
+            </ul>
+        </div>
+
+        <div class="card card-panel p-3">
+            <h6>Latest Audit Logs</h6>
+            <table class="table table-dark table-sm mb-0">
+                <tbody>
+                    @foreach(var a in Model.RecentActivities.Take(5))
+                    {
+                        <tr><td class="small text-muted">@a.Timestamp.ToLocalTime().ToShortTimeString()</td><td>@a.EventType</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+    <script>
+        // AJAX load metrics
+        fetch('/Dashboard/Metrics').then(r => r.json()).then(js => {
+            console.log('metrics', js);
+            // future: update cards dynamically
+        }).catch(() => {});
+    </script>
+}

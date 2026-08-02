@@ -1,0 +1,38 @@
+@* Topbar partial *@
+@using Microsoft.AspNetCore.Authentication
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+
+<header class="topbar shadow-sm py-2">
+    <div class="container-fluid d-flex align-items-center">
+        <button class="btn btn-sm btn-outline-light me-2 d-lg-none" id="sidebarToggle">☰</button>
+
+        <div class="ms-auto d-flex align-items-center gap-3">
+            <div class="dropdown">
+                <a class="nav-link dropdown-toggle text-light" href="#" role="button" id="notificationsMenu" data-bs-toggle="dropdown" aria-expanded="false">
+                    🔔 <span class="badge bg-danger">3</span>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationsMenu">
+                    <li><h6 class="dropdown-header">Notifications</h6></li>
+                    <li><a class="dropdown-item" href="#">Server CPU high</a></li>
+                    <li><a class="dropdown-item" href="#">New user registered</a></li>
+                    <li><a class="dropdown-item" href="#">Report ready</a></li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><a class="dropdown-item" href="#">View all</a></li>
+                </ul>
+            </div>
+
+            <div class="dropdown">
+                <a class="d-flex align-items-center text-light text-decoration-none dropdown-toggle" href="#" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
+                    <img src="/images/avatar.png" alt="" width="32" height="32" class="rounded-circle me-2" />
+                    <strong class="d-none d-md-inline">Admin</strong>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
+                    <li><a class="dropdown-item" href="#">Profile</a></li>
+                    <li><a class="dropdown-item" href="#">Settings</a></li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><a class="dropdown-item" href="#">Sign out</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</header>
