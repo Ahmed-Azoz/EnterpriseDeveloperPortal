@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.Application.Permissions.Interfaces;
 
 namespace EnterpriseDeveloperPortal.Application.Permissions.Queries.GetAllRoles;
 
+/// <summary>Handles <see cref="GetAllRolesQuery"/> by loading all non-deleted roles and projecting them to <see cref="RoleDto"/> objects.</summary>
 public class GetAllRolesQueryHandler : IRequestHandler<GetAllRolesQuery, IReadOnlyList<RoleDto>>
 {
     private readonly IRoleRepository _repository;

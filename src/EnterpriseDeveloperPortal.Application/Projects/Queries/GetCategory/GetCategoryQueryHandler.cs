@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Queries.GetCategory;
 
+/// <summary>Handles <see cref="GetCategoryQuery"/> using an untracked read-only lookup to avoid change-tracker overhead.</summary>
 public class GetCategoryQueryHandler : IRequestHandler<GetCategoryQuery, Result<CategoryDto>>
 {
     private readonly ICategoryRepository _repository;

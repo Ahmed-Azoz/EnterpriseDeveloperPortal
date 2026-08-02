@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Administration.Commands.UpdateSetting;
 
+/// <summary>Handles <see cref="UpdateSettingCommand"/> by updating the key, value, and description of an existing configuration setting.</summary>
 public class UpdateSettingCommandHandler : IRequestHandler<UpdateSettingCommand, Result>
 {
     private readonly ISettingRepository _repo;

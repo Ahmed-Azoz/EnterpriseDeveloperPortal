@@ -27,10 +27,10 @@ public class DynamicQueryService : IDynamicQueryService
             { "Category",           typeof(Entities.Category)           },
             { "Project",            typeof(Entities.Project)            },
             { "ProjectIntegration", typeof(Entities.ProjectIntegration) },
-            { "Setting",            typeof(Entities.SettingEntity)      },
-            { "Permission",         typeof(Entities.PermissionEntity)   },
-            { "Role",               typeof(Entities.RoleEntity)         },
-            { "Audit",              typeof(Entities.AuditEntity)        },
+            { "Setting",            typeof(Entities.SettingRecord)      },
+            { "Permission",         typeof(Entities.PermissionRecord)   },
+            { "Role",               typeof(Entities.RoleRecord)         },
+            { "Audit",              typeof(Entities.AuditRecord)        },
         };
 
     public DynamicQueryService(ApplicationDbContext dbContext, ICurrentUserService currentUser)

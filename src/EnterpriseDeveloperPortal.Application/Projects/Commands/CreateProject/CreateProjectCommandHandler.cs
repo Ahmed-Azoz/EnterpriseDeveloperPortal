@@ -9,6 +9,7 @@ using Domain = EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.CreateProject;
 
+/// <summary>Handles <see cref="CreateProjectCommand"/> by persisting a new project and returning the created <see cref="ProjectDto"/>.</summary>
 public class CreateProjectCommandHandler : IRequestHandler<CreateProjectCommand, ProjectDto>
 {
     private readonly IProjectRepository _repository;

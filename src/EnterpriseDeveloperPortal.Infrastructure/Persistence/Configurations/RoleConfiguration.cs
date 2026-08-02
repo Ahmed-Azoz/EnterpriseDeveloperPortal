@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Configurations;
 
-public class RoleConfiguration : IEntityTypeConfiguration<RoleEntity>
+public class RoleConfiguration : IEntityTypeConfiguration<RoleRecord>
 {
-    public void Configure(EntityTypeBuilder<RoleEntity> builder)
+    public void Configure(EntityTypeBuilder<RoleRecord> builder)
     {
         builder.ToTable("Roles", "cfg");
         builder.HasKey(r => r.Id);

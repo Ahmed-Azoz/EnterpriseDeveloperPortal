@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.Application.Permissions.Interfaces;
 
 namespace EnterpriseDeveloperPortal.Application.Permissions.Queries.GetProjectPermissions;
 
+/// <summary>Handles <see cref="GetProjectPermissionsQuery"/> by loading all permissions scoped to the specified project using a server-side filter.</summary>
 public class GetProjectPermissionsQueryHandler : IRequestHandler<GetProjectPermissionsQuery, IReadOnlyList<PermissionDto>>
 {
     private readonly IPermissionRepository _repository;

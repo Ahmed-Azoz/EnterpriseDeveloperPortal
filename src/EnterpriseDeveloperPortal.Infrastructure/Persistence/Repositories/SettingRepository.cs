@@ -2,15 +2,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Repositories;
 
-public class SettingRepository : GenericRepository<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity, Guid>, Application.Administration.Interfaces.ISettingRepository
+public class SettingRepository : GenericRepository<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord, Guid>, Application.Administration.Interfaces.ISettingRepository
 {
     public SettingRepository(EnterpriseDeveloperPortal.Infrastructure.Persistence.ApplicationDbContext context) : base(context) { }
 
-    private static EnterpriseDeveloperPortal.Domain.Entities.Setting MapToDomain(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity e)
+    private static EnterpriseDeveloperPortal.Domain.Entities.Setting MapToDomain(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord e)
         => new EnterpriseDeveloperPortal.Domain.Entities.Setting { Id = e.Id, Key = e.Key, Value = e.Value, Description = e.Description };
 
-    private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Setting d)
-        => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingEntity { Id = d.Id == default ? Guid.NewGuid() : d.Id, Key = d.Key, Value = d.Value, Description = d.Description };
+    private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Setting d)
+        => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord { Id = d.Id == default ? Guid.NewGuid() : d.Id, Key = d.Key, Value = d.Value, Description = d.Description };
 
     /// <summary>
     /// Tracked lookup — for use by command (write) handlers.

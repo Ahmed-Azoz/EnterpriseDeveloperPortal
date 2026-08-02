@@ -6,6 +6,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.CreateCategory;
 
+/// <summary>Handles <see cref="CreateCategoryCommand"/> by persisting a new category and returning the created <see cref="CategoryDto"/>.</summary>
 public class CreateCategoryCommandHandler : IRequestHandler<CreateCategoryCommand, Result<CategoryDto>>
 {
     private readonly ICategoryRepository _repository;

@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Administration.Commands.DeleteSetting;
 
+/// <summary>Handles <see cref="DeleteSettingCommand"/> by soft-deleting the identified configuration setting.</summary>
 public class DeleteSettingCommandHandler : IRequestHandler<DeleteSettingCommand, Result>
 {
     private readonly ISettingRepository _repo;

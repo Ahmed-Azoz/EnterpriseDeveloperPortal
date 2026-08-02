@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Configurations;
 
-public class SettingConfiguration : IEntityTypeConfiguration<SettingEntity>
+public class SettingConfiguration : IEntityTypeConfiguration<SettingRecord>
 {
-    public void Configure(EntityTypeBuilder<SettingEntity> builder)
+    public void Configure(EntityTypeBuilder<SettingRecord> builder)
     {
         builder.ToTable("Settings", "adm");
         builder.HasKey(s => s.Id);

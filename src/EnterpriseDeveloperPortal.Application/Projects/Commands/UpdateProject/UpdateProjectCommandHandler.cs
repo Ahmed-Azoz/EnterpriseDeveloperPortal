@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.UpdateProject;
 
+/// <summary>Handles <see cref="UpdateProjectCommand"/> by updating the name, description, and category of an existing project.</summary>
 public class UpdateProjectCommandHandler : IRequestHandler<UpdateProjectCommand, Result>
 {
     private readonly IProjectRepository _repository;

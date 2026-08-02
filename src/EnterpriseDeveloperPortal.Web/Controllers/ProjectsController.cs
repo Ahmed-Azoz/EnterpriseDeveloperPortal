@@ -67,8 +67,10 @@ public class ProjectsController : Controller
     public async Task<IActionResult> Create([FromForm] ProjectEditViewModel vm)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
-        await _mediator.Send(new CreateProjectCommand(vm.Name, vm.Description, vm.CategoryId));
-        return Ok(new { success = true, message = "Project created" });
+        var created = await _mediator.Send(new CreateProjectCommand(vm.Name, vm.Description, vm.CategoryId));
+        // CreateProjectCommand returns the created ProjectDto directly; surface its ID so the
+        // client can navigate or update its list without issuing a second request.
+        return Ok(new { success = true, message = "Project created", id = created.Id });
     }
 
     [HttpGet]
@@ -142,7 +144,9 @@ public class ProjectsController : Controller
     public async Task<IActionResult> CreateCategory([FromForm] CategoryCreateViewModel vm)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
-        await _mediator.Send(new CreateCategoryCommand(vm.Name, vm.Description));
+        var result = await _mediator.Send(new CreateCategoryCommand(vm.Name, vm.Description));
+        if (!result.Succeeded)
+            return BadRequest(new { error = string.Join("; ", result.Errors) });
         return Ok(new { success = true, message = "Category created" });
     }
 

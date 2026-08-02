@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAudits;
 
+/// <summary>Handles <see cref="GetAuditsQuery"/> by delegating to <see cref="IAuditRepository.QueryAsync"/> with the requested filters.</summary>
 public class GetAuditsQueryHandler : IRequestHandler<GetAuditsQuery, IReadOnlyList<AuditDto>>
 {
     private readonly IAuditRepository _repository;

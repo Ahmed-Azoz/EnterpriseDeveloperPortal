@@ -4,6 +4,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.UpdateCategory;
 
+/// <summary>Handles <see cref="UpdateCategoryCommand"/> by updating the name and description of an existing category.</summary>
 public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryCommand, Result>
 {
     private readonly ICategoryRepository _repository;

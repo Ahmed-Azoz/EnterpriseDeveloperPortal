@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Commands.CreateProjectIntegration;
 
+/// <summary>Handles <see cref="CreateProjectIntegrationCommand"/> by persisting a new integration record and returning the created <see cref="ProjectIntegrationDto"/>.</summary>
 public class CreateProjectIntegrationCommandHandler : IRequestHandler<CreateProjectIntegrationCommand, Result<ProjectIntegrationDto>>
 {
     private readonly IProjectIntegrationRepository _repository;

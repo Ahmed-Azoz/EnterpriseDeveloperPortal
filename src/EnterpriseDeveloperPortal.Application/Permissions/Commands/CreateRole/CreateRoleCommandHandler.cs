@@ -5,6 +5,7 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.Permissions.Commands.CreateRole;
 
+/// <summary>Handles <see cref="CreateRoleCommand"/> by persisting a new authorization role and returning the created <see cref="RoleDto"/>.</summary>
 public class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, Result<RoleDto>>
 {
     private readonly IRoleRepository _repository;

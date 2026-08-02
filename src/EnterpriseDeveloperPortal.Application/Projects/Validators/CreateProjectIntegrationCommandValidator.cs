@@ -3,6 +3,7 @@ using EnterpriseDeveloperPortal.Application.Projects.Commands.CreateProjectInteg
 
 namespace EnterpriseDeveloperPortal.Application.Projects.Validators;
 
+/// <summary>FluentValidation validator for <see cref="CreateProjectIntegrationCommand"/>. Enforces non-empty project ID and integration type.</summary>
 public class CreateProjectIntegrationCommandValidator : AbstractValidator<CreateProjectIntegrationCommand>
 {
     public CreateProjectIntegrationCommandValidator()
