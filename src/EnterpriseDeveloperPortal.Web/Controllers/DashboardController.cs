@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAudits;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
@@ -7,6 +8,7 @@ using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+[Authorize]
 public class DashboardController : Controller
 {
     private readonly IMediator _mediator;

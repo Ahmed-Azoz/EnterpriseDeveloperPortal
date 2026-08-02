@@ -8,12 +8,14 @@ using EnterpriseDeveloperPortal.Application.Projects.Queries.GetCategories;
 using EnterpriseDeveloperPortal.Application.Projects.Dtos;
 using EnterpriseDeveloperPortal.SharedKernel.Results;
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 
 namespace EnterpriseDeveloperPortal.Api.Controllers;
 
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
+[Authorize]
 public class CategoriesController : ControllerBase
 {
     private readonly IMediator _mediator;

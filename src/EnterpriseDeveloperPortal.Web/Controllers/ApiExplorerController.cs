@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Commands.ExecuteApi;
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Queries.ReadSwagger;
@@ -7,6 +8,7 @@ using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+[Authorize]
 public class ApiExplorerController : Controller
 {
     private readonly IMediator _mediator;

@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.Projects.Commands.CreateCategory;
 using EnterpriseDeveloperPortal.Application.Projects.Commands.CreateProject;
@@ -13,6 +14,7 @@ using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+[Authorize]
 public class ProjectsController : Controller
 {
     private readonly IMediator _mediator;

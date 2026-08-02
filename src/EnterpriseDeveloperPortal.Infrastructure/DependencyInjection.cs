@@ -15,43 +15,44 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(
                 connectionString,
                 sqlOptions => sqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
 
-        // repositories and unit of work
-        services.AddScoped(typeof(Infrastructure.Persistence.Interfaces.IGenericRepository<,>), typeof(Infrastructure.Persistence.Repositories.GenericRepository<,>));
-        services.AddScoped<ApplicationDbContext>();
+        // ApplicationDbContext is already registered as scoped by AddDbContext — no duplicate needed.
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
-        services.AddScoped<EnterpriseDeveloperPortal.Application.Common.Interfaces.IUnitOfWork, Infrastructure.Persistence.UnitOfWork.UnitOfWork>();
+        services.AddScoped<IUnitOfWork, Infrastructure.Persistence.UnitOfWork.UnitOfWork>();
 
-        // module repositories
-        services.AddScoped<Application.Projects.Interfaces.ICategoryRepository, Infrastructure.Persistence.Repositories.CategoryRepository>();
-        services.AddScoped<Application.Projects.Interfaces.IProjectRepository, Infrastructure.Persistence.Repositories.ProjectRepository>();
-        services.AddScoped<Application.Projects.Interfaces.IProjectIntegrationRepository, Infrastructure.Persistence.Repositories.ProjectIntegrationRepository>();
-        // Permissions
-        services.AddScoped<Application.Permissions.Interfaces.IRoleRepository, Infrastructure.Persistence.Repositories.RoleRepository>();
+        // Generic repository (infrastructure-internal; module repos use their own interfaces)
+        services.AddScoped(typeof(Infrastructure.Persistence.Interfaces.IGenericRepository<,>),
+                            typeof(Infrastructure.Persistence.Repositories.GenericRepository<,>));
+
+        // Projects module
+        services.AddScoped<Application.Projects.Interfaces.ICategoryRepository,          Infrastructure.Persistence.Repositories.CategoryRepository>();
+        services.AddScoped<Application.Projects.Interfaces.IProjectRepository,           Infrastructure.Persistence.Repositories.ProjectRepository>();
+        services.AddScoped<Application.Projects.Interfaces.IProjectIntegrationRepository,Infrastructure.Persistence.Repositories.ProjectIntegrationRepository>();
+
+        // Permissions module
+        services.AddScoped<Application.Permissions.Interfaces.IRoleRepository,       Infrastructure.Persistence.Repositories.RoleRepository>();
         services.AddScoped<Application.Permissions.Interfaces.IPermissionRepository, Infrastructure.Persistence.Repositories.PermissionRepository>();
-        // Explorer
-        services.AddScoped<EnterpriseDeveloperPortal.Application.Explorer.IDynamicQueryService, EnterpriseDeveloperPortal.Infrastructure.Explorer.DynamicQueryService>();
-        // API Explorer
-        services.AddHttpClient<EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces.ISwaggerReader, EnterpriseDeveloperPortal.Infrastructure.ApiExplorer.SwaggerReader>();
-        services.AddScoped<EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces.IApiExecutionService, EnterpriseDeveloperPortal.Infrastructure.ApiExplorer.ApiExecutionService>();
-        services.AddMemoryCache();
-        // Auditing
-        services.AddScoped<EnterpriseDeveloperPortal.Application.Auditing.Interfaces.IAuditRepository, EnterpriseDeveloperPortal.Infrastructure.Persistence.Repositories.AuditRepository>();
-        services.AddScoped<EnterpriseDeveloperPortal.Application.Auditing.Services.AuditService>();
-        // Administration
-        services.AddScoped<Application.Administration.Interfaces.ISettingRepository, Infrastructure.Persistence.Repositories.SettingRepository>();
-        // Register Web-related convenience services if a web project is present
-        services.AddSingleton<Microsoft.AspNetCore.Http.IHttpContextAccessor, Microsoft.AspNetCore.Http.HttpContextAccessor>();
-        // register concrete repository types for direct resolution
-        services.AddScoped<Infrastructure.Persistence.Repositories.CategoryRepository>();
-        services.AddScoped<Infrastructure.Persistence.Repositories.ProjectRepository>();
 
-        // health checks
+        // Auditing module
+        services.AddScoped<Application.Auditing.Interfaces.IAuditRepository, Infrastructure.Persistence.Repositories.AuditRepository>();
+        services.AddScoped<Application.Auditing.Services.AuditService>();
+
+        // Administration module
+        services.AddScoped<Application.Administration.Interfaces.ISettingRepository, Infrastructure.Persistence.Repositories.SettingRepository>();
+
+        // Explorer
+        services.AddScoped<Application.Explorer.IDynamicQueryService, Infrastructure.Explorer.DynamicQueryService>();
+
+        // API Explorer — typed HttpClient + execution service
+        services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>();
+        services.AddScoped<Application.ApiExplorer.Interfaces.IApiExecutionService, Infrastructure.ApiExplorer.ApiExecutionService>();
+        services.AddMemoryCache();
+
+        // Health checks
         services.AddHealthChecks()
             .AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "db", "sql", "sqlserver" })
             .AddDbContextCheck<ApplicationDbContext>("dbcontext", tags: new[] { "db", "efcore" });
