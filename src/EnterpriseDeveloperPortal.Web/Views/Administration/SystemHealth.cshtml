@@ -1,0 +1,93 @@
+@{
+    ViewData["Title"] = "System Health";
+    ViewData["AdminActivePage"] = "SystemHealth";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">System Health</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h5 class="mb-0">❤️ System Health</h5>
+        <p class="text-muted small mb-0">Live health check results from all registered ASP.NET Core health checks.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" id="refreshHealthBtn">🔄 Refresh</button>
+</div>
+
+<div id="overallStatus" class="admin-stat-card mb-3 d-none">
+    <div class="d-flex align-items-center gap-3">
+        <div id="overallBadge"></div>
+        <div>
+            <div class="fw-semibold" id="overallText">Checking…</div>
+            <div class="text-muted small" id="overallDuration"></div>
+        </div>
+        <div class="ms-auto text-muted small" id="overallTime"></div>
+    </div>
+</div>
+
+<div id="healthCards" class="row g-2"></div>
+
+<div id="healthLoading" class="text-center text-muted py-5">
+    <div class="loading-spinner mx-auto mb-3" style="width:40px;height:40px;border-width:5px"></div>
+    <p>Running health checks…</p>
+</div>
+
+@section Scripts {
+<script>
+var statusMeta = {
+    Healthy:   { cls: 'badge-healthy',   bg: 'rgba(40,167,69,.08)',  bar: '#28a745', icon: '✅' },
+    Degraded:  { cls: 'badge-degraded',  bg: 'rgba(255,193,7,.08)',  bar: '#ffc107', icon: '⚠️' },
+    Unhealthy: { cls: 'badge-unhealthy', bg: 'rgba(220,53,69,.08)',  bar: '#dc3545', icon: '❌' }
+};
+
+async function loadHealth() {
+    document.getElementById('healthLoading').style.display = 'block';
+    document.getElementById('healthCards').innerHTML = '';
+    document.getElementById('overallStatus').classList.add('d-none');
+
+    try {
+        var result = await adminFetch('/Administration/GetHealthData');
+        document.getElementById('healthLoading').style.display = 'none';
+
+        var m = statusMeta[result.overall] || statusMeta.Unhealthy;
+
+        document.getElementById('overallStatus').classList.remove('d-none');
+        document.getElementById('overallBadge').innerHTML =
+            '<span class="badge fs-6 ' + m.cls + '">' + m.icon + ' ' + result.overall + '</span>';
+        document.getElementById('overallText').textContent = 'Overall: ' + result.overall;
+        document.getElementById('overallDuration').textContent = 'Total: ' + result.duration + 'ms';
+        document.getElementById('overallTime').textContent = new Date().toLocaleTimeString();
+
+        var html = result.entries.map(function (e) {
+            var em = statusMeta[e.status] || statusMeta.Unhealthy;
+            return '<div class="col-md-6">' +
+                '<div class="health-card" style="background:' + em.bg + ';border-left:4px solid ' + em.bar + '">' +
+                '<div class="d-flex justify-content-between align-items-start mb-1">' +
+                '<div class="fw-semibold">' + escapeHtml(e.name) + '</div>' +
+                '<span class="badge ' + em.cls + '">' + em.icon + ' ' + e.status + '</span>' +
+                '</div>' +
+                (e.description ? '<div class="text-muted small mb-1">' + escapeHtml(e.description) + '</div>' : '') +
+                '<div class="d-flex gap-2 mt-2 flex-wrap">' +
+                '<span class="badge bg-dark text-muted border">⏱ ' + e.durationMs + 'ms</span>' +
+                e.tags.map(function (t) { return '<span class="badge bg-dark text-muted border">' + escapeHtml(t) + '</span>'; }).join('') +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }).join('');
+
+        document.getElementById('healthCards').innerHTML = html || '<div class="col-12 text-muted">No health checks registered.</div>';
+    } catch (err) {
+        document.getElementById('healthLoading').style.display = 'none';
+        document.getElementById('healthCards').innerHTML =
+            '<div class="col-12"><div class="alert alert-danger">' + escapeHtml(err.message) + '</div></div>';
+    }
+}
+
+document.getElementById('refreshHealthBtn').addEventListener('click', loadHealth);
+loadHealth();
+</script>
+}

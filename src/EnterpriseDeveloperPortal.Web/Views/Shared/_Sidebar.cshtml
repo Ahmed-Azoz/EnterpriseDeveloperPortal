@@ -1,5 +1,10 @@
 @* Sidebar partial *@
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@{
+    var path = HttpContextAccessor.HttpContext?.Request.Path.Value ?? "";
+    bool IsActive(string prefix) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    bool IsAdminActive = IsActive("/administration");
+}
 
 <nav class="sidebar d-flex flex-column p-2">
     <div class="px-2 py-3 d-flex align-items-center">
@@ -8,22 +13,95 @@
 
     <ul class="nav nav-pills flex-column mb-auto">
         <li class="nav-item">
-            <a href="/" class="nav-link active d-flex align-items-center py-2 px-3">
+            <a href="/" class="nav-link @(IsActive("/dashboard") || path == "/" ? "active" : "") d-flex align-items-center py-2 px-3">
                 <span class="nav-icon me-3">🏠</span>
                 <span class="nav-text">Dashboard</span>
             </a>
         </li>
         <li><hr class="dropdown-divider" /></li>
+
+        @* Administration *@
         <li class="nav-item">
-            <a href="/admin" class="nav-link d-flex align-items-center py-2 px-3">
+            <a href="/Administration"
+               class="nav-link @(IsAdminActive ? "active" : "") d-flex align-items-center py-2 px-3"
+               data-bs-toggle="collapse" data-bs-target="#adminSubMenu" aria-expanded="@(IsAdminActive ? "true" : "false")">
                 <span class="nav-icon me-3">⚙️</span>
                 <span class="nav-text">Administration</span>
+                <span class="ms-auto nav-text small">@(IsAdminActive ? "▲" : "▼")</span>
+            </a>
+        </li>
+        <div class="collapse @(IsAdminActive ? "show" : "")" id="adminSubMenu">
+            <ul class="nav nav-pills flex-column ps-3">
+                <li class="nav-item">
+                    <a href="/Administration/SystemSettings" class="nav-link @(IsActive("/administration/systemsettings") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">⚙️</span><span class="nav-text">System Settings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/FeatureFlags" class="nav-link @(IsActive("/administration/featureflags") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">🚩</span><span class="nav-text">Feature Flags</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/SwaggerSync" class="nav-link @(IsActive("/administration/swaggersync") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">🔄</span><span class="nav-text">Swagger Sync</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/ProjectSettings" class="nav-link @(IsActive("/administration/projectsettings") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">📂</span><span class="nav-text">Project Settings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/TokenConfig" class="nav-link @(IsActive("/administration/tokenconfig") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">🔑</span><span class="nav-text">Token Config</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/SystemHealth" class="nav-link @(IsActive("/administration/systemhealth") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">❤️</span><span class="nav-text">System Health</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/SystemLogs" class="nav-link @(IsActive("/administration/systemlogs") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">📋</span><span class="nav-text">System Logs</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/BackgroundJobs" class="nav-link @(IsActive("/administration/backgroundjobs") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">⏱️</span><span class="nav-text">Background Jobs</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/CacheManagement" class="nav-link @(IsActive("/administration/cachemanagement") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">💾</span><span class="nav-text">Cache</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/Administration/AppConfig" class="nav-link @(IsActive("/administration/appconfig") ? "active" : "") d-flex align-items-center py-1 px-3 small">
+                        <span class="nav-icon me-2">📄</span><span class="nav-text">App Config</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <li><hr class="dropdown-divider" /></li>
+        <li class="nav-item">
+            <a href="/explorer" class="nav-link @(IsActive("/explorer") ? "active" : "") d-flex align-items-center py-2 px-3">
+                <span class="nav-icon me-3">🔍</span>
+                <span class="nav-text">Explorer</span>
             </a>
         </li>
         <li class="nav-item">
-            <a href="/explorer" class="nav-link d-flex align-items-center py-2 px-3">
-                <span class="nav-icon me-3">🔍</span>
-                <span class="nav-text">Explorer</span>
+            <a href="/projects" class="nav-link @(IsActive("/projects") ? "active" : "") d-flex align-items-center py-2 px-3">
+                <span class="nav-icon me-3">📁</span>
+                <span class="nav-text">Projects</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/audit" class="nav-link @(IsActive("/audit") ? "active" : "") d-flex align-items-center py-2 px-3">
+                <span class="nav-icon me-3">📝</span>
+                <span class="nav-text">Audit</span>
             </a>
         </li>
 

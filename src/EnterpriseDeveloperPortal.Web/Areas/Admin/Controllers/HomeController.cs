@@ -7,6 +7,7 @@ public class HomeController : Controller
 {
     public IActionResult Index()
     {
-        return View();
+        // Redirect to the new Administration module
+        return RedirectToAction("Index", "Administration", new { area = "" });
     }
 }

@@ -1,0 +1,113 @@
+@model EnterpriseDeveloperPortal.Web.ViewModels.ProjectSettingsViewModel
+@{
+    ViewData["Title"] = "Project Settings";
+    ViewData["AdminActivePage"] = "ProjectSettings";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">Project Settings</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h5 class="mb-0">📂 Project Settings</h5>
+        <p class="text-muted small mb-0">
+            @Model.Projects.Count project(s) — click a row to view integrations.
+        </p>
+    </div>
+    <a href="/projects" class="btn btn-outline-secondary btn-sm">Manage Projects →</a>
+</div>
+
+<div class="card card-panel p-3">
+    <table id="projectsTable" class="table table-dark table-striped table-hover w-100">
+        <thead>
+            <tr>
+                <th>Project</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th class="text-center" style="width:90px">Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model.Projects)
+            {
+                <tr>
+                    <td class="fw-semibold">@p.Name</td>
+                    <td><span class="badge bg-secondary">@p.CategoryName</span></td>
+                    <td class="text-muted small">@(p.Description ?? "—")</td>
+                    <td class="text-center">
+                        <button class="btn btn-outline-info btn-sm view-integrations"
+                                data-id="@p.Id" data-name="@p.Name">
+                            🔌 View
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@* Integrations slide-out panel *@
+<div class="modal fade" id="intModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="background:var(--panel);border:1px solid rgba(255,255,255,.1)">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title" id="intModalTitle">Integrations</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table id="intTable" class="table table-dark table-sm w-100">
+                    <thead>
+                        <tr><th>Integration Type</th><th class="text-center">Configured</th></tr>
+                    </thead>
+                    <tbody id="intTableBody">
+                        <tr><td colspan="2" class="text-center text-muted">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+$(function () {
+    $('#projectsTable').DataTable({
+        order: [[0, 'asc']],
+        pageLength: 25,
+        language: { emptyTable: 'No projects found.' }
+    });
+});
+
+var intModal = new bootstrap.Modal(document.getElementById('intModal'));
+
+document.addEventListener('click', async function (e) {
+    var btn = e.target.closest('.view-integrations');
+    if (!btn) return;
+
+    document.getElementById('intModalTitle').textContent = btn.dataset.name + ' — Integrations';
+    document.getElementById('intTableBody').innerHTML = '<tr><td colspan="2" class="text-center text-muted">Loading…</td></tr>';
+    intModal.show();
+
+    try {
+        var result = await adminFetch('/Administration/GetProjectIntegrationsData?projectId=' + btn.dataset.id);
+        var rows = result.data;
+        if (!rows || rows.length === 0) {
+            document.getElementById('intTableBody').innerHTML = '<tr><td colspan="2" class="text-center text-muted">No integrations configured.</td></tr>';
+        } else {
+            document.getElementById('intTableBody').innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                    '<td>' + escapeHtml(r.integrationType) + '</td>' +
+                    '<td class="text-center">' + (r.configured ? '<span class="badge badge-healthy">✓ Yes</span>' : '<span class="badge bg-secondary">No</span>') + '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+    } catch (err) {
+        document.getElementById('intTableBody').innerHTML = '<tr><td colspan="2" class="text-danger">' + escapeHtml(err.message) + '</td></tr>';
+    }
+});
+</script>
+}

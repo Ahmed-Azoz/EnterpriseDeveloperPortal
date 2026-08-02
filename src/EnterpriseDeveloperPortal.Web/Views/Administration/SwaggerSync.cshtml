@@ -1,0 +1,121 @@
+@{
+    ViewData["Title"] = "Swagger Synchronization";
+    ViewData["AdminActivePage"] = "SwaggerSync";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">Swagger Sync</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<h5 class="mb-1">🔄 Swagger Synchronization</h5>
+<p class="text-muted small mb-3">Enter a Swagger/OpenAPI JSON URL to import and browse its operations.</p>
+
+<div class="card card-panel p-3 mb-3">
+    <form id="swaggerForm" novalidate>
+        <div class="row g-2 align-items-end">
+            <div class="col">
+                <label for="swaggerUrl" class="form-label text-muted small">Swagger JSON URL</label>
+                <input type="url" class="form-control bg-dark text-light border-secondary" id="swaggerUrl"
+                       required placeholder="https://api.example.com/swagger/v1/swagger.json"
+                       value="" />
+                <div class="invalid-feedback">Please enter a valid URL.</div>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">🔄 Load</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div id="swaggerResults" class="d-none">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <div>
+            <span class="fw-semibold" id="swaggerTitle"></span>
+            <span class="text-muted small ms-2" id="swaggerOpCount"></span>
+        </div>
+        <button class="btn btn-outline-secondary btn-sm" id="clearResultsBtn">✕ Clear</button>
+    </div>
+    <div class="card card-panel p-3">
+        <table id="swaggerTable" class="table table-dark table-striped table-hover w-100">
+            <thead>
+                <tr>
+                    <th style="width:80px">Method</th>
+                    <th>Path</th>
+                    <th>Operation ID</th>
+                    <th>Summary</th>
+                    <th class="text-center" style="width:70px">Params</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<div id="swaggerEmpty" class="text-center text-muted py-5">
+    <div class="fs-1 mb-2">🔄</div>
+    <p>Enter a Swagger URL above and click <strong>Load</strong> to import operations.</p>
+</div>
+
+@section Scripts {
+<script>
+var swaggerDt;
+
+var methodBadge = {
+    GET:    'bg-success',
+    POST:   'bg-primary',
+    PUT:    'bg-warning text-dark',
+    PATCH:  'bg-info text-dark',
+    DELETE: 'bg-danger'
+};
+
+document.getElementById('swaggerForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    this.classList.add('was-validated');
+    if (!this.checkValidity()) return;
+
+    var url = document.getElementById('swaggerUrl').value.trim();
+    try {
+        var result = await adminFetch('/Administration/ReadSwagger', {
+            method: 'POST',
+            body: JSON.stringify({ url: url })
+        });
+
+        document.getElementById('swaggerEmpty').classList.add('d-none');
+        document.getElementById('swaggerResults').classList.remove('d-none');
+        document.getElementById('swaggerTitle').textContent = result.title || 'API';
+        document.getElementById('swaggerOpCount').textContent = result.operations.length + ' operation(s)';
+
+        if (swaggerDt) { swaggerDt.destroy(); $('#swaggerTable tbody').empty(); }
+
+        swaggerDt = $('#swaggerTable').DataTable({
+            data: result.operations,
+            columns: [
+                {
+                    data: 'method',
+                    render: m => '<span class="badge ' + (methodBadge[m] || 'bg-secondary') + '">' + escapeHtml(m) + '</span>'
+                },
+                { data: 'path', render: p => '<code class="text-info">' + escapeHtml(p) + '</code>' },
+                { data: 'operationId', defaultContent: '<span class="text-muted">—</span>' },
+                { data: 'summary',     defaultContent: '<span class="text-muted">—</span>' },
+                { data: 'paramCount',  className: 'text-center' }
+            ],
+            order: [[1, 'asc']],
+            pageLength: 25
+        });
+
+        showToast('Loaded ' + result.operations.length + ' operation(s).', 'success');
+    } catch (err) {
+        showToast(err.message, 'danger');
+    }
+});
+
+document.getElementById('clearResultsBtn').addEventListener('click', function () {
+    document.getElementById('swaggerResults').classList.add('d-none');
+    document.getElementById('swaggerEmpty').classList.remove('d-none');
+    if (swaggerDt) { swaggerDt.destroy(); swaggerDt = null; }
+});
+</script>
+}

@@ -52,6 +52,18 @@ public static class DependencyInjection
         services.AddScoped<Application.ApiExplorer.Interfaces.IApiExecutionService, Infrastructure.ApiExplorer.ApiExecutionService>();
         services.AddMemoryCache();
 
+        // System logs
+        services.AddScoped<Application.Administration.Interfaces.ISystemLogService,
+                            Infrastructure.SystemLogs.SystemLogService>();
+
+        // Background jobs — singleton holds execution history in-process
+        services.AddSingleton<Application.BackgroundJobs.Interfaces.IBackgroundJobService,
+                               Infrastructure.BackgroundJobs.InMemoryBackgroundJobService>();
+
+        // Cache management
+        services.AddScoped<Application.CacheManagement.Interfaces.ICacheManagementService,
+                            Infrastructure.CacheManagement.MemoryCacheManagementService>();
+
         // Health checks
         services.AddHealthChecks()
             .AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "db", "sql", "sqlserver" })
