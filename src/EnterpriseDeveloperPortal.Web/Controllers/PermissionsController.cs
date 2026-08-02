@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.Permissions.Commands.CreateRole;
 using EnterpriseDeveloperPortal.Application.Permissions.Commands.UpdateRole;
@@ -10,6 +11,7 @@ using EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+[Authorize]
 public class PermissionsController : Controller
 {
     private readonly IMediator _mediator;

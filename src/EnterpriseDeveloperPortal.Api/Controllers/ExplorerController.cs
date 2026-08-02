@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
 using EnterpriseDeveloperPortal.Application.Explorer;
@@ -7,6 +8,7 @@ namespace EnterpriseDeveloperPortal.Api.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/explorer")]
+[Authorize]
 public class ExplorerController : ControllerBase
 {
     private readonly IDynamicQueryService _svc;

@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAuditById;
 using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAudits;
@@ -7,6 +8,7 @@ using EnterpriseDeveloperPortal.Domain.Entities;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+[Authorize]
 public class AuditController : Controller
 {
     private readonly IMediator _mediator;
