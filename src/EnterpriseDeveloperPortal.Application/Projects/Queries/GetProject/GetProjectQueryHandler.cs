@@ -13,9 +13,13 @@ public class GetProjectQueryHandler : IRequestHandler<GetProjectQuery, ProjectDt
         _repository = repository;
     }
 
+    /// <summary>
+    /// Uses the untracked read-only lookup to avoid change-tracker overhead;
+    /// this handler never writes to the database.
+    /// </summary>
     public async Task<ProjectDto?> Handle(GetProjectQuery request, CancellationToken cancellationToken)
     {
-        var entity = await _repository.GetDomainByIdAsync(request.Id, cancellationToken);
+        var entity = await _repository.GetDomainByIdReadOnlyAsync(request.Id, cancellationToken);
         if (entity == null) return null;
         return new ProjectDto { Id = entity.Id, Name = entity.Name, Description = entity.Description, CategoryId = entity.CategoryId };
     }

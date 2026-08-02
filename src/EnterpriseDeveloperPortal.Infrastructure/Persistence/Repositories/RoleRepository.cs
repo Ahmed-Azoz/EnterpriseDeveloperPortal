@@ -15,9 +15,22 @@ public class RoleRepository : GenericRepository<PersistenceRole, Guid>, Applicat
     private static PersistenceRole MapToPersistence(DomainRole d)
         => new PersistenceRole { Id = d.Id == default ? Guid.NewGuid() : d.Id, Name = d.Name, Description = d.Description };
 
+    /// <summary>
+    /// Tracked lookup — for use by command (write) handlers.
+    /// </summary>
     public async Task<DomainRole?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var e = await base.GetByIdAsync(id, cancellationToken);
+        if (e == null) return null;
+        return MapToDomain(e);
+    }
+
+    /// <summary>
+    /// Untracked lookup — for use by read-only query handlers.
+    /// </summary>
+    public async Task<DomainRole?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var e = await FindByIdReadOnlyAsync(id, cancellationToken);
         if (e == null) return null;
         return MapToDomain(e);
     }

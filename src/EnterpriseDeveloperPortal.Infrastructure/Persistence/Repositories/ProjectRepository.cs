@@ -21,9 +21,22 @@ public class ProjectRepository : GenericRepository<PersistenceProject, Guid>, Ap
     private static PersistenceProject MapToPersistence(DomainProject domain)
         => new PersistenceProject { Id = domain.Id == default ? Guid.NewGuid() : domain.Id, Name = domain.Name, Description = domain.Description, CategoryId = domain.CategoryId };
 
+    /// <summary>
+    /// Tracked lookup — for use by command (write) handlers.
+    /// </summary>
     public async Task<DomainProject?> GetDomainByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var entity = await base.GetByIdAsync(id, cancellationToken);
+        if (entity == null) return null;
+        return MapToDomain(entity);
+    }
+
+    /// <summary>
+    /// Untracked lookup — for use by read-only query handlers.
+    /// </summary>
+    public async Task<DomainProject?> GetDomainByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var entity = await FindByIdReadOnlyAsync(id, cancellationToken);
         if (entity == null) return null;
         return MapToDomain(entity);
     }

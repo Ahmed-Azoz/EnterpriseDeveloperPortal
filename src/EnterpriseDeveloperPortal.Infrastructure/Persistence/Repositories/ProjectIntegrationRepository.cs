@@ -26,6 +26,18 @@ public class ProjectIntegrationRepository : GenericRepository<EnterpriseDevelope
         return list.Select(MapToDomain).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EnterpriseDeveloperPortal.Domain.Entities.ProjectIntegration>> GetForProjectAsync(
+        Guid projectId,
+        CancellationToken cancellationToken = default)
+    {
+        var list = await _dbSet
+            .AsNoTracking()
+            .Where(i => i.ProjectId == projectId)
+            .ToListAsync(cancellationToken);
+        return list.Select(MapToDomain).ToList();
+    }
+
     public async Task AddDomainAsync(EnterpriseDeveloperPortal.Domain.Entities.ProjectIntegration entity, CancellationToken cancellationToken = default)
     {
         var p = MapToPersistence(entity);

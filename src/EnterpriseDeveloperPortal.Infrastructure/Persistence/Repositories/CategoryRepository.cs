@@ -24,9 +24,22 @@ public class CategoryRepository : GenericRepository<PersistenceCategory, Guid>, 
         => new PersistenceCategory { Id = domain.Id == default ? Guid.NewGuid() : domain.Id, Name = domain.Name, Description = domain.Description };
 
     // Domain-aware methods (use domain-specific names to avoid signature collisions with base generic methods)
+    /// <summary>
+    /// Tracked lookup — for use by command (write) handlers.
+    /// </summary>
     public async Task<DomainCategory?> GetDomainByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var entity = await base.GetByIdAsync(id, cancellationToken);
+        if (entity == null) return null;
+        return MapToDomain(entity);
+    }
+
+    /// <summary>
+    /// Untracked lookup — for use by read-only query handlers.
+    /// </summary>
+    public async Task<DomainCategory?> GetDomainByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var entity = await FindByIdReadOnlyAsync(id, cancellationToken);
         if (entity == null) return null;
         return MapToDomain(entity);
     }

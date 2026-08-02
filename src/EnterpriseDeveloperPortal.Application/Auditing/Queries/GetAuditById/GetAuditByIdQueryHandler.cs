@@ -14,10 +14,13 @@ public class GetAuditByIdQueryHandler : IRequestHandler<GetAuditByIdQuery, Audit
         _repository = repository;
     }
 
+    /// <summary>
+    /// Loads a single audit record by its primary key using a server-side point-lookup.
+    /// This replaces the previous pattern of loading the full table and filtering in memory.
+    /// </summary>
     public async Task<AuditDto?> Handle(GetAuditByIdQuery request, CancellationToken cancellationToken)
     {
-        var list = await _repository.QueryAsync(cancellationToken: cancellationToken);
-        var item = list.FirstOrDefault(a => a.Id == request.Id);
+        var item = await _repository.GetByIdAsync(request.Id, cancellationToken);
         return item is null ? null : MapToDto(item);
     }
 
@@ -39,6 +42,6 @@ public class GetAuditByIdQueryHandler : IRequestHandler<GetAuditByIdQuery, Audit
         IpAddress           = a.IpAddress,
         CorrelationId       = a.CorrelationId,
         Endpoint            = a.Endpoint,
-        ReplayData          = a.ReplayData
+        ReplayData          = a.ReplayData,
     };
 }
