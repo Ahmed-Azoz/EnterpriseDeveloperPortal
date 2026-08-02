@@ -256,14 +256,30 @@
        ══════════════════════════════════════════════════════════ */
 
     /**
+     * Reads the XSRF request token from the meta tag injected by _Layout.cshtml.
+     * The token is generated server-side via IAntiforgery.GetAndStoreTokens().
+     * @returns {string}
+     */
+    function getXsrfToken() {
+        var meta = document.querySelector('meta[name="xsrf-token"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
+    /**
      * Thin fetch wrapper — no full-page loading overlay.
+     * Automatically includes the X-XSRF-TOKEN antiforgery header on every request
+     * so the global AutoValidateAntiforgeryTokenAttribute is satisfied.
      * Throws Error on non-OK responses (uses error field from JSON body).
      */
     window.adminFetch = async function (url, options) {
         options = options || {};
         var resp = await fetch(url, Object.assign({
             headers: Object.assign(
-                { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': getXsrfToken()
+                },
                 options.headers || {}
             )
         }, options));

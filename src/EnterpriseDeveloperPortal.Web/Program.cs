@@ -2,13 +2,31 @@ using EnterpriseDeveloperPortal.Application;
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
 using EnterpriseDeveloperPortal.Infrastructure;
 using EnterpriseDeveloperPortal.Web.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// MVC + Razor views
-builder.Services.AddControllersWithViews().AddRazorRuntimeCompilation();
+// ── Antiforgery ──────────────────────────────────────────────────────────────
+// Uses the double-submit cookie pattern; JS reads the XSRF-TOKEN cookie value
+// from the meta tag injected by _Layout.cshtml and sends it as X-XSRF-TOKEN.
+builder.Services.AddAntiforgery(opts =>
+{
+    opts.HeaderName                = "X-XSRF-TOKEN";
+    opts.Cookie.Name               = "XSRF-TOKEN";
+    opts.Cookie.HttpOnly           = false;   // JS must be able to read it
+    opts.Cookie.SameSite           = SameSiteMode.Strict;
+    opts.Cookie.SecurePolicy       = CookieSecurePolicy.SameAsRequest;
+});
+
+// MVC + Razor views — AutoValidateAntiforgeryTokenAttribute applied globally.
+// All browser mutation paths must include the X-XSRF-TOKEN header (injected by _Layout.cshtml
+// and read via adminFetch() / explicit header on raw fetch calls). No endpoint bypasses this.
+builder.Services.AddControllersWithViews(opts =>
+{
+    opts.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+}).AddRazorRuntimeCompilation();
 
 // HttpContextAccessor — required by CurrentUserService (reads claims from HttpContext)
 builder.Services.AddHttpContextAccessor();
@@ -47,6 +65,7 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuer           = true,
         ValidateAudience         = true,
         ValidateIssuerSigningKey = true,
+        ValidateLifetime         = true,
         ValidIssuer              = issuer,
         ValidAudience            = audience,
         IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
@@ -54,9 +73,13 @@ builder.Services.AddAuthentication(options =>
 })
 .AddCookie("Cookies");
 
+// ── Authorization ─────────────────────────────────────────────────────────────
+// AdminOnly: requires the "Admin" role claim emitted by JwtService when the
+// calling user has the "Admin" permission. Applied to AdministrationController
+// and any other admin-surface controllers.
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("AdminOnly", policy => policy.RequireClaim("role", "Admin"));
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 });
 
 var app = builder.Build();
@@ -82,3 +105,7 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// Expose Program to test projects so WebApplicationFactory<Program> can be used in
+// integration tests without needing InternalsVisibleTo configuration.
+public partial class Program { }

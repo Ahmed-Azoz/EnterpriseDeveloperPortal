@@ -28,5 +28,7 @@
     <ProjectReference Include="..\..\src\EnterpriseDeveloperPortal.Application\EnterpriseDeveloperPortal.Application.csproj" />
     <ProjectReference Include="..\..\src\EnterpriseDeveloperPortal.Infrastructure\EnterpriseDeveloperPortal.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\EnterpriseDeveloperPortal.Domain\EnterpriseDeveloperPortal.Domain.csproj" />
+    <ProjectReference Include="..\..\src\EnterpriseDeveloperPortal.Web\EnterpriseDeveloperPortal.Web.csproj" />
+    <ProjectReference Include="..\..\src\EnterpriseDeveloperPortal.Api\EnterpriseDeveloperPortal.Api.csproj" />
   </ItemGroup>
 </Project>

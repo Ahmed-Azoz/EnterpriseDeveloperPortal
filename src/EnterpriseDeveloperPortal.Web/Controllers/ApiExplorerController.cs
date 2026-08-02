@@ -8,11 +8,13 @@ using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+/// <summary>Provides the API explorer UI and its supporting JSON endpoints for loading Swagger specs and executing operations.</summary>
 [Authorize]
 public class ApiExplorerController : Controller
 {
     private readonly IMediator _mediator;
 
+    /// <summary>Initialises the controller with required services.</summary>
     public ApiExplorerController(IMediator mediator)
     {
         _mediator = mediator;
@@ -56,6 +58,10 @@ public class ApiExplorerController : Controller
         return Json(ops);
     }
 
+    /// <summary>
+    /// Executes an API operation. Validated by the global antiforgery filter — callers must
+    /// include the X-XSRF-TOKEN header (read from the page meta tag).
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> Execute([FromBody] ApiExecuteRequest request)
     {

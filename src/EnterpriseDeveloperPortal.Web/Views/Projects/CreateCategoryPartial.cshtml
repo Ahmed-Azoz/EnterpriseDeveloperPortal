@@ -26,9 +26,23 @@
     </div>
 </div>
 <script>
-    window.handleCategoryFormSubmit = function(form){
+    window.handleCategoryFormSubmit = function(form) {
         var fd = new FormData(form);
-        fetch(form.action, { method: 'POST', body: fd }).then(r => r.json()).then(js => { if(js.success){ $('#categoryModal').modal('hide'); location.reload(); } else { alert('Error'); } });
+        // Include the antiforgery header so the global AutoValidateAntiforgeryTokenAttribute
+        // is satisfied — the token is injected into the page meta tag by _Layout.cshtml.
+        var xsrfToken = document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || '';
+        fetch(form.action, {
+            method:  'POST',
+            body:    fd,
+            headers: { 'X-XSRF-TOKEN': xsrfToken }
+        }).then(r => r.json()).then(js => {
+            if (js.success) {
+                bootstrap.Modal.getInstance(document.getElementById('categoryModal'))?.hide();
+                location.reload();
+            } else {
+                showToast(js.error || 'Failed to create category.', 'danger');
+            }
+        }).catch(function(err) { showToast(err.message, 'danger'); });
         return false;
-    }
+    };
 </script>

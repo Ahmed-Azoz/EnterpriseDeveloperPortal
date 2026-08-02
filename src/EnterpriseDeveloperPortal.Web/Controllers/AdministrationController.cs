@@ -21,7 +21,12 @@ using Microsoft.Extensions.Options;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
-[Authorize]
+/// <summary>
+/// Handles all administration surfaces: system settings, feature flags, health,
+/// logs, background jobs, cache, token configuration, and application config.
+/// Restricted to users with the "Admin" role.
+/// </summary>
+[Authorize(Policy = "AdminOnly")]
 public class AdministrationController : Controller
 {
     private readonly IMediator                _mediator;
@@ -31,7 +36,9 @@ public class AdministrationController : Controller
     private readonly ICacheManagementService  _cacheService;
     private readonly IOptions<JwtSettings>    _jwtOptions;
     private readonly IConfiguration           _configuration;
+    private readonly ILogger<AdministrationController> _logger;
 
+    /// <summary>Initialises the controller with required services.</summary>
     public AdministrationController(
         IMediator               mediator,
         HealthCheckService      healthCheckService,
@@ -39,7 +46,8 @@ public class AdministrationController : Controller
         IBackgroundJobService   jobService,
         ICacheManagementService cacheService,
         IOptions<JwtSettings>   jwtOptions,
-        IConfiguration          configuration)
+        IConfiguration          configuration,
+        ILogger<AdministrationController> logger)
     {
         _mediator           = mediator;
         _healthCheckService = healthCheckService;
@@ -48,6 +56,7 @@ public class AdministrationController : Controller
         _cacheService       = cacheService;
         _jwtOptions         = jwtOptions;
         _configuration      = configuration;
+        _logger             = logger;
     }
 
     // ── Hub ────────────────────────────────────────────────────────────────────
@@ -143,6 +152,9 @@ public class AdministrationController : Controller
     [HttpPost]
     public async Task<IActionResult> ToggleFeatureFlag([FromBody] ToggleFeatureFlagRequest req, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return BadRequest(new { error = "Feature flag name is required." });
+
         var settings = await _mediator.Send(new GetAllSettingsQuery(), ct);
         var fullKey  = $"FeatureFlag:{req.Name.Trim()}";
         var existing = settings.FirstOrDefault(
@@ -169,6 +181,9 @@ public class AdministrationController : Controller
     [HttpPost]
     public async Task<IActionResult> CreateFeatureFlag([FromBody] CreateSettingRequest req, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(req.Key))
+            return BadRequest(new { error = "Feature flag name is required." });
+
         var fullKey = $"FeatureFlag:{req.Key.Trim()}";
         var result  = await _mediator.Send(
             new CreateSettingCommand(fullKey, "false", req.Description?.Trim()), ct);
@@ -296,12 +311,14 @@ public class AdministrationController : Controller
     {
         try
         {
-            var report = await _healthCheckService.CheckHealthAsync(ct);
+            var report  = await _healthCheckService.CheckHealthAsync(ct);
             var entries = report.Entries.Select(kv => new
             {
                 Name        = kv.Key,
                 Status      = kv.Value.Status.ToString(),
-                Description = kv.Value.Description ?? kv.Value.Exception?.Message ?? string.Empty,
+                // Surface a human-readable description but never the raw exception message.
+                Description = kv.Value.Description
+                              ?? (kv.Value.Exception is not null ? "Health check failed." : string.Empty),
                 DurationMs  = (long)kv.Value.Duration.TotalMilliseconds,
                 Tags        = kv.Value.Tags.ToArray()
             });
@@ -315,6 +332,7 @@ public class AdministrationController : Controller
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Health check service threw an unexpected exception.");
             return Json(new
             {
                 overall  = "Unhealthy",
@@ -322,8 +340,9 @@ public class AdministrationController : Controller
                 entries  = new[]
                 {
                     new { Name = "error", Status = "Unhealthy",
-                          Description = ex.Message, DurationMs = 0L,
-                          Tags = Array.Empty<string>() }
+                          Description = "An unexpected error occurred while checking health.",
+                          DurationMs  = 0L,
+                          Tags        = Array.Empty<string>() }
                 }
             });
         }
@@ -343,6 +362,10 @@ public class AdministrationController : Controller
     public async Task<IActionResult> GetLogsData(
         string? level = null, int max = 200, CancellationToken ct = default)
     {
+        // Guard against unbounded log requests.
+        const int MaxPageSize = 500;
+        max = Math.Clamp(max, 1, MaxPageSize);
+
         var entries = await _logService.GetRecentLogsAsync(max, level, ct);
         var data = entries.Select(e => new
         {
@@ -416,7 +439,8 @@ public class AdministrationController : Controller
         catch (Exception ex)
         {
             success       = false;
-            resultMessage = ex.Message;
+            resultMessage = "The job encountered an unexpected error. See application logs for details.";
+            _logger.LogError(ex, "Background job '{JobId}' failed.", id);
         }
 
         sw.Stop();

@@ -1,0 +1,12 @@
+// Copy to appsettings.Development.json and fill in real values.
+// NEVER commit appsettings.Development.json with real credentials.
+// Secrets can also be supplied via environment variables:
+//   ConnectionStrings__DefaultConnection=Server=...;Password=YOUR_PASSWORD
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=localhost;Database=EnterpriseDeveloperPortalDb;TrustServerCertificate=True;UserId=sa;Password=YOUR_SA_PASSWORD"
+  },
+  "Jwt": {
+    "Secret": "YOUR_JWT_SECRET_MINIMUM_32_CHARACTERS_LONG"
+  }
+}

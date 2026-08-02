@@ -174,8 +174,12 @@ document.getElementById('executeBtn').addEventListener('click', async function (
     try {
         var res = await fetch('/Explorer/Execute', {
             method:  'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            body:    JSON.stringify(req)
+            headers: {
+                'Content-Type':    'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN':    document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || ''
+            },
+            body: JSON.stringify(req)
         }).then(r => r.json());
 
         lastResults = (res.value || res).items || (res.value || res).Items || [];

@@ -28,7 +28,16 @@ public class CurrentUserService : ICurrentUserService
         }
     }
 
-    public string? UserName => _accessor.HttpContext?.User?.Identity?.Name;
+    /// <summary>
+    /// Returns the authenticated caller's display name when available, falling back to the
+    /// "sub" (subject) claim value — i.e. the external user ID — that JwtService always emits.
+    /// This ensures audit fields (<c>CreatedBy</c> / <c>LastModifiedBy</c>) are never null
+    /// for any authenticated request even when no name claim is present in the token.
+    /// </summary>
+    public string? UserName =>
+        _accessor.HttpContext?.User?.Identity?.Name          // set when a "name" claim is present
+        ?? _accessor.HttpContext?.User?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+        ?? _accessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     public IEnumerable<string> Permissions =>
         _accessor.HttpContext?.User?.FindAll("perm").Select(c => c.Value)

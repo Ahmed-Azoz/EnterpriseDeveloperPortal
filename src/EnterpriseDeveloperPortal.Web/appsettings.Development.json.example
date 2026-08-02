@@ -1,0 +1,12 @@
+// Copy this file to appsettings.Development.json and fill in real values.
+// NEVER commit appsettings.Development.json — it contains secrets.
+// All values below can also be supplied as environment variables using the
+// double-underscore convention, e.g. ConnectionStrings__DefaultConnection.
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=localhost;Database=EnterpriseDeveloperPortalDb;TrustServerCertificate=True;UserId=sa;Password=YOUR_SA_PASSWORD"
+  },
+  "Jwt": {
+    "Secret": "YOUR_JWT_SECRET_MINIMUM_32_CHARACTERS_LONG"
+  }
+}

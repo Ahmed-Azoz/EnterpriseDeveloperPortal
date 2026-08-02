@@ -7,10 +7,11 @@ using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
+/// <summary>Provides the dynamic database explorer UI and its supporting JSON endpoints.</summary>
 [Authorize]
 public class ExplorerController : Controller
 {
-    private readonly IMediator _mediator;
+    private readonly IMediator            _mediator;
     private readonly IDynamicQueryService _dynamicQuery;
 
     // Entity names exposed to the UI — must match keys in DynamicQueryService.EntityRegistry.
@@ -20,6 +21,7 @@ public class ExplorerController : Controller
         "Setting",  "Permission", "Role", "Audit"
     };
 
+    /// <summary>Initialises the controller with required services.</summary>
     public ExplorerController(IMediator mediator, IDynamicQueryService dynamicQuery)
     {
         _mediator     = mediator;
@@ -49,6 +51,10 @@ public class ExplorerController : Controller
         return Json(KnownEntities);
     }
 
+    /// <summary>
+    /// Executes a dynamic query. Validated by the global antiforgery filter — callers must
+    /// include the X-XSRF-TOKEN header (read from the page meta tag).
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> Execute([FromBody] ExplorerRequest request, CancellationToken cancellationToken)
     {

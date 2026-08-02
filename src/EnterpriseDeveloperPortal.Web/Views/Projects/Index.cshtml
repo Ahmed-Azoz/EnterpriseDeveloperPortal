@@ -119,7 +119,14 @@ $(function () {
 
     window.handleEntityFormSubmit = function (form) {
         var fd = new FormData(form);
-        fetch(form.action, { method: 'POST', body: fd }).then(r => r.json()).then(js => {
+        // Include the antiforgery header so the global AutoValidateAntiforgeryTokenAttribute
+        // is satisfied for [FromForm] endpoints.
+        var xsrfToken = document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || '';
+        fetch(form.action, {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-XSRF-TOKEN': xsrfToken }
+        }).then(r => r.json()).then(js => {
             if (js.success) {
                 var modal = bootstrap.Modal.getInstance(document.getElementById('entityModal'));
                 if (modal) modal.hide();
