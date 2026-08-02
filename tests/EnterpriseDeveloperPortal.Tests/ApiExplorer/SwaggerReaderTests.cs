@@ -11,14 +11,14 @@ public class SwaggerReaderTests
     public async Task ReadAsync_InvalidUrl_ReturnsNull()
     {
         var httpFactory = new Moq.Mock<System.Net.Http.IHttpClientFactory>();
-        var httpClient = new System.Net.Http.HttpClient(new System.Net.Http.HttpMessageHandlerMock((req, ct) =>
+        var httpClient = new System.Net.Http.HttpClient(new HttpMessageHandlerMock((req, ct) =>
         {
             var resp = new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
             return Task.FromResult(resp);
         }));
         httpFactory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(httpClient);
 
-        var client = new System.Net.Http.HttpClient(new System.Net.Http.HttpMessageHandlerMock((req, ct) =>
+        var client = new System.Net.Http.HttpClient(new HttpMessageHandlerMock((req, ct) =>
         {
             var resp = new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
             return Task.FromResult(resp);

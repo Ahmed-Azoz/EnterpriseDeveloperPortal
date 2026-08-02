@@ -1,8 +1,6 @@
-using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
 using EnterpriseDeveloperPortal.Application.Explorer;
-using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Api.Controllers;
 
@@ -11,34 +9,40 @@ namespace EnterpriseDeveloperPortal.Api.Controllers;
 [Route("api/v{version:apiVersion}/explorer")]
 public class ExplorerController : ControllerBase
 {
-    private readonly EnterpriseDeveloperPortal.Application.Explorer.IDynamicQueryService _svc;
+    private readonly IDynamicQueryService _svc;
 
-    public ExplorerController(EnterpriseDeveloperPortal.Application.Explorer.IDynamicQueryService svc)
+    public ExplorerController(IDynamicQueryService svc)
     {
         _svc = svc;
     }
 
+    /// <summary>Query any registered entity by name with optional filter, sort and pagination.</summary>
     [HttpPost("query")]
-    public async Task<IActionResult> Query<TDto>([FromBody] QueryRequest<TDto> request) where TDto : class
+    public async Task<IActionResult> Query([FromBody] ExplorerQueryRequest request, CancellationToken cancellationToken)
     {
-        var result = await _svc.QueryAsync(request);
+        var result = await _svc.QueryAsync(request, cancellationToken);
         if (!result.Succeeded) return Forbid();
-        return Ok(result);
+        return Ok(result.Value);
     }
 
+    /// <summary>Bulk-update records matching the filter.</summary>
     [HttpPost("update")]
-    public async Task<IActionResult> Update<TDto>([FromBody] QueryRequest<TDto> request, [FromQuery] Dictionary<string, object?> updates) where TDto : class
+    public async Task<IActionResult> Update(
+        [FromBody] ExplorerQueryRequest request,
+        [FromQuery] Dictionary<string, object?> updates,
+        CancellationToken cancellationToken)
     {
-        var result = await _svc.ExecuteUpdateAsync(request, updates);
+        var result = await _svc.ExecuteUpdateAsync(request, updates, cancellationToken);
         if (!result.Succeeded) return Forbid();
-        return Ok(result);
+        return Ok(new { affected = result.Value });
     }
 
+    /// <summary>Bulk-delete records matching the filter.</summary>
     [HttpPost("delete")]
-    public async Task<IActionResult> Delete<TDto>([FromBody] QueryRequest<TDto> request) where TDto : class
+    public async Task<IActionResult> Delete([FromBody] ExplorerQueryRequest request, CancellationToken cancellationToken)
     {
-        var result = await _svc.ExecuteDeleteAsync(request);
+        var result = await _svc.ExecuteDeleteAsync(request, cancellationToken);
         if (!result.Succeeded) return Forbid();
-        return Ok(result);
+        return Ok(new { affected = result.Value });
     }
 }

@@ -1,7 +1,13 @@
-modules = ["dotnet-7.0", "web"]
+modules = ["dotnet-7.0", "web", "dotnet-9.0"]
 
 [nix]
 channel = "stable-25_05"
 
 [agent]
 expertMode = true
+
+[userenv]
+
+[userenv.shared]
+DOTNET_ROOT = "/nix/store/j0v4f7ymz8jq1p2aj9jf84bfasrmmz3s-dotnet-sdk-9.0.308/share/dotnet"
+VSTEST_HOST_ADDITIONALPROBING_PATH = "/nix/store/j0v4f7ymz8jq1p2aj9jf84bfasrmmz3s-dotnet-sdk-9.0.308/share/dotnet/sdk/9.0.308"

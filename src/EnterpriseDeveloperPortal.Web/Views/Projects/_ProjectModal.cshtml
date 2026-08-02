@@ -19,7 +19,7 @@
                         <select name="CategoryId" class="form-select">
                             <option value="">-- none --</option>
                             @foreach(var c in Model.Categories){
-                                <option value="@c.Id" @(c.Id==Model.CategoryId?"selected":"")>@c.Name</option>
+                                <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.Name</option>
                             }
                         </select>
                     </div>

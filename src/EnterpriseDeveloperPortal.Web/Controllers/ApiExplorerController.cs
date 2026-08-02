@@ -1,62 +1,66 @@
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces;
-using EnterpriseDeveloperPortal.Application.ApiExplorer.Dtos;
+using EnterpriseDeveloperPortal.Application.ApiExplorer.Commands.ExecuteApi;
+using EnterpriseDeveloperPortal.Application.ApiExplorer.Queries.ReadSwagger;
+using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
+using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
 public class ApiExplorerController : Controller
 {
-    private readonly EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces.ISwaggerReader _swaggerReader;
-    private readonly EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces.IApiExecutionService _apiExec;
-    private readonly EnterpriseDeveloperPortal.Application.Projects.Interfaces.IProjectIntegrationRepository _integrationRepo;
-    private readonly EnterpriseDeveloperPortal.Application.Projects.Interfaces.IProjectRepository _projectRepo;
+    private readonly IMediator _mediator;
 
-    public ApiExplorerController(ISwaggerReader swaggerReader, IApiExecutionService apiExec, EnterpriseDeveloperPortal.Application.Projects.Interfaces.IProjectIntegrationRepository integrationRepo, EnterpriseDeveloperPortal.Application.Projects.Interfaces.IProjectRepository projectRepo)
+    public ApiExplorerController(IMediator mediator)
     {
-        _swaggerReader = swaggerReader;
-        _apiExec = apiExec;
-        _integrationRepo = integrationRepo;
-        _projectRepo = projectRepo;
+        _mediator = mediator;
     }
 
     public async Task<IActionResult> Index()
     {
-        // load projects
-        var projects = await _projectRepo.GetAllDomainAsync();
-        return View(projects);
+        var projects = await _mediator.Send(new GetAllProjectsQuery());
+
+        // Map DTOs → domain entities so the existing view's @model ApiExplorerIndexModel is satisfied.
+        var vm = new ApiExplorerIndexModel
+        {
+            Projects = projects.Select(p => new EnterpriseDeveloperPortal.Domain.Entities.Project
+            {
+                Id          = p.Id,
+                Name        = p.Name,
+                Description = p.Description,
+                CategoryId  = p.CategoryId
+            }).ToList()
+        };
+        return View(vm);
     }
 
     [HttpGet]
     public async Task<IActionResult> GetControllers(string url)
     {
-        if(string.IsNullOrWhiteSpace(url)) return Json(new string[0]);
-        var swagger = await _swaggerReader.ReadAsync(url);
-        if(swagger == null) return Json(new string[0]);
-        // group operations by controller path (naive: segment after first slash)
-        var groups = swagger.Operations.Select(o => o.Path).Distinct().ToList();
-        return Json(groups);
+        if (string.IsNullOrWhiteSpace(url)) return Json(Array.Empty<string>());
+        var result = await _mediator.Send(new ReadSwaggerQuery(url));
+        if (!result.Succeeded || result.Value is null) return Json(Array.Empty<string>());
+        var paths = result.Value.Operations.Select(o => o.Path).Distinct().ToArray();
+        return Json(paths);
     }
 
     [HttpGet]
     public async Task<IActionResult> GetOperations(string url, string path)
     {
-        var swagger = await _swaggerReader.ReadAsync(url);
-        if(swagger == null) return Json(new SwaggerOperationDto[0]);
-        var ops = swagger.Operations.Where(o => o.Path == path).ToList();
+        if (string.IsNullOrWhiteSpace(url)) return Json(Array.Empty<object>());
+        var result = await _mediator.Send(new ReadSwaggerQuery(url));
+        if (!result.Succeeded || result.Value is null) return Json(Array.Empty<object>());
+        var ops = result.Value.Operations.Where(o => o.Path == path).ToArray();
         return Json(ops);
     }
 
     [HttpPost]
     public async Task<IActionResult> Execute([FromBody] ApiExecuteRequest request)
     {
-        var swagger = await _swaggerReader.ReadAsync(request.SwaggerUrl);
-        if(swagger == null) return BadRequest(new { error = "Failed to load swagger" });
-        var op = swagger.Operations.FirstOrDefault(o => o.Path == request.Path && o.OperationId == request.OperationId);
-        if(op == null) return BadRequest(new { error = "Operation not found" });
-
-        // execute via IApiExecutionService
-        var result = await _apiExec.ExecuteGetAsync(swagger, op, request.QueryParameters);
-        if(!result.Succeeded) return BadRequest(new { error = "Execution failed" });
+        var result = await _mediator.Send(
+            new ExecuteApiCommand(request.SwaggerUrl, request.Path, request.OperationId, request.QueryParameters));
+        if (!result.Succeeded)
+            return BadRequest(new { error = result.Errors.FirstOrDefault() ?? "Execution failed" });
         return Ok(new { raw = result.Value });
     }
 }

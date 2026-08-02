@@ -1,0 +1,1 @@
+- [Architecture fix decisions](arch-fix-decisions.md) — key choices made during the Clean Architecture repair of this solution.
