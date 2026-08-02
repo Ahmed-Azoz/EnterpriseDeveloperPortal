@@ -98,7 +98,9 @@ public sealed class SystemLogService : ISystemLogService
                 {
                     Timestamp = DateTime.UtcNow,
                     Level     = "WRN",
-                    Message   = $"Could not read log file: {ex.Message}"
+                    // Do not surface ex.Message — it may contain server path or OS details.
+                    // The full exception is already captured by the LogWarning call above.
+                    Message   = "Could not read the log file. See application logs for details."
                 }
             };
         }
