@@ -1,6 +1,10 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var user = Context.User?.Identity?.Name ?? "Guest";
     var userInitial = user.Length > 0 ? user[0].ToString().ToUpper() : "G";
+    // Generate and persist the antiforgery request token; exposed via meta tag so
+    // adminFetch() can read it and send it as the X-XSRF-TOKEN header.
+    var xsrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken!;
 }
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -8,6 +12,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="xsrf-token" content="@xsrfToken" />
     <title>@ViewData["Title"] — Enterprise Developer Portal</title>
 
     <!-- Preconnect hints -->

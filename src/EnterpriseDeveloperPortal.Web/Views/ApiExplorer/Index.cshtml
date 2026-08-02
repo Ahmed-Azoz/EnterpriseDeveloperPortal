@@ -228,8 +228,12 @@ document.getElementById('execBtn').addEventListener('click', async function () {
     try {
         var resp = await fetch('/ApiExplorer/Execute', {
             method:  'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            body:    JSON.stringify({ SwaggerUrl: url, Path: path, OperationId: opId, QueryParameters: params })
+            headers: {
+                'Content-Type':    'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN':    document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || ''
+            },
+            body: JSON.stringify({ SwaggerUrl: url, Path: path, OperationId: opId, QueryParameters: params })
         });
         var ms  = Math.round(performance.now() - t0);
         var js  = await resp.json();

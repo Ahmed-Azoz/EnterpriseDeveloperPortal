@@ -4,12 +4,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence;
 
+/// <summary>
+/// EF Core database context for the Enterprise Developer Portal.
+/// Applies global soft-delete filters, automatic timestamp population,
+/// and <see cref="AuditableEntity{TKey}"/> auditor tracking.
+/// </summary>
 public class ApplicationDbContext : DbContext, IApplicationDbContext
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    private readonly ICurrentUserService? _currentUserService;
+
+    /// <summary>
+    /// Initialises the context. <paramref name="currentUserService"/> is optional
+    /// so that design-time factories and test fixtures can omit it.
+    /// </summary>
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options,
+        ICurrentUserService? currentUserService = null)
         : base(options)
     {
+        _currentUserService = currentUserService;
     }
+
+    // ── DbSets ────────────────────────────────────────────────────────────────
 
     // Projects module
     public DbSet<Category>           Categories          { get; set; } = default!;
@@ -26,46 +42,58 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<RoleEntity>       Roles       { get; set; } = default!;
     public DbSet<PermissionEntity> Permissions { get; set; } = default!;
 
+    // ── Model configuration ───────────────────────────────────────────────────
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Apply all IEntityTypeConfiguration<T> implementations in this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
 
-        // Global soft-delete query filter for all BaseEntity<Guid> types
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
-            var clrType = entityType.ClrType;
-            if (clrType is null) continue;
-
-            if (typeof(BaseEntity<Guid>).IsAssignableFrom(clrType))
-            {
-                var method = typeof(ApplicationDbContext)
-                    .GetMethod(nameof(ApplySoftDeleteFilter),
-                               System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
-                    ?.MakeGenericMethod(clrType);
-                method?.Invoke(null, new object[] { modelBuilder });
-            }
-        }
+        // Apply global soft-delete query filter for all BaseEntity<Guid> types
+        // using a typed helper to avoid runtime reflection overhead.
+        ApplySoftDeleteFilter<Category>(modelBuilder);
+        ApplySoftDeleteFilter<Project>(modelBuilder);
+        ApplySoftDeleteFilter<ProjectIntegration>(modelBuilder);
+        ApplySoftDeleteFilter<AuditEntity>(modelBuilder);
+        ApplySoftDeleteFilter<SettingEntity>(modelBuilder);
+        ApplySoftDeleteFilter<RoleEntity>(modelBuilder);
+        ApplySoftDeleteFilter<PermissionEntity>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }
 
-    private static void ApplySoftDeleteFilter<TEntity>(ModelBuilder builder) where TEntity : BaseEntity<Guid>
+    /// <summary>Applies the !IsDeleted global query filter for a specific entity type.</summary>
+    private static void ApplySoftDeleteFilter<TEntity>(ModelBuilder builder)
+        where TEntity : BaseEntity<Guid>
     {
         builder.Entity<TEntity>().HasQueryFilter(e => !e.IsDeleted);
     }
 
+    // ── SaveChanges ───────────────────────────────────────────────────────────
+
+    /// <inheritdoc />
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var entry in ChangeTracker.Entries()
-                     .Where(e => e.Entity is BaseEntity<Guid> &&
-                                 (e.State == EntityState.Added || e.State == EntityState.Modified)))
+        var userName = _currentUserService?.UserName;
+        var utcNow   = DateTime.UtcNow;
+
+        foreach (var entry in ChangeTracker.Entries<BaseEntity<Guid>>()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified))
         {
-            var entity = (BaseEntity<Guid>)entry.Entity;
             if (entry.State == EntityState.Added)
-                entity.CreationTime = DateTime.UtcNow;
+                entry.Entity.CreationTime = utcNow;
             else
-                entity.LastModificationTime = DateTime.UtcNow;
+                entry.Entity.LastModificationTime = utcNow;
+        }
+
+        // Populate auditor fields on entities that track who made the change.
+        foreach (var entry in ChangeTracker.Entries<AuditableEntity<Guid>>()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified))
+        {
+            if (entry.State == EntityState.Added)
+                entry.Entity.CreatedBy = userName;
+            else
+                entry.Entity.LastModifiedBy = userName;
         }
 
         return base.SaveChangesAsync(cancellationToken);

@@ -15,19 +15,30 @@ public class JwtService : ITokenService
 {
     private readonly JwtSettings _settings;
 
+    /// <summary>Initialises the service with bound JWT configuration.</summary>
     public JwtService(IOptions<JwtSettings> options)
     {
         _settings = options.Value;
     }
 
+    /// <inheritdoc />
     public string CreateToken(Guid externalUserId, IEnumerable<string> permissions)
     {
+        var permissionList = permissions?.ToList() ?? new List<string>();
+
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, externalUserId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
-        claims.AddRange(permissions.Select(p => new Claim("perm", p)));
+
+        // Add each permission as a "perm" claim.
+        claims.AddRange(permissionList.Select(p => new Claim("perm", p)));
+
+        // If the caller is an admin, also emit the standard role claim so the
+        // "AdminOnly" authorization policy (RequireRole("Admin")) is satisfied.
+        if (permissionList.Any(p => string.Equals(p, "Admin", StringComparison.OrdinalIgnoreCase)))
+            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
 
         var key     = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.Secret));
         var creds   = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

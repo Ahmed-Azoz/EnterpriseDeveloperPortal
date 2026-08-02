@@ -11,10 +11,14 @@ using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Api.Controllers;
 
+/// <summary>
+/// REST endpoints for managing system settings. Restricted to users with the "Admin" role
+/// so that non-admin JWT holders cannot read or mutate global configuration.
+/// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/admin")]
-[Authorize]
+[Authorize(Policy = "AdminOnly")]
 public class AdministrationController : ControllerBase
 {
     private readonly IMediator _mediator;

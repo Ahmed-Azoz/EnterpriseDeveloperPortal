@@ -111,7 +111,11 @@ try
         };
     });
 
-    builder.Services.AddAuthorization();
+    // AdminOnly policy: mirrors the Web project so tokens are interpreted consistently.
+    builder.Services.AddAuthorization(options =>
+    {
+        options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+    });
 
     var app = builder.Build();
 
