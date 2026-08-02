@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace EnterpriseDeveloperPortal.Application.Behaviors;
 
@@ -7,6 +8,8 @@ namespace EnterpriseDeveloperPortal.Application.Behaviors;
 /// MediatR pipeline behavior that runs all registered FluentValidation validators for a request
 /// before the handler is invoked.  If any validator fails, a <see cref="ValidationException"/> is
 /// thrown and the handler is never called.
+/// Validation failures are logged at <c>LogWarning</c> with the failing field <i>names</i> only —
+/// never field values — to avoid logging PII or secrets.
 /// Registered globally via <c>AddApplication</c> so it wraps every command and query that has at
 /// least one corresponding <see cref="AbstractValidator{T}"/>.
 /// </summary>
@@ -16,11 +19,15 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
     where TRequest : IRequest<TResponse>
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
+    private readonly ILogger<ValidationBehavior<TRequest, TResponse>> _logger;
 
-    /// <summary>Initialises the behavior with all validators registered for <typeparamref name="TRequest"/>.</summary>
-    public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
+    /// <summary>Initialises the behavior with all validators and a scoped logger.</summary>
+    public ValidationBehavior(
+        IEnumerable<IValidator<TRequest>>                    validators,
+        ILogger<ValidationBehavior<TRequest, TResponse>>     logger)
     {
         _validators = validators;
+        _logger     = logger;
     }
 
     /// <inheritdoc />
@@ -40,7 +47,20 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
                 .ToList();
 
             if (failures.Count != 0)
+            {
+                // Log field names only — never values — to avoid recording PII or secrets.
+                var fields = failures
+                    .Select(f => f.PropertyName)
+                    .Distinct()
+                    .Order()
+                    .ToArray();
+
+                _logger.LogWarning(
+                    "Validation failed for {RequestName}: invalid fields [{FailedFields}]",
+                    typeof(TRequest).Name, string.Join(", ", fields));
+
                 throw new ValidationException(failures);
+            }
         }
 
         return await next();
