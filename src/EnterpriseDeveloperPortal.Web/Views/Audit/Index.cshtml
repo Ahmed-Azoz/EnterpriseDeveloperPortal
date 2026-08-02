@@ -2,94 +2,237 @@
     ViewData["Title"] = "Audit Center";
 }
 
-<div class="row">
+@section Breadcrumb {
+    <li class="breadcrumb-item active">Audit</li>
+}
+
+<div class="page-header">
+    <div>
+        <h5><i class="bi bi-clipboard-check text-ep-accent me-2"></i>Audit Center</h5>
+        <p>Immutable log of all portal operations, filterable by user, project, and date range.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button id="exportCsv" class="btn btn-ep-ghost btn-sm">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV
+        </button>
+        <button id="exportJson" class="btn btn-ep-ghost btn-sm">
+            <i class="bi bi-file-earmark-code me-1"></i>JSON
+        </button>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Filter sidebar -->
     <div class="col-md-3">
-        <div class="card card-panel p-3">
-            <h6>Filters</h6>
-            <div class="mb-2">
-                <label class="form-label">Date from</label>
-                <input type="date" id="fromDate" class="form-control" />
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-funnel text-ep-accent"></i>
+                <h6 class="ep-card-title">Filters</h6>
             </div>
-            <div class="mb-2">
-                <label class="form-label">Date to</label>
-                <input type="date" id="toDate" class="form-control" />
-            </div>
-            <div class="mb-2">
-                <label class="form-label">User</label>
-                <input id="userFilter" class="form-control" placeholder="User name or id" />
-            </div>
-            <div class="mb-2">
-                <label class="form-label">Project</label>
-                <select id="projectFilter" class="form-select">
-                    <option value="">-- All --</option>
-                    @foreach(var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>)){
-                        <option value="@p.Id">@p.Name</option>
-                    }
-                </select>
-            </div>
-            <div class="d-grid">
-                <button id="filterBtn" class="btn btn-primary">Apply</button>
+            <div class="ep-card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="fromDate">
+                        <i class="bi bi-calendar-event me-1"></i>From Date
+                    </label>
+                    <input type="date" id="fromDate" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="toDate">
+                        <i class="bi bi-calendar-event me-1"></i>To Date
+                    </label>
+                    <input type="date" id="toDate" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="userFilter">
+                        <i class="bi bi-person me-1"></i>User
+                    </label>
+                    <input id="userFilter" class="form-control" placeholder="Username or ID" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="projectFilter">
+                        <i class="bi bi-folder me-1"></i>Project
+                    </label>
+                    <select id="projectFilter" class="form-select">
+                        <option value="">All projects</option>
+                        @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Domain.Entities.Project>()))
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="d-grid gap-2">
+                    <button id="filterBtn" class="btn btn-ep-primary btn-sm">
+                        <i class="bi bi-search me-1"></i>Apply Filters
+                    </button>
+                    <button id="clearFiltersBtn" class="btn btn-ep-ghost btn-sm">
+                        <i class="bi bi-x me-1"></i>Clear
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
+    <!-- Results -->
     <div class="col-md-9">
-        <div class="card card-panel p-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <h5>Audit Logs</h5>
-                <div>
-                    <button id="exportCsv" class="btn btn-sm btn-outline-light">Export CSV</button>
-                    <button id="exportJson" class="btn btn-sm btn-outline-light">Export JSON</button>
-                </div>
+        <!-- Summary bar -->
+        <div class="ep-card mb-3" id="summaryBar" style="display:none">
+            <div class="ep-card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+                <span class="text-ep-secondary" style="font-size:0.825rem">
+                    <i class="bi bi-list-check me-1"></i>
+                    <span id="resultCount">0</span> results
+                </span>
             </div>
+        </div>
 
-            <div id="timeline"></div>
-            <table class="table table-dark table-striped mt-3" id="auditTable">
-                <thead><tr><th>Time</th><th>User</th><th>Event</th><th>Resource</th><th>Action</th><th></th></tr></thead>
-                <tbody></tbody>
-            </table>
+        <!-- Table card -->
+        <div class="ep-card">
+            <div class="ep-card-body p-0">
+                <table class="table table-hover w-100 mb-0" id="auditTable">
+                    <thead>
+                        <tr>
+                            <th style="width:140px">Time</th>
+                            <th style="width:110px">User</th>
+                            <th style="width:120px">Event</th>
+                            <th>Resource</th>
+                            <th style="width:90px">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auditBody">
+                        <tr>
+                            <td colspan="5">
+                                <div class="ep-empty-state py-3">
+                                    <i class="bi bi-search empty-icon fs-2 d-block mb-2"></i>
+                                    <p>Apply filters and click <strong>Apply</strong> to load audit entries.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
 
-<!-- Modal placeholder -->
 <div id="modalPlaceholder"></div>
 
-@section Scripts{
-    <script>
-        async function loadAudits(){
-            const from = document.getElementById('fromDate').value;
-            const to = document.getElementById('toDate').value;
-            const user = document.getElementById('userFilter').value;
-            const project = document.getElementById('projectFilter').value;
-            const url = `/Audit/Query?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&userId=${encodeURIComponent(user)}&projectId=${encodeURIComponent(project)}`;
-            const list = await fetch(url).then(r=>r.json());
-            renderTable(list);
-            renderTimeline(list);
-        }
+@section Scripts {
+<script>
+var currentData = [];
 
-        function renderTable(list){
-            const tbody = document.querySelector('#auditTable tbody'); tbody.innerHTML='';
-            list.forEach(a=>{
-                const tr=document.createElement('tr');
-                tr.innerHTML = `<td>${new Date(a.timestamp).toLocaleString()}</td><td>${a.userName||a.userId||''}</td><td>${a.eventType}</td><td>${a.resourceType}:${a.resourceIdentifier}</td><td>${a.action||''}</td><td><button class='btn btn-sm btn-light' onclick="showDetails('${a.id}')">Details</button> <button class='btn btn-sm btn-outline-light' onclick="replay('${a.id}')">Replay</button></td>`;
-                tbody.appendChild(tr);
-            });
-        }
+async function loadAudits() {
+    var btn = document.getElementById('filterBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
 
-        function renderTimeline(list){
-            const container = document.getElementById('timeline'); container.innerHTML='';
-            list.slice(0,50).forEach(a=>{
-                const div=document.createElement('div'); div.className='mb-2';
-                div.innerHTML = `<div class='small text-muted'>${new Date(a.timestamp).toLocaleString()}</div><div><strong>${a.eventType}</strong> - ${a.resourceType} <span class='text-muted'>${a.resourceIdentifier}</span></div>`;
-                container.appendChild(div);
-            });
-        }
+    showSkeleton('#auditBody', 8, ['140px', '110px', '120px', '40%', '90px']);
 
-        async function showDetails(id){ const html = await fetch('/Audit/Details?id='+id).then(r=>r.text()); document.getElementById('modalPlaceholder').innerHTML=html; var m=new bootstrap.Modal(document.querySelector('#modalPlaceholder .modal')); m.show(); }
-        async function replay(id){ const res = await fetch('/Audit/Replay?id='+id).then(r=>r.json()); if(!res.canReplay){ alert('Cannot replay this event'); return; } alert('Replay data: '+JSON.stringify(res.data)); }
+    var from    = document.getElementById('fromDate').value;
+    var to      = document.getElementById('toDate').value;
+    var user    = document.getElementById('userFilter').value;
+    var project = document.getElementById('projectFilter').value;
+    var url     = '/Audit/Query?from=' + encodeURIComponent(from) +
+                  '&to=' + encodeURIComponent(to) +
+                  '&userId=' + encodeURIComponent(user) +
+                  '&projectId=' + encodeURIComponent(project);
+    try {
+        var list = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        currentData = list || [];
+        renderTable(currentData);
+        document.getElementById('summaryBar').style.display = 'block';
+        document.getElementById('resultCount').textContent = currentData.length;
+    } catch (err) {
+        hideSkeleton('#auditBody');
+        document.getElementById('auditBody').innerHTML =
+            '<tr><td colspan="5"><div class="alert alert-danger m-3"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div></td></tr>';
+        showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-search me-1"></i>Apply Filters';
+    }
+}
 
-        document.getElementById('filterBtn').addEventListener('click', loadAudits);
-        loadAudits();
-    </script>
+function renderTable(list) {
+    hideSkeleton('#auditBody');
+    var tbody = document.getElementById('auditBody');
+    if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5"><div class="ep-empty-state py-3">' +
+            '<i class="bi bi-clipboard empty-icon fs-2 d-block mb-2"></i>' +
+            '<p>No audit entries match your filters.</p></div></td></tr>';
+        return;
+    }
+    tbody.innerHTML = list.map(function (a) {
+        return '<tr>' +
+            '<td class="font-mono" style="font-size:0.8rem">' + escapeHtml(new Date(a.timestamp).toLocaleString()) + '</td>' +
+            '<td><span class="ep-badge ep-badge-neutral">' + escapeHtml(a.userName || a.userId || '—') + '</span></td>' +
+            '<td><span class="ep-badge ep-badge-accent">' + escapeHtml(a.eventType) + '</span></td>' +
+            '<td class="text-ep-secondary" style="font-size:0.85rem">' + escapeHtml(a.resourceType) + ':' + escapeHtml(a.resourceIdentifier) + '</td>' +
+            '<td>' +
+            '<div class="d-flex gap-1">' +
+            '<button class="btn btn-ep-ghost btn-icon detail-btn" data-id="' + escapeHtml(a.id) + '" title="Details"><i class="bi bi-eye"></i></button>' +
+            '<button class="btn btn-ep-ghost btn-icon replay-btn" data-id="' + escapeHtml(a.id) + '" title="Replay"><i class="bi bi-arrow-repeat"></i></button>' +
+            '</div></td>' +
+            '</tr>';
+    }).join('');
+}
+
+document.getElementById('filterBtn').addEventListener('click', loadAudits);
+
+document.getElementById('clearFiltersBtn').addEventListener('click', function () {
+    document.getElementById('fromDate').value = '';
+    document.getElementById('toDate').value = '';
+    document.getElementById('userFilter').value = '';
+    document.getElementById('projectFilter').value = '';
+});
+
+document.getElementById('auditTable').addEventListener('click', async function (e) {
+    var detailBtn = e.target.closest('.detail-btn');
+    var replayBtn = e.target.closest('.replay-btn');
+    if (detailBtn) {
+        try {
+            var html = await fetch('/Audit/Details?id=' + detailBtn.dataset.id).then(r => r.text());
+            document.getElementById('modalPlaceholder').innerHTML = html;
+            var modal = document.querySelector('#modalPlaceholder .modal');
+            if (modal) new bootstrap.Modal(modal).show();
+        } catch (err) { showToast(err.message, 'danger'); }
+    }
+    if (replayBtn) {
+        try {
+            var res = await adminFetch('/Audit/Replay?id=' + replayBtn.dataset.id);
+            if (!res.canReplay) { showToast('This event cannot be replayed.', 'warning'); return; }
+            showToast('Replay initiated.', 'info');
+        } catch (err) { showToast(err.message, 'danger'); }
+    }
+});
+
+// Export
+document.getElementById('exportCsv').addEventListener('click', function () {
+    if (!currentData.length) { showToast('Load some data first.', 'warning'); return; }
+    var rows = [['Time','User','Event','ResourceType','ResourceId','Action']];
+    currentData.forEach(function (a) {
+        rows.push([
+            new Date(a.timestamp).toLocaleString(), a.userName||a.userId||'',
+            a.eventType, a.resourceType, a.resourceIdentifier, a.action||''
+        ]);
+    });
+    var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
+    download('audit-' + new Date().toISOString().slice(0,10) + '.csv', csv, 'text/csv');
+});
+
+document.getElementById('exportJson').addEventListener('click', function () {
+    if (!currentData.length) { showToast('Load some data first.', 'warning'); return; }
+    download('audit-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(currentData, null, 2), 'application/json');
+});
+
+function download(name, content, type) {
+    var blob = new Blob([content], { type: type });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+// Auto-load on page open
+loadAudits();
+</script>
 }

@@ -3,76 +3,129 @@
     ViewData["Title"] = "API Explorer";
 }
 
-<div class="row">
-    <div class="col-md-4">
-        <div class="card card-panel p-3">
-            <h6>Project</h6>
-            <select id="projectSelect" class="form-select">
-                <option value="">Select project</option>
-                @foreach(var p in Model.Projects){ <option value="@p.Id">@p.Name</option> }
-            </select>
+@section Breadcrumb {
+    <li class="breadcrumb-item active">API Explorer</li>
+}
 
-            <div class="mt-3">
-                <h6>Swagger URL</h6>
-                <input id="swaggerUrl" class="form-control" placeholder="https://example.com/swagger/v1/swagger.json" />
-                <button id="loadSwagger" class="btn btn-sm btn-outline-light mt-2">Load</button>
+<div class="page-header">
+    <div>
+        <h5><i class="bi bi-braces text-ep-accent me-2"></i>API Explorer</h5>
+        <p>Load a Swagger/OpenAPI spec, select an operation, fill parameters, and execute live requests.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Left panel: controls -->
+    <div class="col-md-4 col-lg-3">
+
+        <!-- Project + URL -->
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-link-45deg text-ep-accent"></i>
+                <h6 class="ep-card-title">Endpoint</h6>
             </div>
-
-            <div class="mt-3">
-                <h6>Controllers / Paths</h6>
-                <select id="pathSelect" class="form-select"></select>
-            </div>
-
-            <div class="mt-3">
-                <h6>Operations</h6>
-                <select id="operationSelect" class="form-select"></select>
+            <div class="ep-card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="projectSelect">Project</label>
+                    <select id="projectSelect" class="form-select">
+                        <option value="">Select project</option>
+                        @foreach (var p in Model.Projects)
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="swaggerUrl">Swagger URL</label>
+                    <input id="swaggerUrl" class="form-control" placeholder="https://…/swagger/v1/swagger.json" />
+                </div>
+                <button id="loadSwagger" class="btn btn-ep-primary btn-sm w-100">
+                    <i class="bi bi-cloud-download me-1"></i>Load Spec
+                </button>
             </div>
         </div>
 
-        <div class="card card-panel p-3 mt-3">
-            <h6>Parameters</h6>
-            <div id="paramsForm"></div>
+        <!-- Path / operation -->
+        <div class="ep-card mb-3" id="operationCard" style="display:none">
+            <div class="ep-card-header">
+                <i class="bi bi-diagram-3 text-ep-accent"></i>
+                <h6 class="ep-card-title">Operation</h6>
+            </div>
+            <div class="ep-card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="pathSelect">Path</label>
+                    <select id="pathSelect" class="form-select"></select>
+                </div>
+                <div>
+                    <label class="form-label" for="operationSelect">Method</label>
+                    <select id="operationSelect" class="form-select"></select>
+                </div>
+            </div>
         </div>
 
-        <div class="card card-panel p-3 mt-3">
-            <button id="execBtn" class="btn btn-primary w-100">Execute</button>
+        <!-- Parameters -->
+        <div class="ep-card mb-3" id="paramsCard" style="display:none">
+            <div class="ep-card-header">
+                <i class="bi bi-sliders text-ep-accent"></i>
+                <h6 class="ep-card-title">Parameters</h6>
+            </div>
+            <div class="ep-card-body" id="paramsForm">
+                <div class="ep-empty-state py-2">
+                    <p style="font-size:0.8rem">No parameters for this operation.</p>
+                </div>
+            </div>
         </div>
+
+        <button id="execBtn" class="btn btn-ep-primary w-100" disabled>
+            <i class="bi bi-play-fill me-1"></i>Execute
+        </button>
     </div>
 
-    <div class="col-md-8">
-        <div class="card card-panel p-3">
-            <div class="accordion" id="resultAccordion">
-                <div class="accordion-item bg-dark text-light">
-                    <h2 class="accordion-header" id="headingOne">
-                        <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne">Pretty JSON</button>
-                    </h2>
-                    <div id="collapseOne" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
-                        <div class="accordion-body">
-                            <pre id="prettyJson" style="white-space:pre-wrap;"></pre>
-                        </div>
-                    </div>
+    <!-- Right panel: results -->
+    <div class="col-md-8 col-lg-9">
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-terminal text-ep-accent"></i>
+                <h6 class="ep-card-title">Response</h6>
+                <div class="ms-auto d-flex gap-2 align-items-center" id="responseMetaBar" style="display:none!important">
+                    <span class="ep-badge ep-badge-neutral" id="statusCodeBadge"></span>
+                    <span class="ep-badge ep-badge-neutral" id="execTimeBadge"></span>
                 </div>
-                <div class="accordion-item bg-dark text-light">
-                    <h2 class="accordion-header" id="headingTwo">
-                        <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo">Raw JSON</button>
-                    </h2>
-                    <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
-                        <div class="accordion-body">
-                            <pre id="rawJson"></pre>
-                        </div>
-                    </div>
+            </div>
+            <div class="ep-card-body p-0">
+                <div id="responseEmpty" class="ep-empty-state py-5">
+                    <i class="bi bi-terminal empty-icon"></i>
+                    <h6>No response yet</h6>
+                    <p>Load a spec, select an operation, and click Execute.</p>
                 </div>
-                <div class="accordion-item bg-dark text-light">
-                    <h2 class="accordion-header" id="headingThree">
-                        <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree">Details</button>
-                    </h2>
-                    <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
-                        <div class="accordion-body">
-                            <ul class="list-unstyled">
-                                <li><strong>Status:</strong> <span id="statusCode"></span></li>
-                                <li><strong>Time:</strong> <span id="execTime"></span> ms</li>
-                                <li><strong>Headers:</strong> <pre id="respHeaders"></pre></li>
-                            </ul>
+
+                <div id="responseTabs" style="display:none">
+                    <ul class="nav nav-tabs px-3 pt-2" id="resultTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="tab-pretty" data-bs-toggle="tab" data-bs-target="#pane-pretty" role="tab">
+                                <i class="bi bi-code-slash me-1"></i>Pretty
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-raw" data-bs-toggle="tab" data-bs-target="#pane-raw" role="tab">
+                                <i class="bi bi-file-text me-1"></i>Raw
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-headers" data-bs-toggle="tab" data-bs-target="#pane-headers" role="tab">
+                                <i class="bi bi-list-ul me-1"></i>Headers
+                            </button>
+                        </li>
+                    </ul>
+                    <div class="tab-content p-3">
+                        <div class="tab-pane fade show active" id="pane-pretty" role="tabpanel">
+                            <pre id="prettyJson" class="font-mono text-ep-success mb-0" style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
+                        </div>
+                        <div class="tab-pane fade" id="pane-raw" role="tabpanel">
+                            <pre id="rawJson" class="font-mono mb-0" style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
+                        </div>
+                        <div class="tab-pane fade" id="pane-headers" role="tabpanel">
+                            <pre id="respHeaders" class="font-mono mb-0" style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
                         </div>
                     </div>
                 </div>
@@ -81,59 +134,130 @@
     </div>
 </div>
 
-@section Scripts{
-    <script>
-        document.getElementById('loadSwagger').addEventListener('click', async function(){
-            const url = document.getElementById('swaggerUrl').value;
-            const paths = await fetch('/ApiExplorer/GetControllers?url='+encodeURIComponent(url)).then(r=>r.json());
-            const sel = document.getElementById('pathSelect'); sel.innerHTML=''; paths.forEach(p=>{ const o=document.createElement('option'); o.value=p; o.textContent=p; sel.appendChild(o); });
+@section Scripts {
+<script>
+document.getElementById('loadSwagger').addEventListener('click', async function () {
+    var url = document.getElementById('swaggerUrl').value.trim();
+    if (!url) { showToast('Enter a Swagger URL first.', 'warning'); return; }
+
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
+
+    try {
+        var paths = await fetch('/ApiExplorer/GetControllers?url=' + encodeURIComponent(url), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => r.json());
+
+        var sel = document.getElementById('pathSelect');
+        sel.innerHTML = paths.map(function (p) {
+            return '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>';
+        }).join('');
+
+        document.getElementById('operationCard').style.display = '';
+        document.getElementById('paramsCard').style.display = '';
+        sel.dispatchEvent(new Event('change'));
+        showToast('Spec loaded — ' + paths.length + ' path(s).', 'success');
+    } catch (err) {
+        showToast(err.message || 'Failed to load spec.', 'danger');
+    } finally {
+        this.disabled = false;
+        this.innerHTML = '<i class="bi bi-cloud-download me-1"></i>Load Spec';
+    }
+});
+
+document.getElementById('pathSelect').addEventListener('change', async function () {
+    var url  = document.getElementById('swaggerUrl').value;
+    var path = this.value;
+    try {
+        var ops = await fetch('/ApiExplorer/GetOperations?url=' + encodeURIComponent(url) + '&path=' + encodeURIComponent(path), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => r.json());
+
+        var sel = document.getElementById('operationSelect');
+        sel.innerHTML = ops.map(function (op) {
+            return '<option value="' + escapeHtml(op.operationId) + '" data-raw="' + escapeHtml(JSON.stringify(op)) + '">' +
+                (op.method || '') + ' ' + (op.summary || op.operationId) + '</option>';
+        }).join('');
+        sel.dispatchEvent(new Event('change'));
+    } catch (err) { showToast(err.message, 'danger'); }
+});
+
+document.getElementById('operationSelect').addEventListener('change', function () {
+    var opt = this.options[this.selectedIndex];
+    if (!opt) return;
+    var raw;
+    try { raw = JSON.parse(opt.dataset.raw || '{}'); } catch (e) { raw = {}; }
+    var params = raw.parameters || [];
+    var container = document.getElementById('paramsForm');
+    if (params.length === 0) {
+        container.innerHTML = '<div class="ep-empty-state py-2"><p style="font-size:0.8rem">No parameters.</p></div>';
+        document.getElementById('execBtn').disabled = false;
+        return;
+    }
+    container.innerHTML = params.map(function (p) {
+        return '<div class="mb-2">' +
+            '<label class="form-label" for="p_' + escapeHtml(p.name) + '">' +
+            escapeHtml(p.name) + (p.required ? ' <span class="text-ep-danger">*</span>' : '') +
+            '</label>' +
+            '<input class="form-control form-control-sm" id="p_' + escapeHtml(p.name) + '" name="' + escapeHtml(p.name) + '"' +
+            ' placeholder="' + escapeHtml(p.description || p.name) + '"' +
+            (p.required ? ' required' : '') + ' />' +
+            '</div>';
+    }).join('');
+    document.getElementById('execBtn').disabled = false;
+});
+
+document.getElementById('execBtn').addEventListener('click', async function () {
+    var url   = document.getElementById('swaggerUrl').value;
+    var path  = document.getElementById('pathSelect').value;
+    var opSel = document.getElementById('operationSelect');
+    var opId  = opSel.value;
+    var raw;
+    try { raw = JSON.parse(opSel.options[opSel.selectedIndex].dataset.raw || '{}'); } catch (e) { raw = {}; }
+
+    var params = {};
+    (raw.parameters || []).forEach(function (p) {
+        var el = document.getElementById('p_' + p.name);
+        if (el) params[p.name] = el.value;
+    });
+
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Executing…';
+
+    var t0 = performance.now();
+    try {
+        var resp = await fetch('/ApiExplorer/Execute', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body:    JSON.stringify({ SwaggerUrl: url, Path: path, OperationId: opId, QueryParameters: params })
         });
+        var ms  = Math.round(performance.now() - t0);
+        var js  = await resp.json();
+        var rawStr = js.raw || JSON.stringify(js);
 
-        document.getElementById('pathSelect').addEventListener('change', async function(){
-            const url = document.getElementById('swaggerUrl').value; const path = this.value;
-            const ops = await fetch('/ApiExplorer/GetOperations?url='+encodeURIComponent(url)+'&path='+encodeURIComponent(path)).then(r=>r.json());
-            const sel = document.getElementById('operationSelect'); sel.innerHTML=''; ops.forEach(op=>{ const o=document.createElement('option'); o.value=op.operationId; o.textContent=(op.summary||op.operationId); o.dataset.raw=JSON.stringify(op); sel.appendChild(o); });
-            // dynamically build params form when operation selected
-        });
+        document.getElementById('responseEmpty').style.display = 'none';
+        document.getElementById('responseTabs').style.display = 'block';
 
-        document.getElementById('operationSelect').addEventListener('change', function(){
-            const raw = JSON.parse(this.options[this.selectedIndex].dataset.raw||'{}');
-            const params = raw.parameters||[];
-            const container = document.getElementById('paramsForm'); container.innerHTML='';
-            params.forEach(p=>{
-                const id = 'p_'+p.name;
-                const div = document.createElement('div'); div.className='mb-2';
-                div.innerHTML = `<label class='form-label'>${p.name} ${p.required?"*":""}</label><input class='form-control' id='${id}' name='${p.name}' placeholder='${p.description||""}' />`;
-                container.appendChild(div);
-            });
-        });
+        try {
+            document.getElementById('prettyJson').textContent = JSON.stringify(JSON.parse(rawStr), null, 2);
+        } catch (e) { document.getElementById('prettyJson').textContent = rawStr; }
+        document.getElementById('rawJson').textContent = rawStr;
+        document.getElementById('respHeaders').textContent = JSON.stringify(Object.fromEntries(resp.headers.entries()), null, 2);
 
-        document.getElementById('execBtn').addEventListener('click', async function(){
-            const url = document.getElementById('swaggerUrl').value;
-            const path = document.getElementById('pathSelect').value;
-            const opId = document.getElementById('operationSelect').value;
-            const opRaw = JSON.parse(document.getElementById('operationSelect').options[document.getElementById('operationSelect').selectedIndex].dataset.raw||'{}');
-            const params = {};
-            (opRaw.parameters||[]).forEach(p=>{ const el=document.getElementById('p_'+p.name); if(el) params[p.name]=el.value; });
+        var bar = document.getElementById('responseMetaBar');
+        bar.style.display = '';
+        document.getElementById('statusCodeBadge').textContent = resp.status;
+        document.getElementById('statusCodeBadge').className = 'ep-badge ' + (resp.ok ? 'ep-badge-success' : 'ep-badge-danger');
+        document.getElementById('execTimeBadge').textContent = ms + 'ms';
 
-            const req = { SwaggerUrl: url, Path: path, OperationId: opId, QueryParameters: params };
-
-            const start = performance.now();
-            const resp = await fetch('/ApiExplorer/Execute', { method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(req) });
-            const end = performance.now();
-            const ms = Math.round(end-start);
-            const js = await resp.json();
-            const raw = js.raw || js;
-            try{
-                const obj = JSON.parse(raw);
-                document.getElementById('prettyJson').textContent = JSON.stringify(obj, null, 2);
-            }catch{ document.getElementById('prettyJson').textContent = raw; }
-            document.getElementById('rawJson').textContent = raw;
-            document.getElementById('statusCode').textContent = resp.status;
-            document.getElementById('execTime').textContent = ms;
-            document.getElementById('respHeaders').textContent = JSON.stringify(Object.fromEntries(resp.headers.entries()), null, 2);
-            // expand first accordion
-            var collapseOne = new bootstrap.Collapse(document.getElementById('collapseOne'), { toggle: true });
-        });
-    </script>
+        showToast('Response ' + resp.status + ' in ' + ms + 'ms.', resp.ok ? 'success' : 'warning');
+        bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-pretty')).show();
+    } catch (err) {
+        showToast(err.message, 'danger');
+    } finally {
+        this.disabled = false;
+        this.innerHTML = '<i class="bi bi-play-fill me-1"></i>Execute';
+    }
+});
+</script>
 }

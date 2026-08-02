@@ -11,100 +11,189 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">💾 Cache Management</h5>
-        <p class="text-muted small mb-0">In-process memory cache statistics and controls.</p>
+        <h5><i class="bi bi-database text-ep-accent me-2"></i>Cache Management</h5>
+        <p>In-process memory cache statistics and controls.</p>
     </div>
     <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" id="refreshStatsBtn">🔄 Refresh</button>
-        <button class="btn btn-outline-danger btn-sm" id="clearCacheBtn">🗑️ Clear All</button>
+        <button class="btn btn-ep-ghost btn-sm" id="refreshStatsBtn">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+        <button class="btn btn-ep-danger btn-sm" id="clearCacheBtn">
+            <i class="bi bi-trash me-1"></i>Clear All
+        </button>
     </div>
 </div>
 
-<div class="row g-3 mb-4" id="statsCards">
+<!-- Stat cards -->
+<div class="row g-3 mb-4">
     <div class="col-sm-4">
-        <div class="admin-stat-card text-center">
-            <div class="stat-label">Cache Entries</div>
+        <div class="ep-stat-card">
+            <div class="stat-icon"><i class="bi bi-stack"></i></div>
             <div class="stat-value" id="entryCount">@Model.EntryCount</div>
+            <div class="stat-label">Cache Entries</div>
+            <div class="stat-trend" id="entryTrend">—</div>
         </div>
     </div>
     <div class="col-sm-4">
-        <div class="admin-stat-card text-center">
+        <div class="ep-stat-card stat-success">
+            <div class="stat-icon"><i class="bi bi-shield-check"></i></div>
+            <div class="stat-value fs-4" id="cacheStatus">
+                <span class="ep-badge ep-badge-success">@Model.Status</span>
+            </div>
             <div class="stat-label">Status</div>
-            <div class="stat-value fs-5 mt-1" id="cacheStatus">
-                <span class="badge badge-healthy">@Model.Status</span>
-            </div>
         </div>
     </div>
     <div class="col-sm-4">
-        <div class="admin-stat-card text-center">
+        <div class="ep-stat-card stat-info">
+            <div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+            <div class="stat-value fs-5 mt-1" id="lastCleared" style="font-size:1rem!important">
+                @(Model.LastClearedAt.HasValue
+                    ? Model.LastClearedAt.Value.ToString("HH:mm:ss")
+                    : "—")
+            </div>
             <div class="stat-label">Last Cleared</div>
-            <div class="stat-value fs-6 mt-1" id="lastCleared">
-                @(Model.LastClearedAt.HasValue ? Model.LastClearedAt.Value.ToString("yyyy-MM-dd HH:mm:ss") + " UTC" : "—")
+            <div class="stat-trend" id="lastClearedFull">
+                @(Model.LastClearedAt.HasValue
+                    ? Model.LastClearedAt.Value.ToString("yyyy-MM-dd") + " UTC"
+                    : "Never cleared")
             </div>
         </div>
     </div>
 </div>
 
-<div class="card card-panel p-3">
-    <h6 class="mb-2">About the Cache</h6>
-    <p class="text-muted small mb-2">
-        This application uses <strong>Microsoft.Extensions.Caching.Memory (IMemoryCache)</strong>.
-        Entries are stored in-process and are lost on application restart.
-    </p>
-    <p class="text-muted small mb-2">
-        <strong>Entry count</strong> reflects all active cache entries, including token caches maintained by the
-        Swagger API execution service.
-    </p>
-    <div class="alert mb-0" style="background:rgba(255,193,7,.08);border:1px solid rgba(255,193,7,.2);border-radius:.4rem">
-        <span class="text-warning small">
-            ⚠️ Clearing the cache will remove all in-memory data.
-            Active users will experience a brief slowdown while caches are repopulated.
-        </span>
+<!-- Info card -->
+<div class="ep-card mb-3">
+    <div class="ep-card-header">
+        <i class="bi bi-info-circle text-ep-accent"></i>
+        <h6 class="ep-card-title">About the Cache</h6>
+    </div>
+    <div class="ep-card-body">
+        <p class="mb-2" style="font-size:0.875rem">
+            This application uses <strong>Microsoft.Extensions.Caching.Memory (IMemoryCache)</strong>.
+            Entries are stored in-process and are lost on application restart.
+        </p>
+        <p class="mb-3" style="font-size:0.875rem">
+            The entry count includes all active items, including token caches maintained by the Swagger API
+            execution service.
+        </p>
+        <div class="alert alert-warning mb-0">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <strong>Note:</strong> Clearing the cache will remove all in-memory data. Active users may experience
+            a brief slowdown while caches are repopulated.
+        </div>
     </div>
 </div>
 
-<div id="clearHistory" class="mt-3">
-    <h6 class="text-muted small mb-2">Recent Clears (this session)</h6>
-    <ul class="list-unstyled small text-muted" id="clearList">
-        <li>No clears yet this session.</li>
-    </ul>
+<!-- Clear history -->
+<div class="ep-card">
+    <div class="ep-card-header">
+        <i class="bi bi-clock-history text-ep-accent"></i>
+        <h6 class="ep-card-title">Clear History <span class="ep-badge ep-badge-neutral ms-2" id="historyCount">0</span></h6>
+    </div>
+    <div class="ep-card-body p-0">
+        <div id="clearHistoryEmpty" class="ep-empty-state py-3">
+            <i class="bi bi-clock empty-icon fs-2 d-block mb-2"></i>
+            <p>No clears performed this session.</p>
+        </div>
+        <ul class="list-unstyled mb-0" id="clearList" style="display:none"></ul>
+    </div>
 </div>
 
 @section Scripts {
 <script>
-var clearHistory = [];
+var clearHistoryItems = [];
+try {
+    var stored = sessionStorage.getItem('ep-cache-clears');
+    if (stored) clearHistoryItems = JSON.parse(stored);
+} catch(e) {}
+
+updateHistory();
 
 async function refreshStats() {
+    var btn = document.getElementById('refreshStatsBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Refreshing…';
     try {
         var stats = await adminFetch('/Administration/GetCacheStats');
-        document.getElementById('entryCount').textContent = stats.entryCount >= 0 ? stats.entryCount : 'N/A';
-        document.getElementById('cacheStatus').innerHTML = '<span class="badge badge-healthy">' + escapeHtml(stats.status) + '</span>';
+        var prev = parseInt(document.getElementById('entryCount').textContent, 10);
+        var curr = stats.entryCount >= 0 ? stats.entryCount : 0;
+        document.getElementById('entryCount').textContent = curr >= 0 ? curr : 'N/A';
+        document.getElementById('cacheStatus').innerHTML =
+            '<span class="ep-badge ep-badge-success">' + escapeHtml(stats.status) + '</span>';
         if (stats.lastClearedAt) {
-            document.getElementById('lastCleared').textContent = new Date(stats.lastClearedAt).toLocaleString() + ' (local)';
+            var d = new Date(stats.lastClearedAt);
+            document.getElementById('lastCleared').textContent = d.toLocaleTimeString();
+            document.getElementById('lastClearedFull').textContent = d.toLocaleDateString();
         }
+        var diff = curr - prev;
+        var trendEl = document.getElementById('entryTrend');
+        if (!isNaN(diff) && diff !== 0) {
+            trendEl.innerHTML = diff > 0
+                ? '<i class="bi bi-arrow-up text-ep-warning me-1"></i>' + diff + ' since last check'
+                : '<i class="bi bi-arrow-down text-ep-success me-1"></i>' + Math.abs(diff) + ' since last check';
+        }
+        showToast('Stats refreshed.', 'success', 2000);
     } catch (err) {
         showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Refresh';
     }
 }
 
 document.getElementById('refreshStatsBtn').addEventListener('click', refreshStats);
 
 document.getElementById('clearCacheBtn').addEventListener('click', async function () {
-    if (!adminConfirm('Clear ALL cache entries? Active sessions may see a brief slowdown.')) return;
+    var ok = await adminConfirm(
+        'This will clear ALL in-memory cache entries. Active users may experience a brief slowdown.',
+        'Clear All Cache',
+        'danger'
+    );
+    if (!ok) return;
+
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Clearing…';
     try {
         var result = await adminFetch('/Administration/ClearCache', { method: 'POST' });
-        showToast(result.message, 'success');
-        clearHistory.unshift(new Date().toLocaleString());
-        var list = document.getElementById('clearList');
-        list.innerHTML = clearHistory.slice(0, 5).map(function (t) {
-            return '<li>🗑️ Cleared at ' + escapeHtml(t) + '</li>';
-        }).join('');
+        showToast(result.message || 'Cache cleared.', 'success');
+
+        var entry = { time: new Date().toLocaleString(), count: result.entriesRemoved };
+        clearHistoryItems.unshift(entry);
+        try { sessionStorage.setItem('ep-cache-clears', JSON.stringify(clearHistoryItems.slice(0, 20))); } catch(e) {}
+
+        updateHistory();
         await refreshStats();
     } catch (err) {
         showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash me-1"></i>Clear All';
     }
 });
+
+function updateHistory() {
+    var list = document.getElementById('clearList');
+    var empty = document.getElementById('clearHistoryEmpty');
+    var badge = document.getElementById('historyCount');
+    badge.textContent = clearHistoryItems.length;
+    if (clearHistoryItems.length === 0) {
+        list.style.display = 'none';
+        empty.style.display = '';
+        return;
+    }
+    list.style.display = '';
+    empty.style.display = 'none';
+    list.innerHTML = clearHistoryItems.slice(0, 5).map(function (item, idx) {
+        return '<li class="px-3 py-2 d-flex align-items-center gap-2 border-bottom border-ep" style="font-size:0.875rem">' +
+            '<i class="bi bi-trash text-ep-danger flex-shrink-0"></i>' +
+            '<div><div>Cache cleared</div>' +
+            '<div class="text-ep-muted" style="font-size:0.78rem">' + escapeHtml(item.time) +
+            (item.count != null ? ' &bull; ' + item.count + ' entries removed' : '') + '</div></div>' +
+            '</li>';
+    }).join('');
+}
 </script>
 }

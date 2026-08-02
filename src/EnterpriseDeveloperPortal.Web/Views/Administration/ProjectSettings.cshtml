@@ -11,66 +11,89 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">📂 Project Settings</h5>
-        <p class="text-muted small mb-0">
-            @Model.Projects.Count project(s) — click a row to view integrations.
-        </p>
+        <h5><i class="bi bi-folder2-open text-ep-accent me-2"></i>Project Settings</h5>
+        <p>@Model.Projects.Count project(s) registered. Click <strong>Integrations</strong> to view a project's configured services.</p>
     </div>
-    <a href="/projects" class="btn btn-outline-secondary btn-sm">Manage Projects →</a>
+    <a href="/projects" class="btn btn-ep-ghost btn-sm">
+        <i class="bi bi-folder me-1"></i>Manage Projects
+    </a>
 </div>
 
-<div class="card card-panel p-3">
-    <table id="projectsTable" class="table table-dark table-striped table-hover w-100">
-        <thead>
-            <tr>
-                <th>Project</th>
-                <th>Category</th>
-                <th>Description</th>
-                <th class="text-center" style="width:90px">Details</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var p in Model.Projects)
-            {
+<div class="ep-card">
+    <div class="ep-card-body p-0">
+        <table id="projectsTable" class="table table-hover w-100 mb-0">
+            <thead>
                 <tr>
-                    <td class="fw-semibold">@p.Name</td>
-                    <td><span class="badge bg-secondary">@p.CategoryName</span></td>
-                    <td class="text-muted small">@(p.Description ?? "—")</td>
-                    <td class="text-center">
-                        <button class="btn btn-outline-info btn-sm view-integrations"
-                                data-id="@p.Id" data-name="@p.Name">
-                            🔌 View
-                        </button>
-                    </td>
+                    <th>Project</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th class="text-center" style="width:110px">Integrations</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Projects)
+                {
+                    var initial = p.Name.Length > 0 ? p.Name[0].ToString().ToUpper() : "P";
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="ep-avatar" style="width:28px;height:28px;font-size:0.72rem;border-radius:0.375rem;flex-shrink:0">@initial</div>
+                                <span class="fw-semibold">@p.Name</span>
+                            </div>
+                        </td>
+                        <td><span class="ep-badge ep-badge-neutral">@p.CategoryName</span></td>
+                        <td class="text-ep-muted" style="font-size:0.85rem">@(p.Description ?? "—")</td>
+                        <td class="text-center">
+                            <button class="btn btn-ep-ghost btn-sm view-integrations"
+                                    data-id="@p.Id" data-name="@p.Name"
+                                    aria-label="View integrations for @p.Name">
+                                <i class="bi bi-plug me-1"></i>View
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
 
-@* Integrations slide-out panel *@
-<div class="modal fade" id="intModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content" style="background:var(--panel);border:1px solid rgba(255,255,255,.1)">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title" id="intModalTitle">Integrations</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <table id="intTable" class="table table-dark table-sm w-100">
-                    <thead>
-                        <tr><th>Integration Type</th><th class="text-center">Configured</th></tr>
-                    </thead>
-                    <tbody id="intTableBody">
-                        <tr><td colspan="2" class="text-center text-muted">Loading…</td></tr>
-                    </tbody>
-                </table>
+@if (!Model.Projects.Any())
+{
+    <div class="ep-empty-state mt-3">
+        <i class="bi bi-folder2 empty-icon"></i>
+        <h6>No projects found</h6>
+        <p>Create a project to manage its settings and integrations.</p>
+        <a href="/projects" class="btn btn-ep-primary btn-sm">
+            <i class="bi bi-folder-plus me-1"></i>Create Project
+        </a>
+    </div>
+}
+
+<!-- Integration side panel -->
+<aside class="ep-side-panel" id="integrationPanel" aria-label="Project integrations">
+    <div class="ep-side-panel-header">
+        <div class="ep-avatar" style="border-radius:0.375rem;font-size:0.8rem" id="panelAvatar">P</div>
+        <div>
+            <h6 class="mb-0" id="panelTitle" style="font-size:0.9rem">Integrations</h6>
+            <div class="text-ep-muted" style="font-size:0.78rem">Configured services</div>
+        </div>
+        <button class="btn btn-ep-ghost btn-icon ms-auto" id="closePanelBtn" aria-label="Close panel">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+    <div class="ep-side-panel-body">
+        <div id="panelContent">
+            <div class="ep-empty-state pt-4">
+                <span class="skeleton skeleton-card d-block mb-2" style="height:60px"></span>
+                <span class="skeleton skeleton-card d-block mb-2" style="height:60px"></span>
+                <span class="skeleton skeleton-card d-block" style="height:60px"></span>
             </div>
         </div>
     </div>
-</div>
+</aside>
+<div class="sidebar-backdrop" id="panelBackdrop"></div>
 
 @section Scripts {
 <script>
@@ -82,31 +105,66 @@ $(function () {
     });
 });
 
-var intModal = new bootstrap.Modal(document.getElementById('intModal'));
+var panel = document.getElementById('integrationPanel');
+var backdrop = document.getElementById('panelBackdrop');
+
+function openPanel(name) {
+    var initial = name.length > 0 ? name[0].toUpperCase() : 'P';
+    document.getElementById('panelAvatar').textContent = initial;
+    document.getElementById('panelTitle').textContent = name + ' — Integrations';
+    panel.classList.add('show');
+    backdrop.classList.add('show');
+    document.body.style.overflow = 'hidden';
+}
+
+function closePanel() {
+    panel.classList.remove('show');
+    backdrop.classList.remove('show');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('closePanelBtn').addEventListener('click', closePanel);
+backdrop.addEventListener('click', closePanel);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); });
 
 document.addEventListener('click', async function (e) {
     var btn = e.target.closest('.view-integrations');
     if (!btn) return;
 
-    document.getElementById('intModalTitle').textContent = btn.dataset.name + ' — Integrations';
-    document.getElementById('intTableBody').innerHTML = '<tr><td colspan="2" class="text-center text-muted">Loading…</td></tr>';
-    intModal.show();
+    openPanel(btn.dataset.name);
+    document.getElementById('panelContent').innerHTML =
+        '<div class="ep-empty-state pt-4">' +
+        '<span class="skeleton skeleton-card d-block mb-2" style="height:60px"></span>' +
+        '<span class="skeleton skeleton-card d-block mb-2" style="height:60px"></span>' +
+        '<span class="skeleton skeleton-card d-block" style="height:60px"></span>' +
+        '</div>';
 
     try {
         var result = await adminFetch('/Administration/GetProjectIntegrationsData?projectId=' + btn.dataset.id);
-        var rows = result.data;
-        if (!rows || rows.length === 0) {
-            document.getElementById('intTableBody').innerHTML = '<tr><td colspan="2" class="text-center text-muted">No integrations configured.</td></tr>';
+        var rows = result.data || [];
+        if (rows.length === 0) {
+            document.getElementById('panelContent').innerHTML =
+                '<div class="ep-empty-state pt-4">' +
+                '<i class="bi bi-plug empty-icon fs-2 d-block mb-2"></i>' +
+                '<h6>No integrations</h6>' +
+                '<p>This project has no configured service integrations.</p></div>';
         } else {
-            document.getElementById('intTableBody').innerHTML = rows.map(function (r) {
-                return '<tr>' +
-                    '<td>' + escapeHtml(r.integrationType) + '</td>' +
-                    '<td class="text-center">' + (r.configured ? '<span class="badge badge-healthy">✓ Yes</span>' : '<span class="badge bg-secondary">No</span>') + '</td>' +
-                    '</tr>';
+            document.getElementById('panelContent').innerHTML = rows.map(function (r) {
+                var configured = r.configured;
+                return '<div class="ep-card mb-2">' +
+                    '<div class="ep-card-body d-flex align-items-center gap-3 py-2">' +
+                    '<div class="ep-avatar" style="border-radius:0.375rem;background:var(--ep-accent-subtle);color:var(--ep-accent-hover)">' +
+                    '<i class="bi bi-plug"></i></div>' +
+                    '<div class="flex-grow-1"><div class="fw-500" style="font-size:0.875rem">' + escapeHtml(r.integrationType) + '</div></div>' +
+                    (configured
+                        ? '<span class="ep-badge ep-badge-success"><i class="bi bi-check me-1"></i>Configured</span>'
+                        : '<span class="ep-badge ep-badge-neutral">Not configured</span>') +
+                    '</div></div>';
             }).join('');
         }
     } catch (err) {
-        document.getElementById('intTableBody').innerHTML = '<tr><td colspan="2" class="text-danger">' + escapeHtml(err.message) + '</td></tr>';
+        document.getElementById('panelContent').innerHTML =
+            '<div class="alert alert-danger m-2"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div>';
     }
 });
 </script>

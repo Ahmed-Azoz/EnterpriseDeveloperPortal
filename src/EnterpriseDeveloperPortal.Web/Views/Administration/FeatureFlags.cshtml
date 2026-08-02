@@ -10,50 +10,51 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">🚩 Feature Flags</h5>
-        <p class="text-muted small mb-0">Toggle application features on/off. Changes are persisted immediately.</p>
+        <h5><i class="bi bi-toggle-on text-ep-accent me-2"></i>Feature Flags</h5>
+        <p>Toggle application features on/off without redeployment. Flags are stored as settings with the <code>FeatureFlag:</code> prefix.</p>
     </div>
-    <button class="btn btn-primary btn-sm" id="addFlagBtn">＋ New Flag</button>
+    <button class="btn btn-ep-primary btn-sm" id="addFlagBtn">
+        <i class="bi bi-plus-lg me-1"></i>New Flag
+    </button>
 </div>
 
-<div id="flagsContainer" class="row g-3">
-    <div class="col-12 text-center text-muted py-4" id="loadingFlags">Loading flags…</div>
-</div>
+<div class="row g-3" id="flagsContainer"></div>
 
-@* Add flag modal *@
-<div class="modal fade" id="flagModal" tabindex="-1" aria-hidden="true">
+<!-- New flag modal -->
+<div class="modal fade" id="flagModal" tabindex="-1" aria-modal="true" aria-labelledby="flagModalTitle">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="background:var(--panel);border:1px solid rgba(255,255,255,.1)">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title">New Feature Flag</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="flagModalTitle">
+                    <i class="bi bi-toggle-on me-2"></i>New Feature Flag
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="flagForm" novalidate>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label for="flagName" class="form-label text-muted small">
-                            Flag Name <span class="text-danger">*</span>
-                        </label>
+                        <label for="flagName" class="form-label">Flag Name <span class="text-ep-danger">*</span></label>
                         <div class="input-group">
-                            <span class="input-group-text bg-dark text-muted border-secondary">FeatureFlag:</span>
-                            <input type="text" class="form-control bg-dark text-light border-secondary"
-                                   id="flagName" required maxlength="200"
-                                   placeholder="e.g. EnableNewDashboard" />
+                            <span class="input-group-text"><code>FeatureFlag:</code></span>
+                            <input type="text" class="form-control" id="flagName" required maxlength="200"
+                                   placeholder="e.g. EnableNewDashboard" autocomplete="off" />
                         </div>
                         <div class="invalid-feedback">Flag name is required.</div>
+                        <div class="form-text">The full key will be <code>FeatureFlag:{name}</code></div>
                     </div>
                     <div class="mb-1">
-                        <label for="flagDesc" class="form-label text-muted small">Description</label>
-                        <textarea class="form-control bg-dark text-light border-secondary"
-                                  id="flagDesc" rows="2" maxlength="500"
+                        <label for="flagDesc" class="form-label">Description</label>
+                        <textarea class="form-control" id="flagDesc" rows="2" maxlength="500"
                                   placeholder="What does this flag control?"></textarea>
                     </div>
                 </div>
-                <div class="modal-footer border-secondary">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Create</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ep-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-ep-primary btn-sm" id="flagSaveBtn">
+                        <i class="bi bi-plus-lg me-1"></i>Create Flag
+                    </button>
                 </div>
             </form>
         </div>
@@ -65,104 +66,125 @@
 var flagModal = new bootstrap.Modal(document.getElementById('flagModal'));
 
 async function loadFlags() {
+    showCardSkeleton('#flagsContainer', 6);
     try {
         var result = await adminFetch('/Administration/GetFeatureFlagsData');
         renderFlags(result.data);
     } catch (err) {
         document.getElementById('flagsContainer').innerHTML =
-            '<div class="col-12"><div class="alert alert-danger">' + escapeHtml(err.message) + '</div></div>';
+            '<div class="col-12"><div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div></div>';
     }
 }
 
 function renderFlags(flags) {
     var container = document.getElementById('flagsContainer');
     if (!flags || flags.length === 0) {
-        container.innerHTML = '<div class="col-12 text-center text-muted py-4">No feature flags defined. Create your first flag.</div>';
+        container.innerHTML =
+            '<div class="col-12"><div class="ep-empty-state">' +
+            '<i class="bi bi-toggle-off empty-icon"></i>' +
+            '<h6>No feature flags defined</h6>' +
+            '<p>Create your first flag to control application features.</p>' +
+            '<button class="btn btn-ep-primary btn-sm" onclick="document.getElementById(\'addFlagBtn\').click()">' +
+            '<i class="bi bi-plus-lg me-1"></i>New Flag</button>' +
+            '</div></div>';
         return;
     }
     container.innerHTML = flags.map(function (f) {
-        var checked = f.enabled ? 'checked' : '';
-        var badgeCls = f.enabled ? 'bg-success' : 'bg-secondary';
-        var badgeTxt = f.enabled ? 'Enabled' : 'Disabled';
+        var enabled = f.enabled;
+        var switchId = 'flag-toggle-' + f.id;
         return '<div class="col-sm-6 col-xl-4">' +
-            '<div class="flag-card">' +
-            '<div class="d-flex align-items-start justify-content-between">' +
-            '<div>' +
-            '<div class="fw-semibold">' + escapeHtml(f.name) + '</div>' +
-            '<div class="text-muted small mt-1">' + escapeHtml(f.description || '—') + '</div>' +
+            '<div class="flag-card ' + (enabled ? 'flag-enabled' : '') + '">' +
+            '<div class="d-flex align-items-start justify-content-between gap-2">' +
+            '<div style="min-width:0">' +
+            '<div class="fw-semibold text-truncate" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</div>' +
+            '<div class="text-ep-muted" style="font-size:0.8rem;margin-top:0.2rem">' + escapeHtml(f.description || 'No description') + '</div>' +
             '</div>' +
-            '<div class="d-flex flex-column align-items-end gap-2">' +
-            '<span class="badge ' + badgeCls + '">' + badgeTxt + '</span>' +
-            '<div class="form-check form-switch mb-0">' +
-            '<input class="form-check-input flag-toggle" type="checkbox" ' + checked + ' ' +
+            '<div class="form-check form-switch flex-shrink-0 mb-0">' +
+            '<input class="form-check-input flag-toggle" type="checkbox" role="switch" ' +
+            'id="' + switchId + '" ' + (enabled ? 'checked' : '') + ' ' +
             'data-id="' + f.id + '" data-name="' + escapeHtml(f.name) + '" ' +
             'data-desc="' + escapeHtml(f.description || '') + '" ' +
-            'style="width:2.5rem;height:1.3rem;cursor:pointer">' +
+            'aria-label="Toggle ' + escapeHtml(f.name) + '" style="cursor:pointer">' +
             '</div>' +
             '</div>' +
-            '</div>' +
-            '<div class="mt-2 d-flex justify-content-end">' +
-            '<button class="btn btn-outline-danger btn-sm del-flag-btn" data-id="' + f.id + '" data-name="' + escapeHtml(f.name) + '">🗑️ Remove</button>' +
+            '<div class="d-flex align-items-center justify-content-between mt-3">' +
+            badgeHtml(enabled ? 'Enabled' : 'Disabled', enabled ? 'ep-badge-success' : 'ep-badge-neutral') +
+            '<button class="btn btn-icon btn-ep-ghost del-flag-btn text-ep-danger" ' +
+            'data-id="' + f.id + '" data-name="' + escapeHtml(f.name) + '" ' +
+            'title="Delete flag" aria-label="Delete ' + escapeHtml(f.name) + '">' +
+            '<i class="bi bi-trash"></i></button>' +
             '</div>' +
             '</div>' +
             '</div>';
     }).join('');
 }
 
+// Toggle
 document.getElementById('flagsContainer').addEventListener('change', async function (e) {
     if (!e.target.classList.contains('flag-toggle')) return;
     var el = e.target;
+    var prev = !el.checked;
     try {
         await adminFetch('/Administration/ToggleFeatureFlag', {
             method: 'POST',
             body: JSON.stringify({ name: el.dataset.name, enabled: el.checked, description: el.dataset.desc })
         });
-        showToast('Feature flag ' + (el.checked ? 'enabled' : 'disabled') + '.', 'success');
+        showToast(escapeHtml(el.dataset.name) + ' ' + (el.checked ? 'enabled' : 'disabled') + '.', 'success');
         await loadFlags();
     } catch (err) {
+        el.checked = prev;
         showToast(err.message, 'danger');
-        el.checked = !el.checked; // revert
     }
 });
 
+// Delete
 document.getElementById('flagsContainer').addEventListener('click', async function (e) {
     var btn = e.target.closest('.del-flag-btn');
     if (!btn) return;
-    if (!adminConfirm('Delete feature flag "' + btn.dataset.name + '"?')) return;
+    var ok = await adminConfirm('Delete flag "' + btn.dataset.name + '"? This cannot be undone.', 'Delete Feature Flag');
+    if (!ok) return;
     try {
         await adminFetch('/Administration/DeleteFeatureFlag/' + btn.dataset.id, { method: 'DELETE' });
-        showToast('Feature flag deleted.', 'success');
+        showToast('Flag deleted.', 'success');
         await loadFlags();
     } catch (err) {
         showToast(err.message, 'danger');
     }
 });
 
+// Add flag modal
 document.getElementById('addFlagBtn').addEventListener('click', function () {
     document.getElementById('flagName').value = '';
     document.getElementById('flagDesc').value = '';
     document.getElementById('flagForm').classList.remove('was-validated');
     flagModal.show();
+    setTimeout(function () { document.getElementById('flagName').focus(); }, 200);
 });
 
 document.getElementById('flagForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     this.classList.add('was-validated');
     if (!this.checkValidity()) return;
+    var btn = document.getElementById('flagSaveBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Creating…';
     try {
         await adminFetch('/Administration/CreateFeatureFlag', {
             method: 'POST',
             body: JSON.stringify({
-                key: document.getElementById('flagName').value,
-                value: 'false',
+                key:         document.getElementById('flagName').value,
+                value:       'false',
                 description: document.getElementById('flagDesc').value
             })
         });
-        showToast('Feature flag created (initially disabled).', 'success');
+        showToast('Feature flag created (disabled by default).', 'success');
         flagModal.hide();
         await loadFlags();
     } catch (err) {
         showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-plus-lg me-1"></i>Create Flag';
     }
 });
 

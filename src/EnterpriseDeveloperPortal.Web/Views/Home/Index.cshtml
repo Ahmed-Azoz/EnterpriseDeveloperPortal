@@ -1,8 +1,128 @@
 @{
-    ViewData["Title"] = "Home";
+    ViewData["Title"] = "Enterprise Developer Portal";
+    Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<div class="jumbotron">
-    <h1>Enterprise Developer Portal</h1>
-    <p class="lead">ASP.NET Core MVC shell integrated with existing Clean Architecture API solution.</p>
+<!-- Hero section -->
+<div class="ep-hero py-5">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <div class="ep-badge ep-badge-accent mb-3" style="font-size:0.72rem">
+                <i class="bi bi-stars me-1"></i>Enterprise Developer Portal v1.0
+            </div>
+            <h1 class="ep-hero-title mb-3">
+                Manage your APIs,<br />
+                <span class="accent-text">infrastructure & teams</span><br />
+                from one place.
+            </h1>
+            <p class="text-ep-secondary mb-4" style="font-size:1.05rem;max-width:520px">
+                A unified platform for project management, API exploration, data access,
+                audit logging, and system administration — built on ASP.NET Core 9.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+                <a href="/dashboard" class="btn btn-ep-primary btn-lg px-4">
+                    <i class="bi bi-speedometer2 me-2"></i>Go to Dashboard
+                </a>
+                <a href="/projects" class="btn btn-ep-ghost btn-lg px-4">
+                    <i class="bi bi-folder me-2"></i>Browse Projects
+                </a>
+            </div>
+        </div>
+        <div class="col-lg-5 d-none d-lg-block">
+            <div class="row g-2">
+                @foreach (var item in new[] {
+                    ("bi-speedometer2", "Dashboard", "Monitor KPIs, system status, and recent activity"),
+                    ("bi-folder", "Projects", "Organise APIs and data sources by project"),
+                    ("bi-search", "Explorer", "Query your connected databases directly"),
+                    ("bi-clipboard-check", "Audit Log", "Full immutable history of all actions"),
+                    ("bi-gear-fill", "Admin", "Configure settings, flags, health and jobs"),
+                    ("bi-braces", "API Explorer", "Browse and execute live API operations")
+                })
+                {
+                    <div class="col-6">
+                        <div class="ep-card p-3 d-flex align-items-center gap-2">
+                            <div class="ep-avatar" style="border-radius:0.375rem;flex-shrink:0">
+                                <i class="bi @item.Item1"></i>
+                            </div>
+                            <div style="min-width:0">
+                                <div class="fw-semibold" style="font-size:0.825rem">@item.Item2</div>
+                                <div class="text-ep-muted text-truncate" style="font-size:0.72rem">@item.Item3</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feature highlights -->
+<div class="row g-3 mt-2 mb-4">
+    <div class="col-md-4">
+        <div class="ep-feature-card">
+            <div class="feature-icon bg-ep-elevated" style="color:var(--ep-accent-hover)">
+                <i class="bi bi-folder"></i>
+            </div>
+            <h6 class="fw-semibold mb-2">Project Management</h6>
+            <p class="text-ep-muted mb-0" style="font-size:0.875rem">
+                Register and categorise your APIs, databases and microservices as projects.
+                Configure integrations per-project and control access via the permissions module.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="ep-feature-card">
+            <div class="feature-icon bg-ep-elevated" style="color:var(--ep-success-text)">
+                <i class="bi bi-braces"></i>
+            </div>
+            <h6 class="fw-semibold mb-2">API & Data Explorer</h6>
+            <p class="text-ep-muted mb-0" style="font-size:0.875rem">
+                Browse live Swagger/OpenAPI specs, execute API requests, and run SQL queries
+                against connected databases — all without leaving the portal.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="ep-feature-card">
+            <div class="feature-icon bg-ep-elevated" style="color:var(--ep-warning-text)">
+                <i class="bi bi-shield-check"></i>
+            </div>
+            <h6 class="fw-semibold mb-2">Audit & Compliance</h6>
+            <p class="text-ep-muted mb-0" style="font-size:0.875rem">
+                Every operation is logged in an immutable audit trail. Filter by user, project,
+                date, or event type. Export to CSV or JSON for compliance reporting.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- Quick links -->
+<div class="ep-card">
+    <div class="ep-card-header">
+        <i class="bi bi-lightning-fill text-ep-accent"></i>
+        <h6 class="ep-card-title">Quick Links</h6>
+    </div>
+    <div class="ep-card-body">
+        <div class="row g-2">
+            @foreach (var link in new[] {
+                ("/dashboard",                "bi-speedometer2",     "Dashboard"),
+                ("/projects",                 "bi-folder",           "Projects"),
+                ("/apiexplorer",              "bi-braces",           "API Explorer"),
+                ("/explorer",                 "bi-search",           "Data Explorer"),
+                ("/audit",                    "bi-clipboard-check",  "Audit Log"),
+                ("/permissions",              "bi-shield-lock",      "Permissions"),
+                ("/Administration",           "bi-gear-fill",        "Administration"),
+                ("/Administration/SystemHealth","bi-heart-pulse",    "System Health"),
+                ("/Administration/SystemLogs","bi-journal-text",     "System Logs"),
+            })
+            {
+                <div class="col-6 col-md-4 col-lg-3">
+                    <a href="@link.Item1" class="btn btn-ep-ghost w-100 text-start d-flex align-items-center gap-2">
+                        <i class="bi @link.Item2 text-ep-accent"></i>
+                        <span>@link.Item3</span>
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
 </div>

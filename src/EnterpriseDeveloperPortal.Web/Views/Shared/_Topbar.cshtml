@@ -1,38 +1,94 @@
 @* Topbar partial *@
-@using Microsoft.AspNetCore.Authentication
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@{
+    var user = HttpContextAccessor.HttpContext?.User?.Identity?.Name ?? "Guest";
+    var userInitial = user.Length > 0 ? user[0].ToString().ToUpper() : "G";
+}
 
-<header class="topbar shadow-sm py-2">
-    <div class="container-fluid d-flex align-items-center">
-        <button class="btn btn-sm btn-outline-light me-2 d-lg-none" id="sidebarToggle">☰</button>
+<header class="ep-topbar" role="banner">
+    <!-- Mobile sidebar toggle -->
+    <button class="topbar-toggle d-lg-none" id="sidebarToggle" aria-label="Open navigation" title="Open navigation">
+        <i class="bi bi-list"></i>
+    </button>
 
-        <div class="ms-auto d-flex align-items-center gap-3">
-            <div class="dropdown">
-                <a class="nav-link dropdown-toggle text-light" href="#" role="button" id="notificationsMenu" data-bs-toggle="dropdown" aria-expanded="false">
-                    🔔 <span class="badge bg-danger">3</span>
+    <div class="topbar-spacer"></div>
+
+    <!-- Theme toggle -->
+    <button class="topbar-action" id="themeToggleBtn" title="Switch to Light Mode" aria-label="Toggle theme">
+        <i class="bi bi-sun" id="themeToggleIcon"></i>
+    </button>
+
+    <!-- Notifications -->
+    <div class="dropdown">
+        <button class="topbar-action position-relative" id="notificationsBtn"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-label="Notifications" title="Notifications">
+            <i class="bi bi-bell"></i>
+            <span class="position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-dark rounded-circle"
+                  style="width:8px;height:8px;padding:0!important" aria-hidden="true"></span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end mt-1" aria-labelledby="notificationsBtn" style="min-width:260px">
+            <li><h6 class="dropdown-header px-3 py-2 d-flex align-items-center gap-2">
+                <i class="bi bi-bell-fill"></i> Notifications
+            </h6></li>
+            <li>
+                <a class="dropdown-item d-flex align-items-start gap-2 py-2" href="#">
+                    <i class="bi bi-exclamation-triangle text-ep-warning mt-1 flex-shrink-0"></i>
+                    <div>
+                        <div style="font-size:0.825rem">Server CPU elevated</div>
+                        <div class="text-ep-muted" style="font-size:0.75rem">2 minutes ago</div>
+                    </div>
                 </a>
-                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationsMenu">
-                    <li><h6 class="dropdown-header">Notifications</h6></li>
-                    <li><a class="dropdown-item" href="#">Server CPU high</a></li>
-                    <li><a class="dropdown-item" href="#">New user registered</a></li>
-                    <li><a class="dropdown-item" href="#">Report ready</a></li>
-                    <li><hr class="dropdown-divider" /></li>
-                    <li><a class="dropdown-item" href="#">View all</a></li>
-                </ul>
-            </div>
-
-            <div class="dropdown">
-                <a class="d-flex align-items-center text-light text-decoration-none dropdown-toggle" href="#" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
-                    <img src="/images/avatar.png" alt="" width="32" height="32" class="rounded-circle me-2" />
-                    <strong class="d-none d-md-inline">Admin</strong>
+            </li>
+            <li>
+                <a class="dropdown-item d-flex align-items-start gap-2 py-2" href="#">
+                    <i class="bi bi-person-plus text-ep-accent mt-1 flex-shrink-0"></i>
+                    <div>
+                        <div style="font-size:0.825rem">New user registered</div>
+                        <div class="text-ep-muted" style="font-size:0.75rem">1 hour ago</div>
+                    </div>
                 </a>
-                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
-                    <li><a class="dropdown-item" href="#">Profile</a></li>
-                    <li><a class="dropdown-item" href="#">Settings</a></li>
-                    <li><hr class="dropdown-divider" /></li>
-                    <li><a class="dropdown-item" href="#">Sign out</a></li>
-                </ul>
-            </div>
-        </div>
+            </li>
+            <li>
+                <a class="dropdown-item d-flex align-items-start gap-2 py-2" href="#">
+                    <i class="bi bi-check-circle text-ep-success mt-1 flex-shrink-0"></i>
+                    <div>
+                        <div style="font-size:0.825rem">Audit report ready</div>
+                        <div class="text-ep-muted" style="font-size:0.75rem">3 hours ago</div>
+                    </div>
+                </a>
+            </li>
+            <li><hr class="dropdown-divider my-1" /></li>
+            <li><a class="dropdown-item text-center" href="/audit" style="font-size:0.8rem">
+                View all notifications <i class="bi bi-arrow-right ms-1"></i>
+            </a></li>
+        </ul>
+    </div>
+
+    <!-- User menu -->
+    <div class="dropdown">
+        <button class="topbar-action d-flex align-items-center gap-2 px-2" style="width:auto;min-width:34px"
+                id="userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false"
+                aria-label="User menu" title="@user">
+            <div class="ep-avatar" aria-hidden="true">@userInitial</div>
+            <span class="d-none d-md-inline text-ep-secondary" style="font-size:0.825rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@user</span>
+            <i class="bi bi-chevron-down d-none d-md-inline text-ep-muted" style="font-size:0.6rem"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end mt-1" aria-labelledby="userMenuBtn">
+            <li class="px-3 py-2 border-bottom border-ep mb-1">
+                <div style="font-size:0.825rem;font-weight:600">@user</div>
+                <div class="text-ep-muted" style="font-size:0.75rem">Administrator</div>
+            </li>
+            <li><a class="dropdown-item d-flex align-items-center gap-2" href="#">
+                <i class="bi bi-person"></i> Profile
+            </a></li>
+            <li><a class="dropdown-item d-flex align-items-center gap-2" href="/Administration/SystemSettings">
+                <i class="bi bi-gear"></i> Settings
+            </a></li>
+            <li><hr class="dropdown-divider my-1" /></li>
+            <li><a class="dropdown-item d-flex align-items-center gap-2 text-ep-danger" href="#">
+                <i class="bi bi-box-arrow-right"></i> Sign out
+            </a></li>
+        </ul>
     </div>
 </header>

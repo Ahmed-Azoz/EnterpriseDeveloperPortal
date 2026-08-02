@@ -3,110 +3,222 @@
     ViewData["Title"] = "Database Explorer";
 }
 
-<div class="row">
-    <div class="col-md-3">
-        <div class="card card-panel p-3">
-            <h6>Project</h6>
-            <select id="projectSelect" class="form-select">
-                <option value="">Select project</option>
-                @foreach(var p in Model.Projects)
-                {
-                    <option value="@p.Id">@p.Name</option>
-                }
-            </select>
+@section Breadcrumb {
+    <li class="breadcrumb-item active">Explorer</li>
+}
 
-            <div class="mt-3">
-                <h6>Table</h6>
-                <select id="tableSelect" class="form-select"></select>
-            </div>
-
-            <div class="mt-3">
-                <h6>Action</h6>
-                <select id="actionSelect" class="form-select"><option>Select</option><option>Update</option><option>Delete</option></select>
-            </div>
-        </div>
-
-        <div class="card card-panel p-3 mt-3">
-            <h6>Conditions</h6>
-            <div id="conditionBuilder"></div>
-            <button class="btn btn-sm btn-outline-light mt-2" id="addCondition">Add Condition</button>
-        </div>
-
-        <div class="card card-panel p-3 mt-3">
-            <button class="btn btn-primary w-100" id="executeBtn">Execute</button>
-        </div>
+<div class="page-header">
+    <div>
+        <h5><i class="bi bi-search text-ep-accent me-2"></i>Database Explorer</h5>
+        <p>Select a project and table, build your query conditions, and browse results.</p>
     </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-ep-ghost btn-sm" id="exportCsv" disabled>
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV
+        </button>
+    </div>
+</div>
 
-    <div class="col-md-9">
-        <div class="card card-panel p-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <h5>Results</h5>
+<div class="row g-3">
+    <!-- Left: query builder -->
+    <div class="col-md-3">
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-folder text-ep-accent"></i>
+                <h6 class="ep-card-title">Project & Table</h6>
+            </div>
+            <div class="ep-card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="projectSelect">Project</label>
+                    <select id="projectSelect" class="form-select">
+                        <option value="">Select project…</option>
+                        @foreach (var p in Model.Projects)
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="tableSelect">Table</label>
+                    <select id="tableSelect" class="form-select" disabled>
+                        <option value="">Select table…</option>
+                    </select>
+                </div>
                 <div>
-                    <button class="btn btn-sm btn-outline-light" id="exportCsv">Export CSV</button>
-                    <button class="btn btn-sm btn-outline-light" id="exportXlsx">Export Excel</button>
+                    <label class="form-label" for="actionSelect">Action</label>
+                    <select id="actionSelect" class="form-select">
+                        <option value="Select">Select</option>
+                        <option value="Update">Update</option>
+                        <option value="Delete">Delete</option>
+                    </select>
                 </div>
             </div>
+        </div>
 
-            <div id="resultsContainer">
-                <table id="resultsTable" class="table table-dark table-striped" style="width:100%">
-                    <thead id="resultsHead"></thead>
-                    <tbody id="resultsBody"></tbody>
-                </table>
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-funnel text-ep-accent"></i>
+                <h6 class="ep-card-title">Conditions</h6>
             </div>
+            <div class="ep-card-body">
+                <div id="conditionBuilder"></div>
+                <button class="btn btn-ep-ghost btn-sm w-100 mt-1" id="addCondition">
+                    <i class="bi bi-plus-lg me-1"></i>Add Condition
+                </button>
+            </div>
+        </div>
 
-            <nav>
-                <ul class="pagination" id="pager"></ul>
-            </nav>
+        <button class="btn btn-ep-primary w-100" id="executeBtn">
+            <i class="bi bi-play-fill me-1"></i>Execute Query
+        </button>
+    </div>
+
+    <!-- Right: results -->
+    <div class="col-md-9">
+        <div class="ep-card">
+            <div class="ep-card-header">
+                <i class="bi bi-table text-ep-accent"></i>
+                <h6 class="ep-card-title">Results</h6>
+                <span class="ep-badge ep-badge-neutral ms-2" id="rowCount" style="display:none"></span>
+            </div>
+            <div class="ep-card-body p-0">
+                <div id="resultEmpty" class="ep-empty-state py-5">
+                    <i class="bi bi-table empty-icon"></i>
+                    <h6>No results yet</h6>
+                    <p>Select a project, table, and optional conditions, then click <strong>Execute Query</strong>.</p>
+                </div>
+                <div id="resultsContainer" style="display:none;overflow-x:auto">
+                    <table class="table table-hover w-100 mb-0" style="font-size:0.85rem">
+                        <thead id="resultsHead"></thead>
+                        <tbody id="resultsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ep-card-footer" id="pagerContainer" style="display:none">
+                <nav aria-label="Results pagination">
+                    <ul class="pagination pagination-sm mb-0" id="pager"></ul>
+                </nav>
+            </div>
         </div>
     </div>
 </div>
 
-@section Scripts{
-    <script>
-        const apiGetTables = url => fetch(url).then(r => r.json());
-        document.getElementById('projectSelect').addEventListener('change', function(){
-            var pid = this.value;
-            if(!pid) return;
-            apiGetTables('/Explorer/GetTables?projectId='+pid).then(t => {
-                const sel = document.getElementById('tableSelect'); sel.innerHTML=''; t.forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); });
-            });
-        });
+@section Scripts {
+<script>
+var lastResults = [];
+var currentPage = 1;
+var pageSize = 50;
 
-        document.getElementById('addCondition').addEventListener('click', function(){
-            const cb = document.getElementById('conditionBuilder');
-            const idx = cb.children.length;
-            const row = document.createElement('div'); row.className='d-flex gap-2 mb-2';
-            row.innerHTML = `<select class='form-select cond-field'><option>Id</option><option>Name</option><option>CreatedBy</option></select><select class='form-select cond-op'><option value='Equal'>=</option><option value='Contains'>Contains</option></select><input class='form-control cond-val' />`;
-            cb.appendChild(row);
-        });
+document.getElementById('projectSelect').addEventListener('change', async function () {
+    var pid = this.value;
+    var tableSel = document.getElementById('tableSelect');
+    tableSel.innerHTML = '<option value="">Loading…</option>';
+    tableSel.disabled = true;
+    if (!pid) { tableSel.innerHTML = '<option value="">Select table…</option>'; return; }
+    try {
+        var tables = await fetch('/Explorer/GetTables?projectId=' + pid, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => r.json());
+        tableSel.innerHTML = '<option value="">Select table…</option>' +
+            tables.map(function (t) { return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>'; }).join('');
+        tableSel.disabled = false;
+    } catch (err) {
+        showToast(err.message, 'danger');
+        tableSel.innerHTML = '<option value="">Error loading tables</option>';
+    }
+});
 
-        document.getElementById('executeBtn').addEventListener('click', async function(){
-            const req = { projectId: document.getElementById('projectSelect').value, tableName: document.getElementById('tableSelect').value, action: document.getElementById('actionSelect').value, page:1, pageSize:50 };
-            // build condition group
-            const cg = { Operator: 0, Conditions: [] };
-            document.querySelectorAll('#conditionBuilder .d-flex').forEach(r=>{
-                const field = r.querySelector('.cond-field').value;
-                const op = r.querySelector('.cond-op').value;
-                const val = r.querySelector('.cond-val').value;
-                cg.Conditions.push({ Field: field, Operator: op, Value: val });
-            });
-            req.ConditionGroup = cg;
-            const res = await fetch('/Explorer/Execute', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(req) });
-            const js = await res.json();
-            renderResults(js.value || js);
-        });
+document.getElementById('addCondition').addEventListener('click', function () {
+    var cb  = document.getElementById('conditionBuilder');
+    var idx = cb.children.length;
+    var row = document.createElement('div');
+    row.className = 'd-flex gap-1 mb-2 align-items-center';
+    row.innerHTML =
+        '<select class="form-select form-select-sm cond-field" style="width:90px">' +
+        '<option>Id</option><option>Name</option><option>CreatedBy</option></select>' +
+        '<select class="form-select form-select-sm cond-op" style="width:80px">' +
+        '<option value="Equal">=</option><option value="Contains">Contains</option></select>' +
+        '<input class="form-control form-control-sm cond-val flex-grow-1" placeholder="Value" />' +
+        '<button class="btn btn-ep-ghost btn-icon text-ep-danger rm-cond" type="button" aria-label="Remove condition">' +
+        '<i class="bi bi-x"></i></button>';
+    row.querySelector('.rm-cond').addEventListener('click', function () { row.remove(); });
+    cb.appendChild(row);
+});
 
-        function renderResults(data){
-            // data is PagedResult with Items array
-            const items = data.items || data.Items || [];
-            const head = document.getElementById('resultsHead'); head.innerHTML='';
-            const body = document.getElementById('resultsBody'); body.innerHTML='';
-            if(items.length===0) return;
-            const cols = Object.keys(items[0]);
-            const trHead = document.createElement('tr'); cols.forEach(c=>{ const th=document.createElement('th'); th.textContent=c; trHead.appendChild(th); }); head.appendChild(trHead);
-            items.forEach(it=>{
-                const tr = document.createElement('tr'); cols.forEach(c=>{ const td=document.createElement('td'); td.textContent=it[c]; tr.appendChild(td); }); body.appendChild(tr);
-            });
-        }
-    </script>
+document.getElementById('executeBtn').addEventListener('click', async function () {
+    var pid   = document.getElementById('projectSelect').value;
+    var table = document.getElementById('tableSelect').value;
+    if (!pid || !table) { showToast('Select a project and table first.', 'warning'); return; }
+
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running…';
+
+    var cg = { Operator: 0, Conditions: [] };
+    document.querySelectorAll('#conditionBuilder .d-flex').forEach(function (r) {
+        cg.Conditions.push({
+            Field:    r.querySelector('.cond-field').value,
+            Operator: r.querySelector('.cond-op').value,
+            Value:    r.querySelector('.cond-val').value
+        });
+    });
+
+    var req = {
+        projectId:      pid,
+        tableName:      table,
+        action:         document.getElementById('actionSelect').value,
+        page:           1,
+        pageSize:       pageSize,
+        ConditionGroup: cg
+    };
+
+    try {
+        var res = await fetch('/Explorer/Execute', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body:    JSON.stringify(req)
+        }).then(r => r.json());
+
+        lastResults = (res.value || res).items || (res.value || res).Items || [];
+        renderResults(lastResults);
+        document.getElementById('exportCsv').disabled = lastResults.length === 0;
+    } catch (err) {
+        showToast(err.message, 'danger');
+    } finally {
+        this.disabled = false;
+        this.innerHTML = '<i class="bi bi-play-fill me-1"></i>Execute Query';
+    }
+});
+
+function renderResults(items) {
+    document.getElementById('resultEmpty').style.display = items.length === 0 ? '' : 'none';
+    document.getElementById('resultsContainer').style.display = items.length === 0 ? 'none' : '';
+    var badge = document.getElementById('rowCount');
+    badge.textContent = items.length + ' row' + (items.length !== 1 ? 's' : '');
+    badge.style.display = '';
+
+    if (items.length === 0) return;
+
+    var cols = Object.keys(items[0]);
+    document.getElementById('resultsHead').innerHTML =
+        '<tr>' + cols.map(function (c) { return '<th>' + escapeHtml(c) + '</th>'; }).join('') + '</tr>';
+    document.getElementById('resultsBody').innerHTML = items.map(function (row) {
+        return '<tr>' + cols.map(function (c) {
+            var val = row[c];
+            return '<td>' + (val != null ? escapeHtml(String(val)) : '<span class="text-ep-muted">null</span>') + '</td>';
+        }).join('') + '</tr>';
+    }).join('');
+}
+
+document.getElementById('exportCsv').addEventListener('click', function () {
+    if (!lastResults.length) return;
+    var cols = Object.keys(lastResults[0]);
+    var rows = [cols];
+    lastResults.forEach(function (r) { rows.push(cols.map(function (c) { return r[c] != null ? r[c] : ''; })); });
+    var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'explorer-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+});
+</script>
 }

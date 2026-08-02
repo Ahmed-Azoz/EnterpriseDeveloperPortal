@@ -10,81 +10,124 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">❤️ System Health</h5>
-        <p class="text-muted small mb-0">Live health check results from all registered ASP.NET Core health checks.</p>
+        <h5><i class="bi bi-heart-pulse text-ep-accent me-2"></i>System Health</h5>
+        <p>Live health check results from all registered ASP.NET Core health checks.</p>
     </div>
-    <button class="btn btn-primary btn-sm" id="refreshHealthBtn">🔄 Refresh</button>
+    <div class="d-flex align-items-center gap-2">
+        <span class="ep-badge ep-badge-neutral" id="autoRefreshBadge">
+            <i class="bi bi-arrow-repeat me-1"></i>Auto-refresh in <span id="countdown">30</span>s
+        </span>
+        <button class="btn btn-ep-primary btn-sm" id="refreshHealthBtn">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh Now
+        </button>
+    </div>
 </div>
 
-<div id="overallStatus" class="admin-stat-card mb-3 d-none">
-    <div class="d-flex align-items-center gap-3">
-        <div id="overallBadge"></div>
-        <div>
-            <div class="fw-semibold" id="overallText">Checking…</div>
-            <div class="text-muted small" id="overallDuration"></div>
+<!-- Overall status bar -->
+<div id="overallStatus" class="ep-card mb-3" style="display:none">
+    <div class="ep-card-body py-3">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div id="overallBadge"></div>
+            <div>
+                <div class="fw-semibold" id="overallText"></div>
+                <div class="text-ep-muted" style="font-size:0.8rem" id="overallDuration"></div>
+            </div>
+            <div class="ms-auto text-ep-muted" style="font-size:0.8rem">
+                <i class="bi bi-clock me-1"></i><span id="overallTime"></span>
+            </div>
         </div>
-        <div class="ms-auto text-muted small" id="overallTime"></div>
     </div>
 </div>
 
-<div id="healthCards" class="row g-2"></div>
-
-<div id="healthLoading" class="text-center text-muted py-5">
-    <div class="loading-spinner mx-auto mb-3" style="width:40px;height:40px;border-width:5px"></div>
-    <p>Running health checks…</p>
+<!-- Skeleton loading -->
+<div id="healthSkeleton" class="row g-3">
+    <div class="col-md-6"><span class="skeleton skeleton-card d-block" style="height:100px"></span></div>
+    <div class="col-md-6"><span class="skeleton skeleton-card d-block" style="height:100px"></span></div>
+    <div class="col-md-6"><span class="skeleton skeleton-card d-block" style="height:100px"></span></div>
+    <div class="col-md-6"><span class="skeleton skeleton-card d-block" style="height:100px"></span></div>
 </div>
+
+<div id="healthCards" class="row g-3" style="display:none"></div>
 
 @section Scripts {
 <script>
+var autoRefreshInterval;
+var countdownVal = 30;
+
 var statusMeta = {
-    Healthy:   { cls: 'badge-healthy',   bg: 'rgba(40,167,69,.08)',  bar: '#28a745', icon: '✅' },
-    Degraded:  { cls: 'badge-degraded',  bg: 'rgba(255,193,7,.08)',  bar: '#ffc107', icon: '⚠️' },
-    Unhealthy: { cls: 'badge-unhealthy', bg: 'rgba(220,53,69,.08)',  bar: '#dc3545', icon: '❌' }
+    Healthy:   { cls: 'ep-badge-success', icon: 'bi-check-circle-fill', cardCls: 'health-healthy',   textCls: 'text-ep-success' },
+    Degraded:  { cls: 'ep-badge-warning', icon: 'bi-exclamation-triangle-fill', cardCls: 'health-degraded', textCls: 'text-ep-warning' },
+    Unhealthy: { cls: 'ep-badge-danger',  icon: 'bi-x-circle-fill',     cardCls: 'health-unhealthy', textCls: 'text-ep-danger'  }
 };
 
 async function loadHealth() {
-    document.getElementById('healthLoading').style.display = 'block';
-    document.getElementById('healthCards').innerHTML = '';
-    document.getElementById('overallStatus').classList.add('d-none');
+    document.getElementById('healthSkeleton').style.display = 'flex';
+    document.getElementById('healthSkeleton').className = 'row g-3';
+    document.getElementById('healthCards').style.display = 'none';
+    document.getElementById('overallStatus').style.display = 'none';
+    resetCountdown();
 
     try {
         var result = await adminFetch('/Administration/GetHealthData');
-        document.getElementById('healthLoading').style.display = 'none';
-
         var m = statusMeta[result.overall] || statusMeta.Unhealthy;
 
-        document.getElementById('overallStatus').classList.remove('d-none');
+        document.getElementById('overallStatus').style.display = '';
         document.getElementById('overallBadge').innerHTML =
-            '<span class="badge fs-6 ' + m.cls + '">' + m.icon + ' ' + result.overall + '</span>';
-        document.getElementById('overallText').textContent = 'Overall: ' + result.overall;
-        document.getElementById('overallDuration').textContent = 'Total: ' + result.duration + 'ms';
+            '<span class="ep-badge ' + m.cls + ' fs-6 px-3 py-2">' +
+            '<i class="bi ' + m.icon + ' me-2"></i>' + escapeHtml(result.overall) + '</span>';
+        document.getElementById('overallText').className = 'fw-semibold ' + m.textCls;
+        document.getElementById('overallText').textContent = result.checks + ' check' + (result.checks !== 1 ? 's' : '') + ' — ' + result.overall;
+        document.getElementById('overallDuration').textContent = 'Total time: ' + result.duration + 'ms';
         document.getElementById('overallTime').textContent = new Date().toLocaleTimeString();
 
-        var html = result.entries.map(function (e) {
+        var html = (result.entries || []).map(function (e) {
             var em = statusMeta[e.status] || statusMeta.Unhealthy;
             return '<div class="col-md-6">' +
-                '<div class="health-card" style="background:' + em.bg + ';border-left:4px solid ' + em.bar + '">' +
-                '<div class="d-flex justify-content-between align-items-start mb-1">' +
+                '<div class="health-card ' + em.cardCls + '">' +
+                '<div class="d-flex justify-content-between align-items-start mb-2">' +
                 '<div class="fw-semibold">' + escapeHtml(e.name) + '</div>' +
-                '<span class="badge ' + em.cls + '">' + em.icon + ' ' + e.status + '</span>' +
+                '<span class="ep-badge ' + em.cls + '"><i class="bi ' + em.icon + ' me-1"></i>' + escapeHtml(e.status) + '</span>' +
                 '</div>' +
-                (e.description ? '<div class="text-muted small mb-1">' + escapeHtml(e.description) + '</div>' : '') +
-                '<div class="d-flex gap-2 mt-2 flex-wrap">' +
-                '<span class="badge bg-dark text-muted border">⏱ ' + e.durationMs + 'ms</span>' +
-                e.tags.map(function (t) { return '<span class="badge bg-dark text-muted border">' + escapeHtml(t) + '</span>'; }).join('') +
+                (e.description ? '<div class="text-ep-muted mb-2" style="font-size:0.82rem">' + escapeHtml(e.description) + '</div>' : '') +
+                '<div class="d-flex gap-2 flex-wrap align-items-center">' +
+                '<span class="ep-badge ep-badge-neutral"><i class="bi bi-stopwatch me-1"></i>' + e.durationMs + 'ms</span>' +
+                (e.tags || []).map(function (t) { return '<span class="ep-badge ep-badge-neutral">' + escapeHtml(t) + '</span>'; }).join('') +
                 '</div>' +
-                '</div>' +
-                '</div>';
+                '</div></div>';
         }).join('');
 
-        document.getElementById('healthCards').innerHTML = html || '<div class="col-12 text-muted">No health checks registered.</div>';
+        document.getElementById('healthSkeleton').style.display = 'none';
+        document.getElementById('healthCards').style.display = '';
+        document.getElementById('healthCards').innerHTML = html ||
+            '<div class="col-12"><div class="ep-empty-state"><i class="bi bi-heart-pulse empty-icon"></i>' +
+            '<h6>No health checks registered</h6>' +
+            '<p>Register health checks in Program.cs to see results here.</p></div></div>';
+
     } catch (err) {
-        document.getElementById('healthLoading').style.display = 'none';
+        document.getElementById('healthSkeleton').style.display = 'none';
+        document.getElementById('healthCards').style.display = '';
         document.getElementById('healthCards').innerHTML =
-            '<div class="col-12"><div class="alert alert-danger">' + escapeHtml(err.message) + '</div></div>';
+            '<div class="col-12"><div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div></div>';
+        showToast('Health check failed: ' + err.message, 'danger');
     }
+}
+
+function resetCountdown() {
+    countdownVal = 30;
+    updateCountdownDisplay();
+    clearInterval(autoRefreshInterval);
+    autoRefreshInterval = setInterval(function () {
+        countdownVal--;
+        updateCountdownDisplay();
+        if (countdownVal <= 0) loadHealth();
+    }, 1000);
+}
+
+function updateCountdownDisplay() {
+    var el = document.getElementById('countdown');
+    if (el) el.textContent = countdownVal;
 }
 
 document.getElementById('refreshHealthBtn').addEventListener('click', loadHealth);

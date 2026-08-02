@@ -11,75 +11,115 @@
 
 @Html.Partial("~/Views/Administration/_AdminNav.cshtml")
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="page-header">
     <div>
-        <h5 class="mb-0">📋 System Logs</h5>
-        <p class="text-muted small mb-0">
+        <h5><i class="bi bi-journal-text text-ep-accent me-2"></i>System Logs</h5>
+        <p>
             @if (logFiles.Count > 0)
             {
-                <span>@logFiles.Count log file(s) found. Showing most recent.</span>
+                <span>@logFiles.Count log file(s) found. Showing most recent entries.</span>
             }
             else
             {
-                <span>No log files found. Configure <code>SystemLogs:LogPath</code> in appsettings.json.</span>
+                <span>No log files found — configure <code>SystemLogs:LogPath</code> in appsettings.json.</span>
             }
         </p>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-        <select class="form-select form-select-sm bg-dark text-light border-secondary" id="levelFilter" style="width:130px">
-            <option value="">All Levels</option>
-            <option value="INF">Info</option>
-            <option value="WRN">Warning</option>
-            <option value="ERR">Error</option>
-            <option value="FTL">Fatal</option>
-            <option value="DBG">Debug</option>
-        </select>
-        <select class="form-select form-select-sm bg-dark text-light border-secondary" id="maxLines" style="width:110px">
-            <option value="100">100 lines</option>
-            <option value="200" selected>200 lines</option>
-            <option value="500">500 lines</option>
-        </select>
-        <button class="btn btn-primary btn-sm" id="loadLogsBtn">🔄 Load</button>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <button class="btn btn-ep-ghost btn-sm" id="exportLogsBtn" disabled>
+            <i class="bi bi-download me-1"></i>Export
+        </button>
+        <button class="btn btn-ep-primary btn-sm" id="loadLogsBtn">
+            <i class="bi bi-play-fill me-1"></i>Load Logs
+        </button>
+    </div>
+</div>
+
+<!-- Filter bar -->
+<div class="ep-card mb-3">
+    <div class="ep-card-body py-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <span class="text-ep-muted" style="font-size:0.825rem;white-space:nowrap">
+                <i class="bi bi-funnel me-1"></i>Filters:
+            </span>
+            <div class="d-flex gap-1" id="levelCheckboxes">
+                @foreach (var lvl in new[] { ("INF","Info","ep-badge-accent"), ("WRN","Warning","ep-badge-warning"), ("ERR","Error","ep-badge-danger"), ("FTL","Fatal","ep-badge-danger"), ("DBG","Debug","ep-badge-neutral") })
+                {
+                    <div class="form-check form-check-inline mb-0">
+                        <input class="form-check-input level-check" type="checkbox" value="@lvl.Item1"
+                               id="chk@lvl.Item1" checked />
+                        <label class="form-check-label ep-badge @lvl.Item3" for="chk@lvl.Item1"
+                               style="cursor:pointer;font-size:0.72rem">@lvl.Item2</label>
+                    </div>
+                }
+            </div>
+            <div class="ms-auto d-flex gap-2 align-items-center">
+                <label class="form-label mb-0 text-ep-muted" for="maxLines" style="font-size:0.825rem;white-space:nowrap">Max lines:</label>
+                <select class="form-select form-select-sm" id="maxLines" style="width:110px">
+                    <option value="100">100</option>
+                    <option value="200" selected>200</option>
+                    <option value="500">500</option>
+                    <option value="1000">1000</option>
+                </select>
+            </div>
+        </div>
     </div>
 </div>
 
 @if (logFiles.Count > 0)
 {
-    <div class="mb-2 small text-muted">
-        Available files:
+    <div class="mb-2 d-flex flex-wrap gap-1 align-items-center">
+        <span class="text-ep-muted" style="font-size:0.78rem"><i class="bi bi-files me-1"></i>Files:</span>
         @foreach (var f in logFiles)
         {
-            <span class="badge bg-dark border text-muted ms-1">@f</span>
+            <span class="ep-badge ep-badge-neutral">@f</span>
         }
     </div>
 }
 
-<div class="card card-panel p-3">
-    <table id="logsTable" class="table table-dark table-sm table-hover w-100" style="font-size:.82rem">
-        <thead>
-            <tr>
-                <th style="width:155px">Timestamp</th>
-                <th style="width:65px">Level</th>
-                <th>Message</th>
-                <th class="text-center" style="width:60px">Trace</th>
-            </tr>
-        </thead>
-        <tbody id="logsBody">
-            <tr><td colspan="4" class="text-center text-muted py-3">Click Load to fetch log entries.</td></tr>
-        </tbody>
-    </table>
+<div class="ep-card">
+    <div class="ep-card-body p-0">
+        <table id="logsTable" class="table table-hover w-100 mb-0" style="font-size:0.82rem">
+            <thead>
+                <tr>
+                    <th style="width:155px">Timestamp</th>
+                    <th style="width:72px">Level</th>
+                    <th>Message</th>
+                    <th class="text-center" style="width:56px">Trace</th>
+                </tr>
+            </thead>
+            <tbody id="logsBody">
+                <tr>
+                    <td colspan="4">
+                        <div class="ep-empty-state py-3">
+                            <i class="bi bi-play-circle empty-icon fs-2 d-block mb-2"></i>
+                            <p>Select your filters and click <strong>Load Logs</strong> to fetch entries.</p>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </div>
 
-@* Exception detail modal *@
-<div class="modal fade" id="exModal" tabindex="-1" aria-hidden="true">
+<!-- Exception detail modal -->
+<div class="modal fade" id="exModal" tabindex="-1" aria-modal="true" aria-labelledby="exModalTitle">
     <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content" style="background:var(--panel);border:1px solid rgba(255,255,255,.1)">
-            <div class="modal-header border-secondary">
-                <h6 class="modal-title">Exception Details</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="exModalTitle">
+                    <i class="bi bi-bug me-2"></i>Exception Details
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <pre id="exDetail" class="text-danger" style="white-space:pre-wrap;font-size:.8rem;max-height:60vh;overflow:auto"></pre>
+            <div class="modal-body" style="max-height:60vh;overflow-y:auto">
+                <pre id="exDetail" class="text-ep-danger font-mono" style="white-space:pre-wrap;font-size:0.8rem;margin:0"></pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ep-ghost btn-sm" id="copyExBtn">
+                    <i class="bi bi-clipboard me-1"></i>Copy
+                </button>
+                <button type="button" class="btn btn-ep-ghost btn-sm" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -89,54 +129,122 @@
 <script>
 var dt;
 var exModal = new bootstrap.Modal(document.getElementById('exModal'));
+var allLogs = [];
 
-var levelBadge = {
+var levelBadgeCls = {
     INF: 'badge-inf', WRN: 'badge-wrn', ERR: 'badge-err',
     FTL: 'badge-ftl', DBG: 'badge-dbg', VRB: 'badge-vrb'
 };
 
+function getActiveLevels() {
+    return Array.from(document.querySelectorAll('.level-check:checked')).map(function (c) { return c.value; });
+}
+
 async function loadLogs() {
-    var level = document.getElementById('levelFilter').value;
-    var max   = document.getElementById('maxLines').value;
+    var btn = document.getElementById('loadLogsBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
+
+    var max = document.getElementById('maxLines').value;
+
+    // Show skeleton
+    showSkeleton('#logsBody', 8, ['155px', '72px', '60%', '56px']);
+
     try {
-        var url = '/Administration/GetLogsData?max=' + max + (level ? '&level=' + level : '');
-        var result = await adminFetch(url);
-
-        if (dt) { dt.destroy(); }
-        document.getElementById('logsBody').innerHTML = '';
-
-        dt = $('#logsTable').DataTable({
-            data: result.data,
-            columns: [
-                { data: 'timestamp' },
-                {
-                    data: 'level',
-                    render: l => '<span class="badge ' + (levelBadge[l] || 'badge-dbg') + '">' + escapeHtml(l) + '</span>'
-                },
-                { data: 'message', render: m => '<span>' + escapeHtml(m) + '</span>' },
-                {
-                    data: null, orderable: false, className: 'text-center',
-                    render: row => row.hasException
-                        ? '<button class="btn btn-outline-secondary btn-sm py-0 px-1 ex-btn" data-ex="' + escapeHtml(row.exception || '') + '">🔍</button>'
-                        : '<span class="text-muted">—</span>'
-                }
-            ],
-            order: [],
-            pageLength: 50,
-            language: { emptyTable: 'No log entries found.' }
-        });
-
-        showToast('Loaded ' + result.data.length + ' log entries.', 'success');
+        var result = await adminFetch('/Administration/GetLogsData?max=' + max);
+        allLogs = result.data || [];
+        renderLogs();
+        document.getElementById('exportLogsBtn').disabled = allLogs.length === 0;
+        showToast('Loaded ' + allLogs.length + ' log entries.', 'success', 3000);
     } catch (err) {
+        hideSkeleton('#logsBody');
+        document.getElementById('logsBody').innerHTML =
+            '<tr><td colspan="4"><div class="alert alert-danger m-3"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div></td></tr>';
         showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Load Logs';
     }
 }
 
+function renderLogs() {
+    var activeLevels = getActiveLevels();
+    var filtered = allLogs.filter(function (row) {
+        return activeLevels.length === 0 || activeLevels.includes(row.level);
+    });
+
+    if (dt) { dt.destroy(); }
+    document.getElementById('logsBody').innerHTML = '';
+
+    if (filtered.length === 0) {
+        document.getElementById('logsBody').innerHTML =
+            '<tr><td colspan="4"><div class="ep-empty-state py-3"><i class="bi bi-filter empty-icon fs-2 d-block mb-2"></i>' +
+            '<p>No entries match the current level filter.</p></div></td></tr>';
+        return;
+    }
+
+    dt = $('#logsTable').DataTable({
+        data: filtered,
+        columns: [
+            { data: 'timestamp',    className: 'font-mono', width: '155px' },
+            {
+                data: 'level', width: '72px',
+                render: function (l) {
+                    return '<span class="ep-badge ' + (levelBadgeCls[l] || 'ep-badge-neutral') + '">' + escapeHtml(l) + '</span>';
+                }
+            },
+            {
+                data: 'message',
+                render: function (m) { return '<span style="word-break:break-word">' + escapeHtml(m) + '</span>'; }
+            },
+            {
+                data: null, orderable: false, className: 'text-center', width: '56px',
+                render: function (row) {
+                    return row.hasException
+                        ? '<button class="btn btn-ep-ghost btn-icon ex-btn" title="View exception" ' +
+                          'data-ex="' + escapeHtml(row.exception || '') + '">' +
+                          '<i class="bi bi-bug"></i></button>'
+                        : '<span class="text-ep-muted">—</span>';
+                }
+            }
+        ],
+        order: [],
+        pageLength: 50,
+        language: { emptyTable: 'No entries.' }
+    });
+}
+
+// Level filter checkboxes re-render
+document.getElementById('levelCheckboxes').addEventListener('change', function () {
+    if (allLogs.length > 0) renderLogs();
+});
+
 document.getElementById('loadLogsBtn').addEventListener('click', loadLogs);
 
+// Exception modal
 $('#logsTable').on('click', '.ex-btn', function () {
-    document.getElementById('exDetail').textContent = this.dataset.ex;
+    var ex = this.dataset.ex;
+    document.getElementById('exDetail').textContent = ex;
     exModal.show();
+});
+
+document.getElementById('copyExBtn').addEventListener('click', function () {
+    var text = document.getElementById('exDetail').textContent;
+    copyToClipboard(text, 'Exception details');
+});
+
+// Export
+document.getElementById('exportLogsBtn').addEventListener('click', function () {
+    var activeLevels = getActiveLevels();
+    var filtered = allLogs.filter(function (r) { return activeLevels.length === 0 || activeLevels.includes(r.level); });
+    var lines = filtered.map(function (r) { return r.timestamp + ' [' + r.level + '] ' + r.message + (r.exception ? '\n' + r.exception : ''); });
+    var blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'system-logs-' + new Date().toISOString().slice(0,10) + '.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('Exported ' + filtered.length + ' entries.', 'success', 2500);
 });
 </script>
 }
