@@ -1,0 +1,76 @@
+@model EnterpriseDeveloperPortal.Web.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "Create account";
+    Layout = "~/Views/Account/_AccountLayout.cshtml";
+}
+
+<div class="card shadow-sm border-secondary">
+    <div class="card-body p-4">
+        <h4 class="card-title mb-1 fw-semibold">Create account</h4>
+        <p class="text-muted mb-4" style="font-size: 0.875rem;">Fill in the details below to register.</p>
+
+        @* ── Database / service unavailable alert ────────────────────────── *@
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+                <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+                <div>
+                    <strong>Service temporarily unavailable</strong><br />
+                    <span style="font-size:0.875rem;">@Model.ErrorMessage</span>
+                </div>
+            </div>
+        }
+
+        @* ── Model-level validation summary ──────────────────────────────── *@
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        }
+
+        <form asp-action="Register" method="post" novalidate>
+
+            <div class="mb-3">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName"
+                       class="form-control @(ViewData.ModelState["UserName"]?.Errors.Count > 0 ? "is-invalid" : "")"
+                       autocomplete="username"
+                       autofocus />
+                <span asp-validation-for="UserName" class="invalid-feedback"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email"
+                       class="form-control @(ViewData.ModelState["Email"]?.Errors.Count > 0 ? "is-invalid" : "")"
+                       autocomplete="email" />
+                <span asp-validation-for="Email" class="invalid-feedback"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password"
+                       class="form-control @(ViewData.ModelState["Password"]?.Errors.Count > 0 ? "is-invalid" : "")"
+                       autocomplete="new-password" />
+                <span asp-validation-for="Password" class="invalid-feedback"></span>
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="ConfirmPassword" class="form-label"></label>
+                <input asp-for="ConfirmPassword"
+                       class="form-control @(ViewData.ModelState["ConfirmPassword"]?.Errors.Count > 0 ? "is-invalid" : "")"
+                       autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="invalid-feedback"></span>
+            </div>
+
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-person-plus me-1"></i>Create account
+                </button>
+            </div>
+        </form>
+    </div>
+    <div class="card-footer text-center py-3 border-secondary" style="font-size:0.875rem;">
+        Already have an account?
+        <a asp-action="Login" class="text-decoration-none">Sign in</a>
+    </div>
+</div>

@@ -47,6 +47,22 @@ Key changes applied:
 - Move `UseHttpsRedirection()` and `UseHsts()` inside the `if (!IsDevelopment())` block — Replit's proxy terminates TLS at the edge; the app should never redirect HTTP to HTTPS internally.
 - Health checks (`AddSqlServer` + `AddDbContextCheck`) are disabled; they were not the hang cause but are safe to leave off until SQL Server is available.
 
+## Workflow startup — dotnet run, not dotnet build + dotnet run --no-build
+**Why:** Running two simultaneous `dotnet build` invocations (one per workflow) races on the Roslyn VBCSCompiler shared-compilation lock. One wins; the other crashes with `MSBUILD : error : Building target "CoreCompile" completely.` — the `-q` flag hides the real error. Using `dotnet run --no-hot-reload` avoids the race because each `dotnet run` manages its own compiler invocation.
+**How to apply:** Both Web and Api workflow commands use `cd src/... && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://+:PORT dotnet run --no-hot-reload`. The post-merge script handles the full solution build after merges; the workflow handles incremental builds on restarts.
+
+## Replit workflow port detection — must bind 0.0.0.0
+**Why:** Replit's workflow monitor detects port bindings on all interfaces (`0.0.0.0`). ASP.NET Core in Development defaults to `http://localhost:PORT` (loopback, `127.0.0.1` only), which the monitor cannot see. Set `ASPNETCORE_URLS=http://+:PORT` in the workflow command to bind to all interfaces.
+**How to apply:** Always set `ASPNETCORE_URLS=http://+:PORT` in both `launchSettings.json` `applicationUrl` and the workflow shell command. `launchSettings.json` sets `applicationUrl` which maps to `ASPNETCORE_URLS` — if it specifies `http://localhost:PORT`, it overrides the shell env var.
+
+## API launchSettings.json — applicationUrl overrides shell ASPNETCORE_URLS
+**Why:** `dotnet run` reads `launchSettings.json` and applies `applicationUrl` as `ASPNETCORE_URLS` inside the spawned process, overriding any env var set in the shell before `dotnet run`. Original value was `https://localhost:62687;http://localhost:62688` — neither matched the expected port 5001.
+**How to apply:** Set `applicationUrl: "http://+:5001"` in `launchSettings.json`. This is the single source of truth for the port; the workflow command can also set `ASPNETCORE_URLS=http://+:5001` as a redundant guard.
+
+## Data Protection key persistence — required for antiforgery and auth cookies
+**Why:** Without `PersistKeysToFileSystem`, ASP.NET Core generates a new key ring on every restart. All existing antiforgery tokens and auth cookies become unverifiable and throw `AntiforgeryValidationException: The key {GUID} was not found in the key ring`.
+**How to apply:** In both Web and Api `Program.cs`, call `builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(contentRoot, ".dp-keys"))).SetApplicationName("EnterpriseDeveloperPortal")`. The shared `ApplicationName` means Web and Api tokens are mutually verifiable. Requires `using Microsoft.AspNetCore.DataProtection;` — NOT in implicit usings for `Sdk.Web`. The "No XML encryptor configured" warning is expected in development; add `ProtectKeysWithAzureKeyVault` or similar for production.
+
 ## SQL Server health checks — disabled, not the hang cause
 **Why:** `AspNetCore.HealthChecks.SqlServer` and `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` health checks were disabled during startup-hang debugging. Confirmed via syscall tracing that the real hang was in Serilog log suppression (see above), NOT the health checks. They can be re-enabled safely once SQL Server is reachable at `localhost`.
 **How to apply:** Uncomment the `AddHealthChecks().AddSqlServer().AddDbContextCheck()` block in `Infrastructure/DependencyInjection.cs`. Add `app.MapHealthChecks("/health")` in `Web/Program.cs` to expose the endpoint.
