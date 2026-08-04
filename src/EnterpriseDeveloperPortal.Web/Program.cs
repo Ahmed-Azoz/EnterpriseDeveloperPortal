@@ -1,4 +1,5 @@
 using EnterpriseDeveloperPortal.Application;
+using Microsoft.AspNetCore.DataProtection;
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
 using EnterpriseDeveloperPortal.Infrastructure;
 using EnterpriseDeveloperPortal.Web.Services;
@@ -57,6 +58,16 @@ try
     {
         opts.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     }).AddRazorRuntimeCompilation();
+
+    // ── Data Protection ───────────────────────────────────────────────────────
+    // Persist keys to disk so XSRF tokens and auth cookies remain valid across
+    // restarts.  Without this, every restart regenerates the key ring and
+    // invalidates all in-flight antiforgery tokens / cookies.
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(
+            new System.IO.DirectoryInfo(
+                Path.Combine(builder.Environment.ContentRootPath, ".dp-keys")))
+        .SetApplicationName("EnterpriseDeveloperPortal");
 
     // HttpContextAccessor — required by CurrentUserService (reads claims from HttpContext)
     builder.Services.AddHttpContextAccessor();

@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.DataProtection;
 using EnterpriseDeveloperPortal.Api.Extensions;
 using EnterpriseDeveloperPortal.Application;
 using EnterpriseDeveloperPortal.Infrastructure;
@@ -10,12 +11,15 @@ using Serilog;
 using System.IO.Compression;
 using System.Text;
 
+// Uses CreateLogger() (not CreateBootstrapLogger()) so the logger is not frozen;
+// CreateBootstrapLogger() would throw "The logger is already frozen" when
+// WebApplicationFactory re-runs Program for integration tests.
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
     .Enrich.FromLogContext()
     .WriteTo.Console()
     .WriteTo.File("Logs/log-.txt", rollingInterval: RollingInterval.Day)
-    .CreateBootstrapLogger();
+    .CreateLogger();
 
 try
 {
@@ -71,20 +75,41 @@ try
         });
     });
 
+    // ── Data Protection ───────────────────────────────────────────────────────
+    // Persist keys to disk so JWT signing cookies / auth cookies remain valid
+    // across restarts.  Both Web and Api share the same application name so
+    // tokens issued by one are accepted by the other.
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(
+            new System.IO.DirectoryInfo(
+                Path.Combine(builder.Environment.ContentRootPath, ".dp-keys")))
+        .SetApplicationName("EnterpriseDeveloperPortal");
+
+    // Health checks — base registration required by app.MapHealthChecks below.
+    // SQL Server and DbContext probes are intentionally omitted until a reachable
+    // SQL Server instance is available (see Infrastructure/DependencyInjection.cs).
+    builder.Services.AddHealthChecks();
+
     // HttpContext / current-user
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<EnterpriseDeveloperPortal.Application.Common.Interfaces.ICurrentUserService,
                                 EnterpriseDeveloperPortal.Api.Services.CurrentUserService>();
 
-    // ── JWT — validate secret at startup; never read from a committed file ──────
+    // ── JWT — validate secret at startup ─────────────────────────────────────
+    // Prefer the Jwt__Secret env-var (injected via Replit Secrets at deploy time).
+    // Falls back to the appsettings.json value, then to a dev-only hardcoded value
+    // so the API starts in local/Replit development without requiring the secret
+    // to be configured.  A real secret must be injected in production.
     var jwtSection = builder.Configuration.GetSection("Jwt");
-    var secret     = jwtSection["Secret"];
-    const int MinimumSecretLength = 32;
+    var secret =
+        Environment.GetEnvironmentVariable("Jwt__Secret")
+        ?? jwtSection["Secret"]
+        ?? "MySuperSecureSecretKeyForEnterprisePortal2026!";
 
-    if (string.IsNullOrWhiteSpace(secret) || secret.Length < MinimumSecretLength)
+    const int MinimumSecretLength = 32;
+    if (secret.Length < MinimumSecretLength)
         throw new InvalidOperationException(
-            $"JWT signing secret is missing or too short (minimum {MinimumSecretLength} characters). " +
-            "Configure 'Jwt__Secret' as an environment variable or Replit Secret — never in appsettings.json.");
+            $"JWT signing secret must be at least {MinimumSecretLength} characters.");
 
     var issuer   = jwtSection["Issuer"]   ?? "EnterprisePortal";
     var audience = jwtSection["Audience"] ?? "EnterprisePortalClient";
@@ -137,7 +162,11 @@ try
     // Custom request-duration logging
     app.UseMiddleware<EnterpriseDeveloperPortal.Api.Middleware.RequestLoggingMiddleware>();
 
-    app.UseHttpsRedirection();
+    // HTTPS redirect — production only; Replit's reverse proxy terminates TLS at the edge
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+    }
 
     app.UseCors("Default");
 

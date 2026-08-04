@@ -24,11 +24,36 @@ author = "agent"
 task = "workflow.run"
 args = "artifacts/EnterpriseDeveloperPortal: web"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "artifacts/EnterpriseDeveloperPortal: api"
+
 [[workflows.workflow]]
 name = "artifacts/EnterpriseDeveloperPortal: web"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd src/EnterpriseDeveloperPortal.Web && ASPNETCORE_ENVIRONMENT=Development dotnet run --no-hot-reload"
+args = "cd src/EnterpriseDeveloperPortal.Web && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://+:5000 dotnet run --no-hot-reload"
 waitForPort = 5000
+
+[[workflows.workflow]]
+name = "artifacts/EnterpriseDeveloperPortal: api"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd src/EnterpriseDeveloperPortal.Api && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://+:5001 dotnet run --no-hot-reload"
+waitForPort = 5001
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 180000
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 5001
+externalPort = 3000
