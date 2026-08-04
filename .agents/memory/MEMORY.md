@@ -1,1 +1,2 @@
 - [Architecture fix decisions](arch-fix-decisions.md) — key choices made during the Clean Architecture repair of this solution.
+- [Pluggable authentication system](pluggable-auth.md) — IAuthenticationProvider design: AddIdentityCore vs AddIdentity, cookie issuance in controller, AuthenticationDbContext separation, IdentitySeeder pattern.

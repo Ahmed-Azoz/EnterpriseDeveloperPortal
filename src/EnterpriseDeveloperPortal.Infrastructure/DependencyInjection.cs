@@ -1,5 +1,7 @@
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
+using EnterpriseDeveloperPortal.Infrastructure.Authentication;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,6 +65,35 @@ public static class DependencyInjection
         // Cache management
         services.AddScoped<Application.CacheManagement.Interfaces.ICacheManagementService,
                             Infrastructure.CacheManagement.MemoryCacheManagementService>();
+
+        // ── ASP.NET Core Identity ─────────────────────────────────────────────
+        // Dedicated DbContext keeps Identity table migrations independent of domain migrations.
+        services.AddDbContext<AuthenticationDbContext>(options =>
+            options.UseSqlServer(
+                connectionString,
+                sql => sql.MigrationsAssembly(typeof(AuthenticationDbContext).Assembly.FullName)));
+
+        // AddIdentityCore (not AddIdentity) intentionally avoids overwriting the
+        // authentication scheme pipeline already configured in Program.cs.
+        services.AddIdentityCore<IdentityUser>(options =>
+            {
+                options.Password.RequireDigit           = true;
+                options.Password.RequireLowercase       = true;
+                options.Password.RequireUppercase       = true;
+                options.Password.RequireNonAlphanumeric = true;
+                options.Password.RequiredLength         = 6;
+            })
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<AuthenticationDbContext>();
+
+        // ── Pluggable authentication provider ─────────────────────────────────
+        // Selected by Authentication:Provider in appsettings.json.
+        // Controllers depend only on IAuthenticationProvider; they never reference a concrete type.
+        var providerName = configuration["Authentication:Provider"] ?? "Local";
+        if (providerName.Equals("Company", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<IAuthenticationProvider, CompanyIdentityProvider>();
+        else
+            services.AddScoped<IAuthenticationProvider, LocalIdentityProvider>();
 
         // Health checks — SQL Server and DbContext probes are commented out because they block
         // app.Run() in environments without a reachable SQL Server instance.

@@ -143,6 +143,12 @@ try
 
     var app = builder.Build();
 
+    // ── Identity seeding ──────────────────────────────────────────────────────
+    // Applies pending Identity migrations and creates the default admin account.
+    // Failures are caught and logged as warnings — the app continues running.
+    await EnterpriseDeveloperPortal.Infrastructure.Authentication.IdentitySeeder
+        .SeedAsync(app.Services);
+
     // ── Exception handling ────────────────────────────────────────────────────
     if (!app.Environment.IsDevelopment())
     {
