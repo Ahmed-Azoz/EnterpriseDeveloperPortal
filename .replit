@@ -41,10 +41,13 @@ waitForPort = 5000
 name = "artifacts/EnterpriseDeveloperPortal: api"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "console"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd src/EnterpriseDeveloperPortal.Api && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://+:5001 dotnet run --no-hot-reload"
-waitForPort = 5001
+args = "cd src/EnterpriseDeveloperPortal.Api && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://0.0.0.0:8080 dotnet run --no-launch-profile --no-hot-reload"
+waitForPort = 8080
 
 [postMerge]
 path = "scripts/post-merge.sh"

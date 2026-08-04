@@ -99,11 +99,24 @@ try
     var issuer   = jwtSection["Issuer"]   ?? "EnterprisePortal";
     var audience = jwtSection["Audience"] ?? "EnterprisePortalClient";
 
-    // ── Authentication (JWT + Cookie fallback) ────────────────────────────────
+    // ── Authentication ────────────────────────────────────────────────────────
+    // DefaultScheme = Cookie so that browser requests challenged by [Authorize]
+    // receive a 302 redirect to /Account/Login instead of a bare 401.
+    // JWT Bearer is also registered so API-facing controllers (and Ajax calls
+    // that send an Authorization: Bearer … header) can use it explicitly via
+    // [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)].
     builder.Services.AddAuthentication(options =>
     {
-        options.DefaultAuthenticateScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme    = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultAuthenticateScheme = Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme    = Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme;
+        options.DefaultSignInScheme       = Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme;
+    })
+    .AddCookie(options =>
+    {
+        options.LoginPath          = "/Account/Login";
+        options.AccessDeniedPath   = "/Account/AccessDenied";
+        options.ExpireTimeSpan     = TimeSpan.FromHours(8);
+        options.SlidingExpiration  = true;
     })
     .AddJwtBearer(options =>
     {
@@ -117,8 +130,7 @@ try
             ValidAudience            = audience,
             IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
         };
-    })
-    .AddCookie("Cookies");
+    });
 
     // ── Authorization ─────────────────────────────────────────────────────────
     // AdminOnly: requires the "Admin" role claim emitted by JwtService when the
