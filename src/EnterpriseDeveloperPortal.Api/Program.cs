@@ -115,6 +115,10 @@ try
     var audience = jwtSection["Audience"] ?? "EnterprisePortalClient";
 
     builder.Services.Configure<EnterpriseDeveloperPortal.Api.Security.JwtSettings>(jwtSection);
+    // PostConfigure ensures JwtService (signing) and AddJwtBearer (validation) use the
+    // same resolved secret — critical when the env-var or appsettings fallback is used.
+    builder.Services.PostConfigure<EnterpriseDeveloperPortal.Api.Security.JwtSettings>(
+        settings => settings.Secret = secret);
     builder.Services.AddScoped<EnterpriseDeveloperPortal.Application.Common.Interfaces.ITokenService,
                                 EnterpriseDeveloperPortal.Api.Security.JwtService>();
 

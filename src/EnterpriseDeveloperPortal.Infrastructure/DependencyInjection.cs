@@ -64,12 +64,14 @@ public static class DependencyInjection
         services.AddScoped<Application.CacheManagement.Interfaces.ICacheManagementService,
                             Infrastructure.CacheManagement.MemoryCacheManagementService>();
 
-        // Health checks — temporarily disabled: AddSqlServer blocks app.Run() in environments
-        // without a reachable SQL Server (confirmed via futex/syscall analysis).
-        // TODO: re-enable once SQL Server is available or replace with a non-blocking probe.
-        // services.AddHealthChecks()
-        //     .AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "db", "sql", "sqlserver" })
-        //     .AddDbContextCheck<ApplicationDbContext>("dbcontext", tags: new[] { "db", "efcore" });
+        // Health checks — SQL Server and DbContext probes are commented out because they block
+        // app.Run() in environments without a reachable SQL Server instance.
+        // AddHealthChecks() itself must still be called so that MapHealthChecks() endpoints
+        // registered in Program.cs don't throw "Unable to find the required services".
+        // TODO: re-enable the probes once SQL Server is available (Task #22).
+        services.AddHealthChecks();
+        // .AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "db", "sql", "sqlserver" })
+        // .AddDbContextCheck<ApplicationDbContext>("dbcontext", tags: new[] { "db", "efcore" });
 
         return services;
     }
