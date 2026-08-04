@@ -12,11 +12,6 @@ expertMode = true
 DOTNET_ROOT = "/nix/store/j0v4f7ymz8jq1p2aj9jf84bfasrmmz3s-dotnet-sdk-9.0.308/share/dotnet"
 VSTEST_HOST_ADDITIONALPROBING_PATH = "/nix/store/j0v4f7ymz8jq1p2aj9jf84bfasrmmz3s-dotnet-sdk-9.0.308/share/dotnet/sdk/9.0.308"
 
-[[ports]]
-localPort = 5000
-externalPort = 80
-exposeLocalhost = true
-
 [workflows]
 runButton = "Project"
 
