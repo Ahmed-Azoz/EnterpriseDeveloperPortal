@@ -52,7 +52,7 @@ public class Pagination
 /// </summary>
 public class ExplorerQueryRequest
 {
-    /// <summary>Known entity name: Category, Project, ProjectIntegration, Setting, Permission, Role, Audit.</summary>
+    /// <summary>Known entity name: Category, Project, Setting, Permission, Role, Audit.</summary>
     public string EntityName { get; set; } = null!;
     public ConditionGroup? Filter { get; set; }
     public List<SortDescriptor>? Sorts { get; set; }

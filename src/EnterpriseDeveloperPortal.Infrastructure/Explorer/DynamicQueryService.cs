@@ -26,7 +26,6 @@ public class DynamicQueryService : IDynamicQueryService
         {
             { "Category",           typeof(Entities.Category)           },
             { "Project",            typeof(Entities.Project)            },
-            { "ProjectIntegration", typeof(Entities.ProjectIntegration) },
             { "Setting",            typeof(Entities.SettingRecord)      },
             { "Permission",         typeof(Entities.PermissionRecord)   },
             { "Role",               typeof(Entities.RoleRecord)         },

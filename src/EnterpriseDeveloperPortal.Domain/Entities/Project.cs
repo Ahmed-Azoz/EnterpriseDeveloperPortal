@@ -2,8 +2,8 @@ namespace EnterpriseDeveloperPortal.Domain.Entities;
 
 /// <summary>
 /// Domain entity that represents a developer project tracked in the portal.
-/// Projects are grouped under a <see cref="Category"/> and can have associated
-/// <see cref="ProjectIntegration"/> entries.
+/// Projects are grouped under a <see cref="Category"/> and own two fixed
+/// <see cref="ProjectEnvironment"/> records (Production and Pre-Production).
 /// </summary>
 public class Project
 {

@@ -140,25 +140,27 @@ document.addEventListener('click', async function (e) {
         '</div>';
 
     try {
-        var result = await adminFetch('/Administration/GetProjectIntegrationsData?projectId=' + btn.dataset.id);
+        var result = await adminFetch('/Administration/GetProjectEnvironmentsData?projectId=' + btn.dataset.id);
         var rows = result.data || [];
         if (rows.length === 0) {
             document.getElementById('panelContent').innerHTML =
                 '<div class="ep-empty-state pt-4">' +
-                '<i class="bi bi-plug empty-icon fs-2 d-block mb-2"></i>' +
-                '<h6>No integrations</h6>' +
-                '<p>This project has no configured service integrations.</p></div>';
+                '<i class="bi bi-server empty-icon fs-2 d-block mb-2"></i>' +
+                '<h6>No environments</h6>' +
+                '<p>This project has no configured environments.</p></div>';
         } else {
             document.getElementById('panelContent').innerHTML = rows.map(function (r) {
-                var configured = r.configured;
+                var dbOk  = r.hasDbConnection;
+                var apiOk = r.hasApiConfig;
                 return '<div class="ep-card mb-2">' +
                     '<div class="ep-card-body d-flex align-items-center gap-3 py-2">' +
                     '<div class="ep-avatar" style="border-radius:0.375rem;background:var(--ep-accent-subtle);color:var(--ep-accent-hover)">' +
-                    '<i class="bi bi-plug"></i></div>' +
-                    '<div class="flex-grow-1"><div class="fw-500" style="font-size:0.875rem">' + escapeHtml(r.integrationType) + '</div></div>' +
-                    (configured
-                        ? '<span class="ep-badge ep-badge-success"><i class="bi bi-check me-1"></i>Configured</span>'
-                        : '<span class="ep-badge ep-badge-neutral">Not configured</span>') +
+                    '<i class="bi bi-server"></i></div>' +
+                    '<div class="flex-grow-1"><div class="fw-500" style="font-size:0.875rem">' + escapeHtml(r.name) + '</div>' +
+                    '<div class="small text-ep-muted">' + escapeHtml(r.environmentType) + '</div></div>' +
+                    (dbOk  ? '<span class="ep-badge ep-badge-success me-1"><i class="bi bi-database me-1"></i>DB</span>'    : '<span class="ep-badge ep-badge-neutral me-1">No DB</span>') +
+                    (apiOk ? '<span class="ep-badge ep-badge-success"><i class="bi bi-cloud me-1"></i>API</span>'           : '<span class="ep-badge ep-badge-neutral">No API</span>') +
+                    '<a href="/Projects/Details?id=' + btn.dataset.id + '" class="btn btn-ep-ghost btn-sm ms-2"><i class="bi bi-sliders"></i></a>' +
                     '</div></div>';
             }).join('');
         }
