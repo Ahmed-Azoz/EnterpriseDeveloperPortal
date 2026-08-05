@@ -497,6 +497,11 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.Property<Guid?>("EnvironmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -504,6 +509,12 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("LastModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("LastSyncedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Metadata")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid?>("ProjectId")
@@ -522,11 +533,17 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EnvironmentId");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("Source", "IsActive");
 
                     b.HasIndex("ProjectId", "EnvironmentId", "ResourceType", "ResourceName")
                         .IsUnique()

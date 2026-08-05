@@ -1,42 +1,86 @@
+using System.Diagnostics;
+using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Commands.ExecuteApi;
+using EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces;
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Queries.ReadSwagger;
+using EnterpriseDeveloperPortal.Application.Authorization;
+using EnterpriseDeveloperPortal.Application.Authorization.Interfaces;
+using EnterpriseDeveloperPortal.Application.Auditing.Services;
+using EnterpriseDeveloperPortal.Application.Common.Interfaces;
+using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
+using EnterpriseDeveloperPortal.Domain.Entities;
 using EnterpriseDeveloperPortal.Web.ViewModels;
+using AppAuthResult = EnterpriseDeveloperPortal.Application.Authorization.AuthorizationResult;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
-/// <summary>Provides the API explorer UI and its supporting JSON endpoints for loading Swagger specs and executing operations.</summary>
+/// <summary>
+/// Provides the API Explorer UI and its supporting JSON endpoints.
+/// <para>
+/// Two flows are supported:
+/// <list type="bullet">
+///   <item><b>Manual-URL flow</b> (Sprint 2 legacy): user types a Swagger URL directly.</item>
+///   <item><b>Environment-driven flow</b> (Sprint 3): user selects a project → environment →
+///         operations are loaded from the environment's configured Swagger URL, authenticated
+///         with the environment's token configuration, and authorized via <see cref="IAuthorizationEngine"/>.</item>
+/// </list>
+/// </para>
+/// </summary>
 [Authorize]
 public class ApiExplorerController : Controller
 {
-    private readonly IMediator _mediator;
+    private readonly IMediator                       _mediator;
+    private readonly IProjectEnvironmentRepository   _environments;
+    private readonly ISwaggerReader                  _swaggerReader;
+    private readonly IApiExecutionService            _apiExecution;
+    private readonly IAuthorizationEngine            _authEngine;
+    private readonly ICurrentUserService             _currentUser;
+    private readonly AuditService                    _audit;
+    private readonly ILogger<ApiExplorerController>  _logger;
 
-    /// <summary>Initialises the controller with required services.</summary>
-    public ApiExplorerController(IMediator mediator)
+    public ApiExplorerController(
+        IMediator                      mediator,
+        IProjectEnvironmentRepository  environments,
+        ISwaggerReader                 swaggerReader,
+        IApiExecutionService           apiExecution,
+        IAuthorizationEngine           authEngine,
+        ICurrentUserService            currentUser,
+        AuditService                   audit,
+        ILogger<ApiExplorerController> logger)
     {
-        _mediator = mediator;
+        _mediator      = mediator;
+        _environments  = environments;
+        _swaggerReader = swaggerReader;
+        _apiExecution  = apiExecution;
+        _authEngine    = authEngine;
+        _currentUser   = currentUser;
+        _audit         = audit;
+        _logger        = logger;
     }
+
+    // ── Page ──────────────────────────────────────────────────────────────────
 
     public async Task<IActionResult> Index()
     {
         var projects = await _mediator.Send(new GetAllProjectsQuery());
-
-        // Map DTOs → domain entities so the existing view's @model ApiExplorerIndexModel is satisfied.
         var vm = new ApiExplorerIndexModel
         {
-            Projects = projects.Select(p => new EnterpriseDeveloperPortal.Domain.Entities.Project
+            Projects = projects.Select(p => new Domain.Entities.Project
             {
                 Id          = p.Id,
                 Name        = p.Name,
                 Description = p.Description,
-                CategoryId  = p.CategoryId
-            }).ToList()
+                CategoryId  = p.CategoryId,
+            }).ToList(),
         };
         return View(vm);
     }
+
+    // ── Manual-URL flow (legacy, unchanged) ───────────────────────────────────
 
     [HttpGet]
     public async Task<IActionResult> GetControllers(string url)
@@ -44,8 +88,7 @@ public class ApiExplorerController : Controller
         if (string.IsNullOrWhiteSpace(url)) return Json(Array.Empty<string>());
         var result = await _mediator.Send(new ReadSwaggerQuery(url));
         if (!result.Succeeded || result.Value is null) return Json(Array.Empty<string>());
-        var paths = result.Value.Operations.Select(o => o.Path).Distinct().ToArray();
-        return Json(paths);
+        return Json(result.Value.Operations.Select(o => o.Path).Distinct().ToArray());
     }
 
     [HttpGet]
@@ -54,14 +97,10 @@ public class ApiExplorerController : Controller
         if (string.IsNullOrWhiteSpace(url)) return Json(Array.Empty<object>());
         var result = await _mediator.Send(new ReadSwaggerQuery(url));
         if (!result.Succeeded || result.Value is null) return Json(Array.Empty<object>());
-        var ops = result.Value.Operations.Where(o => o.Path == path).ToArray();
-        return Json(ops);
+        return Json(result.Value.Operations.Where(o => o.Path == path).ToArray());
     }
 
-    /// <summary>
-    /// Executes an API operation. Validated by the global antiforgery filter — callers must
-    /// include the X-XSRF-TOKEN header (read from the page meta tag).
-    /// </summary>
+    /// <summary>Legacy execute endpoint — used by the manual-URL flow.</summary>
     [HttpPost]
     public async Task<IActionResult> Execute([FromBody] ApiExecuteRequest request)
     {
@@ -71,4 +110,183 @@ public class ApiExplorerController : Controller
             return BadRequest(new { error = result.Errors.FirstOrDefault() ?? "Execution failed" });
         return Ok(new { raw = result.Value });
     }
+
+    // ── Environment-driven flow (Sprint 3) ────────────────────────────────────
+
+    /// <summary>
+    /// Returns environments for <paramref name="projectId"/> that have
+    /// <c>ApiExplorerEnabled = true</c> and a configured Swagger URL.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetApiEnvironments(Guid projectId, CancellationToken ct)
+    {
+        var envs = await _environments.GetByProjectIdAsync(projectId, ct);
+        var dto = envs
+            .Where(e => e.Features?.ApiExplorerEnabled == true
+                     && !string.IsNullOrEmpty(e.ApiConfiguration?.SwaggerUrl))
+            .Select(e => new
+            {
+                id         = e.Id,
+                name       = e.Name,
+                type       = e.EnvironmentType.ToString(),
+                swaggerUrl = e.ApiConfiguration!.SwaggerUrl,
+            })
+            .ToList();
+        return Json(dto);
+    }
+
+    /// <summary>
+    /// Loads the Swagger document from the environment's configured URL.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetEnvironmentSwagger(Guid environmentId, CancellationToken ct)
+    {
+        var env = await _environments.GetByIdAsync(environmentId, ct);
+        if (env?.ApiConfiguration?.SwaggerUrl is null)
+            return BadRequest(new { error = "No Swagger URL configured for this environment." });
+
+        var swagger = await _swaggerReader.ReadAsync(env.ApiConfiguration.SwaggerUrl, ct);
+        if (swagger is null)
+            return BadRequest(new { error = "Failed to load Swagger document." });
+
+        return Json(new
+        {
+            title   = swagger.Title,
+            version = swagger.Version,
+            paths   = swagger.Operations.Select(o => o.Path).Distinct(),
+            operations = swagger.Operations.Select(o => new
+            {
+                o.Path, o.Method, o.OperationId, o.Summary,
+                parameters = o.Parameters.Select(p => new
+                {
+                    p.Name, p.In, p.Required, p.Type, p.Description,
+                }),
+            }),
+        });
+    }
+
+    /// <summary>
+    /// Environment-driven execute endpoint.
+    /// Flow: Feature flag → AuthorizationEngine → token → HTTP call → Audit.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> ExecuteFromEnvironment(
+        [FromBody] ApiEnvironmentExecuteRequest request,
+        CancellationToken ct)
+    {
+        // 1. Load environment + feature flag check
+        var env = await _environments.GetByIdAsync(request.EnvironmentId, ct);
+        if (env?.Features?.ApiExplorerEnabled != true)
+            return StatusCode(403, new { error = "API Explorer is not enabled for this environment." });
+
+        var apiConfig = env.ApiConfiguration;
+        if (string.IsNullOrEmpty(apiConfig?.SwaggerUrl))
+            return BadRequest(new { error = "No Swagger URL configured for this environment." });
+
+        // 2. Authorization engine
+        var authResult = await EvaluateAuthorizationAsync(
+            env.ProjectId, request.EnvironmentId, request.Path, ct);
+        if (!authResult.IsAllowed)
+            return StatusCode(403, new { error = authResult.Reason });
+
+        // 3. Load swagger + resolve operation
+        var swagger = await _swaggerReader.ReadAsync(apiConfig.SwaggerUrl, ct);
+        if (swagger is null)
+            return BadRequest(new { error = "Failed to load Swagger document." });
+
+        var operation = swagger.Operations.FirstOrDefault(
+            o => o.Path == request.Path && o.OperationId == request.OperationId);
+        if (operation is null)
+            return NotFound(new { error = $"Operation '{request.OperationId}' not found." });
+
+        // 4. Execute with proper token
+        var sw     = Stopwatch.StartNew();
+        var result = await _apiExecution.ExecuteGetAsync(
+            swagger, operation, request.QueryParameters, apiConfig, ct);
+        sw.Stop();
+
+        // 5. Audit (failure must not abort the response)
+        await RecordApiAuditAsync(
+            env.ProjectId, request.EnvironmentId,
+            request.Path, "GET",
+            result.Succeeded ? result.Value!.StatusCode : 0,
+            result.Succeeded ? result.Value!.ResponseSizeBytes : 0,
+            result.Succeeded && result.Value!.IsSuccess,
+            sw.Elapsed, ct);
+
+        if (!result.Succeeded)
+            return BadRequest(new { error = result.Errors.FirstOrDefault() ?? "Execution failed." });
+
+        return Ok(new
+        {
+            raw        = result.Value!.Body,
+            statusCode = result.Value.StatusCode,
+            sizeBytes  = result.Value.ResponseSizeBytes,
+            durationMs = (long)result.Value.Duration.TotalMilliseconds,
+            isSuccess  = result.Value.IsSuccess,
+        });
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────────────
+
+    private async Task<AppAuthResult> EvaluateAuthorizationAsync(
+        Guid projectId, Guid environmentId, string path, CancellationToken ct)
+    {
+        var identityRoles = User.Claims
+            .Where(c => c.Type == ClaimTypes.Role)
+            .Select(c => c.Value)
+            .ToList();
+
+        return await _authEngine.EvaluateAsync(new AuthorizationRequest
+        {
+            UserId        = _currentUser.UserId,
+            IdentityRoles = identityRoles,
+            Operation     = "GET",
+            ResourceType  = "API",
+            ResourceName  = path,
+            ProjectId     = projectId,
+            EnvironmentId = environmentId,
+        }, ct);
+    }
+
+    private async Task RecordApiAuditAsync(
+        Guid      projectId,
+        Guid      environmentId,
+        string    path,
+        string    method,
+        int       statusCode,
+        long      responseSizeBytes,
+        bool      success,
+        TimeSpan  duration,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _audit.RecordAsync(
+                eventType:         Domain.Entities.AuditEventType.ApiCall,
+                userId:            _currentUser.UserId,
+                userName:          _currentUser.UserName,
+                resourceType:      "API",
+                resourceId:        path,
+                action:            method,
+                oldValue:          null,
+                newValue:          new { statusCode, responseSizeBytes, success },
+                projectId:         projectId,
+                environmentId:     environmentId,
+                executionDuration: duration);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ApiExplorerController: audit recording failed.");
+        }
+    }
+}
+
+/// <summary>Request body for the environment-driven execute endpoint.</summary>
+public sealed class ApiEnvironmentExecuteRequest
+{
+    public Guid                         EnvironmentId    { get; set; }
+    public string                       Path             { get; set; } = string.Empty;
+    public string                       OperationId      { get; set; } = string.Empty;
+    public Dictionary<string, string?>  QueryParameters  { get; set; } = new();
 }

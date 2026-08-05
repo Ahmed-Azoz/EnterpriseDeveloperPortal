@@ -1,0 +1,209 @@
+@using EnterpriseDeveloperPortal.Application.Projects.Dtos
+@model IEnumerable<ProjectDto>
+@{
+    ViewData["Title"] = "Resources";
+    ViewData["AdminActivePage"] = "Resources";
+}
+
+@section Breadcrumb {
+    <li class="breadcrumb-item"><a href="/Administration">Administration</a></li>
+    <li class="breadcrumb-item active">Resources</li>
+}
+
+@Html.Partial("~/Views/Administration/_AdminNav.cshtml")
+
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h5 class="mb-0"><i class="bi bi-boxes text-ep-accent me-2"></i>Resource Catalogue</h5>
+        <p class="text-ep-muted mb-0" style="font-size:0.85rem">
+            Auto-discovered database tables, views, and API endpoints. Sync keeps records in step with live infrastructure.
+        </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <select id="syncProjectSelect" class="form-select form-select-sm" style="width:auto;min-width:180px">
+            <option value="">— select project to sync —</option>
+            @foreach (var p in Model)
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+        </select>
+        <button id="syncBtn" class="ep-btn ep-btn-primary ep-btn-sm" disabled>
+            <i class="bi bi-arrow-repeat me-1"></i>Run Sync
+        </button>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+    <select id="filterProject" class="form-select form-select-sm" style="width:auto;min-width:160px">
+        <option value="">All projects</option>
+        @foreach (var p in Model)
+        {
+            <option value="@p.Id">@p.Name</option>
+        }
+    </select>
+    <select id="filterSource" class="form-select form-select-sm" style="width:auto">
+        <option value="">All sources</option>
+        <option value="Database">Database</option>
+        <option value="API">API</option>
+    </select>
+    <select id="filterStatus" class="form-select form-select-sm" style="width:auto">
+        <option value="">All statuses</option>
+        <option value="true">Active</option>
+        <option value="false">Inactive</option>
+    </select>
+    <input id="filterSearch" type="text" class="form-control form-control-sm" placeholder="Search resource name…" style="width:220px" />
+    <button id="applyFilters" class="ep-btn ep-btn-outline ep-btn-sm">
+        <i class="bi bi-funnel me-1"></i>Filter
+    </button>
+</div>
+
+<!-- Sync result banner -->
+<div id="syncResult" class="alert d-none mb-3"></div>
+
+<!-- Table -->
+<div class="ep-card p-0 overflow-hidden">
+    <div class="ep-table-wrapper">
+        <table class="ep-table" id="resourceTable">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Source</th>
+                    <th>Status</th>
+                    <th>Last Synced</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody id="resourceBody">
+                <tr>
+                    <td colspan="6" class="text-center text-ep-muted py-4">
+                        <i class="bi bi-arrow-repeat me-2"></i>Loading resources…
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="text-ep-muted mt-2" style="font-size:0.8rem" id="rowCount"></div>
+
+@section Scripts {
+<script>
+(function () {
+    const typeLabels = { 1: 'Table', 2: 'API', 3: 'View' };
+    const typeIcons  = { 1: 'bi-table', 2: 'bi-globe2', 3: 'bi-eye' };
+
+    async function loadResources() {
+        const params = new URLSearchParams();
+        const proj   = document.getElementById('filterProject').value;
+        const src    = document.getElementById('filterSource').value;
+        const status = document.getElementById('filterStatus').value;
+        const search = document.getElementById('filterSearch').value;
+        if (proj)   params.set('projectId', proj);
+        if (src)    params.set('source', src);
+        if (status) params.set('isActive', status);
+        if (search) params.set('search', search);
+
+        const tbody = document.getElementById('resourceBody');
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-ep-muted py-4"><i class="bi bi-hourglass-split me-2"></i>Loading…</td></tr>';
+
+        try {
+            const res  = await fetch('/Administration/GetResourcesData?' + params.toString());
+            const data = await res.json();
+            renderTable(data);
+        } catch (e) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>${e.message}</td></tr>`;
+        }
+    }
+
+    function renderTable(rows) {
+        const tbody = document.getElementById('resourceBody');
+        document.getElementById('rowCount').textContent = `Showing ${rows.length} resource(s)`;
+
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-ep-muted py-4">No resources match the current filters.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rows.map(r => {
+            const typeLabel = typeLabels[r.resourceType] ?? 'Unknown';
+            const typeIcon  = typeIcons[r.resourceType]  ?? 'bi-question';
+            const srcBadge  = r.source === 'API'
+                ? '<span class="ep-badge ep-badge-info">API</span>'
+                : '<span class="ep-badge ep-badge-neutral">Database</span>';
+            const statusBadge = r.isActive
+                ? '<span class="ep-badge ep-badge-success">Active</span>'
+                : '<span class="ep-badge ep-badge-warning">Inactive</span>';
+            const synced = r.lastSyncedAt
+                ? new Date(r.lastSyncedAt).toLocaleString()
+                : '<span class="text-ep-muted">Never</span>';
+            return `<tr>
+                <td class="fw-medium"><i class="bi ${typeIcon} me-2 text-ep-muted"></i>${escHtml(r.resourceName)}</td>
+                <td>${escHtml(typeLabel)}</td>
+                <td>${srcBadge}</td>
+                <td>${statusBadge}</td>
+                <td style="font-size:0.8rem">${synced}</td>
+                <td class="text-ep-muted" style="font-size:0.8rem;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(r.description ?? '')}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function escHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // Sync project
+    const syncSelect = document.getElementById('syncProjectSelect');
+    const syncBtn    = document.getElementById('syncBtn');
+    const syncResult = document.getElementById('syncResult');
+
+    syncSelect.addEventListener('change', () => {
+        syncBtn.disabled = !syncSelect.value;
+    });
+
+    syncBtn.addEventListener('click', async () => {
+        const pid = syncSelect.value;
+        if (!pid) return;
+
+        syncBtn.disabled = true;
+        syncBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Syncing…';
+        syncResult.className = 'alert d-none mb-3';
+
+        try {
+            const token = document.querySelector('meta[name="xsrf-token"]')?.content ?? '';
+            const res   = await fetch(`/Administration/SyncProject?projectId=${pid}`, {
+                method: 'POST',
+                headers: { 'X-XSRF-TOKEN': token },
+            });
+            const data = await res.json();
+
+            if (!res.ok || !data.success) {
+                syncResult.className = 'alert alert-danger mb-3';
+                syncResult.textContent = data.error ?? 'Sync failed.';
+            } else {
+                const summary = data.results.map(r =>
+                    `${r.environmentName} / ${r.source}: +${r.added} ~${r.updated} -${r.deactivated}${r.error ? ' ⚠ ' + r.error : ''}`
+                ).join(' | ');
+                syncResult.className = 'alert alert-success mb-3';
+                syncResult.innerHTML = `<i class="bi bi-check-circle me-2"></i>Sync complete. ${escHtml(summary)}`;
+                loadResources();
+            }
+        } catch (e) {
+            syncResult.className = 'alert alert-danger mb-3';
+            syncResult.textContent = e.message;
+        } finally {
+            syncBtn.disabled = false;
+            syncBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Run Sync';
+        }
+    });
+
+    // Filter wiring
+    document.getElementById('applyFilters').addEventListener('click', loadResources);
+    document.getElementById('filterSearch').addEventListener('keydown', e => {
+        if (e.key === 'Enter') loadResources();
+    });
+
+    loadResources();
+})();
+</script>
+}
