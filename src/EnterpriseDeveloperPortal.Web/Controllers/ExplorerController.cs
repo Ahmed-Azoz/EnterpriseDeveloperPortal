@@ -1,9 +1,16 @@
+using System.Data.Common;
+using System.Diagnostics;
+using System.Security.Claims;
 using System.Text.Json;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
+using EnterpriseDeveloperPortal.Application.Authorization;
+using EnterpriseDeveloperPortal.Application.Authorization.Interfaces;
+using AppAuthResult = EnterpriseDeveloperPortal.Application.Authorization.AuthorizationResult;
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
+using EnterpriseDeveloperPortal.Application.Common.Models;
 using EnterpriseDeveloperPortal.Application.Explorer;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
@@ -18,40 +25,44 @@ namespace EnterpriseDeveloperPortal.Web.Controllers;
 /// <summary>
 /// SQL Explorer — connects to external project databases.
 /// Project → Environment → Table → Columns → Conditions → Execute → Grid.
+/// <para>
+/// Execution flow per operation:
+/// Feature Flag → AuthorizationEngine → DatabaseConnectionFactory → SchemaReader → SqlExecutionService → AuditService.
+/// </para>
 /// </summary>
 [Authorize]
 public class ExplorerController : Controller
 {
-    private readonly IMediator                    _mediator;
-    private readonly IProjectEnvironmentRepository _environments;
-    private readonly ISchemaReader                _schemaReader;
-    private readonly ISqlExecutionService         _sqlExecution;
-    private readonly ISqlAuthorizationService     _sqlAuthorization;
-    private readonly IEncryptionService           _encryption;
-    private readonly ICurrentUserService          _currentUser;
-    private readonly AuditService                 _audit;
-    private readonly ILogger<ExplorerController>  _logger;
+    private readonly IMediator                       _mediator;
+    private readonly IProjectEnvironmentRepository   _environments;
+    private readonly ISchemaReader                   _schemaReader;
+    private readonly ISqlExecutionService            _sqlExecution;
+    private readonly IAuthorizationEngine            _authEngine;
+    private readonly IDatabaseConnectionFactory      _connectionFactory;
+    private readonly ICurrentUserService             _currentUser;
+    private readonly AuditService                    _audit;
+    private readonly ILogger<ExplorerController>     _logger;
 
     public ExplorerController(
         IMediator                    mediator,
         IProjectEnvironmentRepository environments,
         ISchemaReader                schemaReader,
         ISqlExecutionService         sqlExecution,
-        ISqlAuthorizationService     sqlAuthorization,
-        IEncryptionService           encryption,
+        IAuthorizationEngine         authEngine,
+        IDatabaseConnectionFactory   connectionFactory,
         ICurrentUserService          currentUser,
         AuditService                 audit,
         ILogger<ExplorerController>  logger)
     {
-        _mediator         = mediator;
-        _environments     = environments;
-        _schemaReader     = schemaReader;
-        _sqlExecution     = sqlExecution;
-        _sqlAuthorization = sqlAuthorization;
-        _encryption       = encryption;
-        _currentUser      = currentUser;
-        _audit            = audit;
-        _logger           = logger;
+        _mediator          = mediator;
+        _environments      = environments;
+        _schemaReader      = schemaReader;
+        _sqlExecution      = sqlExecution;
+        _authEngine        = authEngine;
+        _connectionFactory = connectionFactory;
+        _currentUser       = currentUser;
+        _audit             = audit;
+        _logger            = logger;
     }
 
     // ── Page ──────────────────────────────────────────────────────────────────
@@ -74,7 +85,10 @@ public class ExplorerController : Controller
 
     // ── Step 1: Environments for a project ────────────────────────────────────
 
-    /// <summary>Returns environments where SqlExplorerEnabled = true.</summary>
+    /// <summary>
+    /// Returns environments where SqlExplorerEnabled = true.
+    /// Feature flags control which environments appear (module on/off switch — not authorization).
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetSqlEnvironments(Guid projectId, CancellationToken ct)
     {
@@ -101,23 +115,24 @@ public class ExplorerController : Controller
     [HttpGet]
     public async Task<IActionResult> GetSqlTables(Guid environmentId, CancellationToken ct)
     {
-        var connStr = await ResolveConnectionStringAsync(environmentId, ct);
-        if (connStr is null)
+        await using var dbConn = await _connectionFactory.CreateAsync(environmentId, ct);
+        if (dbConn is null)
             return BadRequest(new { error = "Database connection is not configured for this environment." });
 
         try
         {
-            var tables = await _schemaReader.GetTablesAsync(connStr, ct);
+            await dbConn.OpenAsync(ct);
+            var tables = await _schemaReader.GetTablesAsync(dbConn.Connection, ct);
             return Json(tables.Select(t => new { t.Schema, t.Name, t.FullName }));
         }
-        catch (SqlException ex)
+        catch (DbException ex)
         {
             _logger.LogError(ex, "GetSqlTables: cannot connect to environment {Id}.", environmentId);
             return BadRequest(new { error = $"Cannot connect to database: {ex.Message}" });
         }
     }
 
-    // ── Step 3: Schema for a single table ────────────────────────────────────
+    // ── Step 3: Schema for a single table ─────────────────────────────────────
 
     [HttpGet]
     public async Task<IActionResult> GetTableSchema(
@@ -126,13 +141,14 @@ public class ExplorerController : Controller
         string tableName,
         CancellationToken ct)
     {
-        var connStr = await ResolveConnectionStringAsync(environmentId, ct);
-        if (connStr is null)
+        await using var dbConn = await _connectionFactory.CreateAsync(environmentId, ct);
+        if (dbConn is null)
             return BadRequest(new { error = "Database connection not configured." });
 
         try
         {
-            var schema = await _schemaReader.GetTableSchemaAsync(connStr, tableSchema, tableName, ct);
+            await dbConn.OpenAsync(ct);
+            var schema = await _schemaReader.GetTableSchemaAsync(dbConn.Connection, tableSchema, tableName, ct);
             if (schema is null) return NotFound(new { error = "Table not found." });
 
             return Json(new
@@ -151,7 +167,7 @@ public class ExplorerController : Controller
                 }),
             });
         }
-        catch (SqlException ex)
+        catch (DbException ex)
         {
             _logger.LogError(ex, "GetTableSchema: error reading schema for [{Schema}].[{Table}].",
                              tableSchema, tableName);
@@ -164,21 +180,43 @@ public class ExplorerController : Controller
     [HttpPost]
     public async Task<IActionResult> SqlSelect([FromBody] SqlExplorerRequest request, CancellationToken ct)
     {
-        var auth = await _sqlAuthorization.AuthorizeAsync(request.EnvironmentId, SqlOperation.Select, ct);
-        if (!auth.Succeeded)
-            return StatusCode(403, new { error = auth.Errors.FirstOrDefault() });
+        // 1. Feature flag (module enable/disable — not authorization)
+        var (env, flagError) = await LoadEnvAndCheckFlagAsync(request.EnvironmentId, "SELECT", ct);
+        if (flagError is not null) return flagError;
 
-        var (connStr, schema) = await ResolveConnAndSchemaAsync(request, ct);
-        if (connStr is null || schema is null)
-            return BadRequest(new { error = "Database or table schema could not be loaded." });
+        // 2. Authorization engine (identity → roles → permissions → resource → operation)
+        var authResult = await EvaluateAuthorizationAsync(
+            request.EnvironmentId, env!.ProjectId,
+            request.TableSchema, request.TableName, "SELECT", ct);
+        if (!authResult.IsAllowed)
+            return StatusCode(403, new { error = authResult.Reason });
 
-        var query  = MapToQuery(request);
-        var result = await _sqlExecution.ExecuteSelectAsync(connStr, query, schema, ct);
+        // 3. Connection + schema + execution
+        await using var dbConn = await _connectionFactory.CreateAsync(request.EnvironmentId, ct);
+        if (dbConn is null)
+            return BadRequest(new { error = "Database connection is not configured for this environment." });
+
+        await dbConn.OpenAsync(ct);
+
+        TableSchema? schema;
+        try   { schema = await _schemaReader.GetTableSchemaAsync(dbConn.Connection, request.TableSchema, request.TableName, ct); }
+        catch (DbException ex)
+        {
+            _logger.LogError(ex, "SqlSelect: cannot read schema [{S}].[{T}].", request.TableSchema, request.TableName);
+            return BadRequest(new { error = $"Cannot connect to database: {ex.Message}" });
+        }
+
+        if (schema is null) return BadRequest(new { error = "Table not found." });
+
+        var query = MapToQuery(request);
+        var sw    = Stopwatch.StartNew();
+        var result = await _sqlExecution.ExecuteSelectAsync(dbConn.Connection, query, schema, ct);
+        sw.Stop();
 
         if (!result.Succeeded)
             return BadRequest(new { error = string.Join("; ", result.Errors) });
 
-        await RecordAuditAsync(AuditEventType.Select, request, result.Value!.AffectedRowCount(), ct);
+        await RecordAuditAsync(AuditEventType.Select, request, result.Value!.AffectedRowCount(), dbConn, sw.Elapsed, ct);
 
         return Json(new
         {
@@ -196,21 +234,40 @@ public class ExplorerController : Controller
     [HttpPost]
     public async Task<IActionResult> SqlUpdate([FromBody] SqlExplorerRequest request, CancellationToken ct)
     {
-        var auth = await _sqlAuthorization.AuthorizeAsync(request.EnvironmentId, SqlOperation.Update, ct);
-        if (!auth.Succeeded)
-            return StatusCode(403, new { error = auth.Errors.FirstOrDefault() });
+        var (env, flagError) = await LoadEnvAndCheckFlagAsync(request.EnvironmentId, "UPDATE", ct);
+        if (flagError is not null) return flagError;
 
-        var (connStr, schema) = await ResolveConnAndSchemaAsync(request, ct);
-        if (connStr is null || schema is null)
-            return BadRequest(new { error = "Database or table schema could not be loaded." });
+        var authResult = await EvaluateAuthorizationAsync(
+            request.EnvironmentId, env!.ProjectId,
+            request.TableSchema, request.TableName, "UPDATE", ct);
+        if (!authResult.IsAllowed)
+            return StatusCode(403, new { error = authResult.Reason });
+
+        await using var dbConn = await _connectionFactory.CreateAsync(request.EnvironmentId, ct);
+        if (dbConn is null)
+            return BadRequest(new { error = "Database connection is not configured for this environment." });
+
+        await dbConn.OpenAsync(ct);
+
+        TableSchema? schema;
+        try   { schema = await _schemaReader.GetTableSchemaAsync(dbConn.Connection, request.TableSchema, request.TableName, ct); }
+        catch (DbException ex)
+        {
+            _logger.LogError(ex, "SqlUpdate: cannot read schema [{S}].[{T}].", request.TableSchema, request.TableName);
+            return BadRequest(new { error = $"Cannot connect to database: {ex.Message}" });
+        }
+
+        if (schema is null) return BadRequest(new { error = "Table not found." });
 
         var query  = MapToQuery(request);
-        var result = await _sqlExecution.ExecuteUpdateAsync(connStr, query, schema, ct);
+        var sw     = Stopwatch.StartNew();
+        var result = await _sqlExecution.ExecuteUpdateAsync(dbConn.Connection, query, schema, ct);
+        sw.Stop();
 
         if (!result.Succeeded)
             return BadRequest(new { error = string.Join("; ", result.Errors) });
 
-        await RecordAuditAsync(AuditEventType.Update, request, result.Value!.AffectedRows, ct);
+        await RecordAuditAsync(AuditEventType.Update, request, result.Value!.AffectedRows, dbConn, sw.Elapsed, ct);
 
         return Json(new
         {
@@ -224,21 +281,40 @@ public class ExplorerController : Controller
     [HttpPost]
     public async Task<IActionResult> SqlDelete([FromBody] SqlExplorerRequest request, CancellationToken ct)
     {
-        var auth = await _sqlAuthorization.AuthorizeAsync(request.EnvironmentId, SqlOperation.Delete, ct);
-        if (!auth.Succeeded)
-            return StatusCode(403, new { error = auth.Errors.FirstOrDefault() });
+        var (env, flagError) = await LoadEnvAndCheckFlagAsync(request.EnvironmentId, "DELETE", ct);
+        if (flagError is not null) return flagError;
 
-        var (connStr, schema) = await ResolveConnAndSchemaAsync(request, ct);
-        if (connStr is null || schema is null)
-            return BadRequest(new { error = "Database or table schema could not be loaded." });
+        var authResult = await EvaluateAuthorizationAsync(
+            request.EnvironmentId, env!.ProjectId,
+            request.TableSchema, request.TableName, "DELETE", ct);
+        if (!authResult.IsAllowed)
+            return StatusCode(403, new { error = authResult.Reason });
+
+        await using var dbConn = await _connectionFactory.CreateAsync(request.EnvironmentId, ct);
+        if (dbConn is null)
+            return BadRequest(new { error = "Database connection is not configured for this environment." });
+
+        await dbConn.OpenAsync(ct);
+
+        TableSchema? schema;
+        try   { schema = await _schemaReader.GetTableSchemaAsync(dbConn.Connection, request.TableSchema, request.TableName, ct); }
+        catch (DbException ex)
+        {
+            _logger.LogError(ex, "SqlDelete: cannot read schema [{S}].[{T}].", request.TableSchema, request.TableName);
+            return BadRequest(new { error = $"Cannot connect to database: {ex.Message}" });
+        }
+
+        if (schema is null) return BadRequest(new { error = "Table not found." });
 
         var query  = MapToQuery(request);
-        var result = await _sqlExecution.ExecuteDeleteAsync(connStr, query, schema, ct);
+        var sw     = Stopwatch.StartNew();
+        var result = await _sqlExecution.ExecuteDeleteAsync(dbConn.Connection, query, schema, ct);
+        sw.Stop();
 
         if (!result.Succeeded)
             return BadRequest(new { error = string.Join("; ", result.Errors) });
 
-        await RecordAuditAsync(AuditEventType.Delete, request, result.Value!.AffectedRows, ct);
+        await RecordAuditAsync(AuditEventType.Delete, request, result.Value!.AffectedRows, dbConn, sw.Elapsed, ct);
 
         return Json(new
         {
@@ -247,66 +323,62 @@ public class ExplorerController : Controller
         });
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
+    // ── Private helpers ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// Loads the environment, decrypts the password, and builds a SQL Server connection string.
-    /// Returns null if the environment or its DB connection is not configured.
+    /// Loads the environment and checks the relevant feature flag.
+    /// Feature flags are module on/off switches — they are NOT authorization.
+    /// Returns (env, null) on success or (null, errorResult) when the flag is off.
     /// </summary>
-    private async Task<string?> ResolveConnectionStringAsync(Guid environmentId, CancellationToken ct)
+    private async Task<(Domain.Entities.ProjectEnvironment? env, IActionResult? error)> LoadEnvAndCheckFlagAsync(
+        Guid environmentId, string operation, CancellationToken ct)
     {
         var env = await _environments.GetByIdAsync(environmentId, ct);
-        var db  = env?.DatabaseConnection;
 
-        if (db?.Server is null || db.DatabaseName is null)
-            return null;
+        if (env?.Features is null)
+            return (null, BadRequest(new { error = "Environment not found." }));
 
-        var password = _encryption.TryDecrypt(db.EncryptedPassword);
+        if (!env.Features.SqlExplorerEnabled)
+            return (null, StatusCode(403, new { error = "SQL Explorer is not enabled for this environment." }));
 
-        var csb = new SqlConnectionStringBuilder
-        {
-            DataSource              = db.Server,
-            InitialCatalog          = db.DatabaseName,
-            ConnectTimeout          = db.ConnectionTimeout > 0 ? db.ConnectionTimeout : 30,
-            TrustServerCertificate  = db.TrustServerCertificate,
-        };
+        if (operation == "UPDATE" && !env.Features.UpdateEnabled)
+            return (null, StatusCode(403, new { error = "Update operations are not permitted for this environment." }));
 
-        if (db.AuthenticationType == "Windows")
-        {
-            csb.IntegratedSecurity = true;
-        }
-        else
-        {
-            csb.UserID   = db.Username ?? string.Empty;
-            csb.Password = password ?? string.Empty;
-        }
+        if (operation == "DELETE" && !env.Features.DeleteEnabled)
+            return (null, StatusCode(403, new { error = "Delete operations are not permitted for this environment." }));
 
-        // Only set Encrypt when the caller explicitly requested it to avoid
-        // breaking older SQL Server instances that don't support forced encryption.
-        if (db.EncryptConnection)
-            csb.Encrypt = SqlConnectionEncryptOption.Mandatory;
-
-        return csb.ConnectionString;
+        return (env, null);
     }
 
-    private async Task<(string? connStr, TableSchema? schema)> ResolveConnAndSchemaAsync(
-        SqlExplorerRequest request, CancellationToken ct)
+    /// <summary>
+    /// Asks the AuthorizationEngine to evaluate whether the current user may perform
+    /// <paramref name="operation"/> on the specified table within the given project/environment.
+    /// </summary>
+    private async Task<AppAuthResult> EvaluateAuthorizationAsync(
+        Guid   environmentId,
+        Guid   projectId,
+        string tableSchema,
+        string tableName,
+        string operation,
+        CancellationToken ct)
     {
-        var connStr = await ResolveConnectionStringAsync(request.EnvironmentId, ct);
-        if (connStr is null) return (null, null);
+        var identityRoles = User.Claims
+            .Where(c => c.Type == ClaimTypes.Role)
+            .Select(c => c.Value)
+            .ToList();
 
-        try
+        var authRequest = new AuthorizationRequest
         {
-            var schema = await _schemaReader.GetTableSchemaAsync(
-                connStr, request.TableSchema, request.TableName, ct);
-            return (connStr, schema);
-        }
-        catch (SqlException ex)
-        {
-            _logger.LogError(ex, "Cannot read schema for [{S}].[{T}].",
-                             request.TableSchema, request.TableName);
-            return (null, null);
-        }
+            UserId        = _currentUser.UserId,
+            IdentityRoles = identityRoles,
+            Operation     = operation,
+            ResourceType  = "Table",
+            ResourceName  = $"{tableSchema}.{tableName}",
+            ProjectId     = projectId,
+            EnvironmentId = environmentId,
+        };
+
+        return await _authEngine.EvaluateAsync(authRequest, ct);
     }
 
     private static SqlExplorerQuery MapToQuery(SqlExplorerRequest r) => new()
@@ -333,24 +405,30 @@ public class ExplorerController : Controller
         AuditEventType     eventType,
         SqlExplorerRequest request,
         int                affectedRows,
+        DatabaseConnection dbConn,
+        TimeSpan           duration,
         CancellationToken  ct)
     {
         try
         {
             await _audit.RecordAsync(
-                eventType:    eventType,
-                userId:       _currentUser.UserId,
-                userName:     _currentUser.UserName,
-                resourceType: "Table",
-                resourceId:   $"{request.TableSchema}.{request.TableName}",
-                action:       eventType.ToString().ToUpperInvariant(),
-                oldValue:     null,
-                newValue:     new
+                eventType:         eventType,
+                userId:            _currentUser.UserId,
+                userName:          _currentUser.UserName,
+                resourceType:      "Table",
+                resourceId:        $"{request.TableSchema}.{request.TableName}",
+                action:            eventType.ToString().ToUpperInvariant(),
+                oldValue:          null,
+                newValue:          new
                 {
                     EnvironmentId = request.EnvironmentId,
                     AffectedRows  = affectedRows,
                     Conditions    = request.Conditions.Count,
-                });
+                },
+                projectId:         dbConn.ProjectId,
+                environmentId:     dbConn.EnvironmentId,
+                executionDuration: duration,
+                connectionName:    dbConn.ConnectionName);
         }
         catch (Exception ex)
         {

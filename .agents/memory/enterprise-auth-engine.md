@@ -41,6 +41,11 @@ description: Sprint 1 (implemented after Sprint 2) — Resource entity, RolePerm
 ## Migration
 - Migration name: `EnterpriseAuthorizationEngine`. Must specify `--context ApplicationDbContext` (multiple DbContexts in solution).
 
-## What Sprint 2 (SQL Explorer) still uses
-- ISqlAuthorizationService (feature-flag only) — NOT replaced yet; spec says "do not modify SQL Explorer."
-- IDatabaseConnectionFactory and IAuthorizationEngine are registered in DI and ready for Sprint 2 integration.
+## SQL Explorer integration (Sprint 1 refactor)
+- ISqlAuthorizationService and SqlAuthorizationService DELETED — replaced by IAuthorizationEngine.
+- ISchemaReader / ISqlExecutionService signatures changed: `string connectionString` → `DbConnection connection`.
+- ExplorerController no longer builds connection strings or injects IEncryptionService.
+- Execution flow: Feature Flag check (env.Features) → IAuthorizationEngine.EvaluateAsync → IDatabaseConnectionFactory.CreateAsync → SchemaReader → SqlExecutionService → AuditService.
+- Feature flags (SqlExplorerEnabled, UpdateEnabled, DeleteEnabled) remain as module on/off switches only.
+- AuthorizationResult name clash: Web project needs `using AppAuthResult = EnterpriseDeveloperPortal.Application.Authorization.AuthorizationResult` alias because Microsoft.AspNetCore.Authorization also has AuthorizationResult.
+- Audit now includes projectId, environmentId, executionDuration (Stopwatch), connectionName from DatabaseConnection.
