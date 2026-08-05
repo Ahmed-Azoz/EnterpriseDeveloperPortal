@@ -34,6 +34,10 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.Property<string>("Browser")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ConnectionName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("CorrelationId")
                         .HasColumnType("nvarchar(max)");
 
@@ -46,10 +50,16 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.Property<string>("Endpoint")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("EnvironmentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<long?>("ExecutionDurationTicks")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("ExecutionTimeMs")
                         .HasColumnType("bigint");
@@ -68,6 +78,9 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
 
                     b.Property<string>("OldValuesJson")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ReplayData")
                         .HasColumnType("nvarchar(max)");
@@ -93,6 +106,10 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EnvironmentId");
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("Timestamp");
 
@@ -142,6 +159,44 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("Categories", "prj");
                 });
 
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionAssignmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SubjectUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PermissionId");
+
+                    b.HasIndex("SubjectUserId");
+
+                    b.HasIndex("SubjectUserId", "PermissionId")
+                        .IsUnique();
+
+                    b.ToTable("PermissionAssignments", "cfg");
+                });
+
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -160,13 +215,26 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int>("Effect")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("Priority")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ResourceId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ResourceIdentifier")
@@ -187,6 +255,8 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("ResourceId");
 
                     b.HasIndex("ResourceType", "ResourceIdentifier", "Action");
 
@@ -408,6 +478,78 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("ProjectFeatures", "prj");
                 });
 
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.ResourceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("EnvironmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResourceName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ResourceType")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnvironmentId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("ProjectId", "EnvironmentId", "ResourceType", "ResourceName")
+                        .IsUnique()
+                        .HasFilter("[ProjectId] IS NOT NULL AND [EnvironmentId] IS NOT NULL");
+
+                    b.ToTable("Resources", "cfg");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RolePermissionRecord", b =>
+                {
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RoleId", "PermissionId");
+
+                    b.HasIndex("PermissionId");
+
+                    b.ToTable("RolePermissions", "cfg");
+                });
+
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -484,6 +626,27 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("Settings", "adm");
                 });
 
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionAssignmentRecord", b =>
+                {
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", "Permission")
+                        .WithMany("Assignments")
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Permission");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", b =>
+                {
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.ResourceRecord", "Resource")
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Resource");
+                });
+
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.Project", b =>
                 {
                     b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.Category", "Category")
@@ -537,6 +700,49 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Environment");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.ResourceRecord", b =>
+                {
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.ProjectEnvironment", "Environment")
+                        .WithMany()
+                        .HasForeignKey("EnvironmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Environment");
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RolePermissionRecord", b =>
+                {
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", "Permission")
+                        .WithMany("RoleLinks")
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Permission");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("RoleLinks");
                 });
 
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.Project", b =>

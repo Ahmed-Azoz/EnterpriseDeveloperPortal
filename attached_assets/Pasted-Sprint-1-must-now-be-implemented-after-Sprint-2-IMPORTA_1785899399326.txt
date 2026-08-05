@@ -1,0 +1,205 @@
+Sprint 1 must now be implemented after Sprint 2.
+
+IMPORTANT
+
+SQL Explorer already exists.
+
+Do NOT rewrite SQL Explorer.
+
+Do NOT regenerate UI.
+
+Do NOT remove any existing functionality.
+
+Build the missing infrastructure and integrate with the existing implementation.
+
+==================================================
+GOAL
+==================================================
+
+Implement the Enterprise Authorization Engine and Database Connection Engine.
+
+==================================================
+PART 1
+RESOURCES
+==================================================
+
+Create Resource entity.
+
+Fields
+
+Id
+
+ProjectId
+
+EnvironmentId
+
+ResourceType
+
+(Table, API, View)
+
+ResourceName
+
+Description
+
+==================================================
+PART 2
+PERMISSIONS
+==================================================
+
+Create
+
+RolePermission
+
+PermissionAssignment
+
+Update Permission entity.
+
+Support
+
+SELECT
+
+UPDATE
+
+DELETE
+
+GET
+
+POST
+
+PUT
+
+EXECUTE
+
+Allow
+
+Deny
+
+Priority
+
+Every Permission belongs to one Resource.
+
+==================================================
+PART 3
+AUTHORIZATION ENGINE
+==================================================
+
+Create AuthorizationService.
+
+Responsibilities
+
+Evaluate
+
+Current User
+
+↓
+
+Identity Roles
+
+↓
+
+PermissionAssignment
+
+↓
+
+RolePermission
+
+↓
+
+Permission
+
+↓
+
+Resource
+
+↓
+
+Operation
+
+↓
+
+Project
+
+↓
+
+Environment
+
+Return
+
+Allowed
+
+Denied
+
+Reason
+
+==================================================
+PART 4
+DATABASE CONNECTION ENGINE
+==================================================
+
+Create IDatabaseConnectionFactory.
+
+Responsibilities
+
+Load ProjectDatabaseConnection
+
+Decrypt credentials
+
+Create SqlConnection
+
+Support Production and PreProduction.
+
+This service becomes the ONLY place allowed to create SqlConnection.
+
+==================================================
+PART 5
+AUDIT
+==================================================
+
+Extend Audit.
+
+Store
+
+ProjectId
+
+EnvironmentId
+
+ExecutionDuration
+
+ConnectionName
+
+==================================================
+PART 6
+INTEGRATION
+==================================================
+
+Integrate AuthorizationService and IDatabaseConnectionFactory into the existing solution.
+
+Do NOT modify SQL Explorer yet.
+
+Only expose the services so Sprint 2 can consume them.
+
+==================================================
+ACCEPTANCE CRITERIA
+==================================================
+
+✔ Resource entity created
+
+✔ RolePermission created
+
+✔ PermissionAssignment created
+
+✔ AuthorizationService implemented
+
+✔ DatabaseConnectionFactory implemented
+
+✔ Audit extended
+
+✔ EF migrations generated
+
+Return only
+
+Modified files
+
+Architecture summary
+
+Breaking changes

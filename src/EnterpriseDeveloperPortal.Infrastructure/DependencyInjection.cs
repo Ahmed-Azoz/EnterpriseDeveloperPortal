@@ -61,6 +61,14 @@ public static class DependencyInjection
         services.AddScoped<Application.SqlExplorer.Interfaces.ISqlExecutionService,     Infrastructure.SqlExplorer.SqlExecutionService>();
         services.AddScoped<Application.SqlExplorer.Interfaces.ISqlAuthorizationService, Infrastructure.SqlExplorer.SqlAuthorizationService>();
 
+        // Sprint 1 — Enterprise Authorization Engine
+        services.AddScoped<Application.Authorization.Interfaces.IAuthorizationEngine,
+                            Infrastructure.Authorization.AuthorizationEngine>();
+
+        // Sprint 1 — Database Connection Factory (single authorised source of SqlConnection)
+        services.AddScoped<Application.Common.Interfaces.IDatabaseConnectionFactory,
+                            Infrastructure.DatabaseConnection.DatabaseConnectionFactory>();
+
         // API Explorer — typed HttpClient + execution service
         services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>();
         services.AddScoped<Application.ApiExplorer.Interfaces.IApiExecutionService, Infrastructure.ApiExplorer.ApiExecutionService>();
