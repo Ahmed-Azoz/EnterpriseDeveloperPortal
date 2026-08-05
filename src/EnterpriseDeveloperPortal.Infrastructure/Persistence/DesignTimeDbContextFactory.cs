@@ -1,77 +1,92 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Configuration;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence;
 
 /// <summary>
-/// Design-time factory so EF tools can create the ApplicationDbContext without relying on the
-/// startup project. It reads the connection string from the environment variable
-/// <c>ConnectionStrings__DefaultConnection</c>, then tries to parse
-/// <c>appsettings.Development.json</c> in the working directory (or the API project folder).
-/// If no valid connection string is found it throws an <see cref="InvalidOperationException"/>
-/// with actionable guidance rather than silently falling back to a hard-coded LocalDB string.
+/// Design-time factory used by EF Core tooling (<c>dotnet ef</c> and Visual Studio PMC).
+/// Resolves the connection string without depending on a running host or any specific
+/// startup project.  Resolution order:
+/// <list type="number">
+///   <item>Environment variable <c>ConnectionStrings__DefaultConnection</c></item>
+///   <item><c>appsettings.json</c> + <c>appsettings.Development.json</c> found in the
+///         Web project folder, located by probing paths relative to the working directory.</item>
+/// </list>
 /// </summary>
-public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<ApplicationDbContext>
+public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<ApplicationDbContext>
 {
     public ApplicationDbContext CreateDbContext(string[] args)
     {
-        // 1. Environment variable (preferred — works in CI and Replit).
         var conn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
 
-        // 2. appsettings.Development.json alongside the current working directory.
         if (string.IsNullOrWhiteSpace(conn))
-            conn = TryReadFromAppsettings();
+            conn = TryReadFromWebProject();
 
         if (string.IsNullOrWhiteSpace(conn))
-        {
             throw new InvalidOperationException(
                 "No SQL Server connection string found for design-time migrations. " +
-                "Set the environment variable 'ConnectionStrings__DefaultConnection', " +
-                "or add the connection string to " +
-                "'src/EnterpriseDeveloperPortal.Api/appsettings.Development.json' " +
-                "under the 'ConnectionStrings:DefaultConnection' key.");
-        }
+                "Set the 'ConnectionStrings__DefaultConnection' environment variable, or ensure " +
+                "appsettings.json / appsettings.Development.json exists in the Web project folder " +
+                "with a valid 'ConnectionStrings:DefaultConnection' value.");
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(conn, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName))
+            .UseSqlServer(conn,
+                b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName))
             .Options;
 
         return new ApplicationDbContext(options);
     }
 
-    private static string? TryReadFromAppsettings()
+    /// <summary>
+    /// Probes several paths relative to the current working directory to locate the
+    /// Web project folder, then builds an <see cref="IConfiguration"/> from its
+    /// appsettings files.  The CWD varies by invocation:
+    /// <list type="bullet">
+    ///   <item>Visual Studio PMC → CWD = startup project (Web)</item>
+    ///   <item><c>dotnet ef</c> from solution root → CWD = solution root</item>
+    ///   <item><c>dotnet ef</c> from Infrastructure project → CWD = Infrastructure folder</item>
+    /// </list>
+    /// </summary>
+    private static string? TryReadFromWebProject()
     {
-        // Probe up to two candidate paths: the CWD and the API project folder.
-        var basePath = Directory.GetCurrentDirectory();
+        const string webProject = "EnterpriseDeveloperPortal.Web";
+        var cwd = Directory.GetCurrentDirectory();
+
         var candidates = new[]
         {
-            Path.Combine(basePath, "appsettings.Development.json"),
-            Path.Combine(basePath, "..", "src", "EnterpriseDeveloperPortal.Api", "appsettings.Development.json"),
+            cwd,                                                         // PMC / already in Web
+            Path.Combine(cwd, "src", webProject),                       // from solution root
+            Path.Combine(cwd, "..", webProject),                        // from sibling project
+            Path.Combine(cwd, "..", "src", webProject),                 // from Infrastructure
         };
 
-        foreach (var path in candidates)
+        foreach (var candidate in candidates)
         {
-            if (!File.Exists(path))
+            var resolved = Path.GetFullPath(candidate);
+            if (!Directory.Exists(resolved))
+                continue;
+
+            if (!File.Exists(Path.Combine(resolved, "appsettings.json")))
                 continue;
 
             try
             {
-                var json = File.ReadAllText(path);
-                using var doc = System.Text.Json.JsonDocument.Parse(json);
-                if (doc.RootElement.TryGetProperty("ConnectionStrings", out var cs) &&
-                    cs.TryGetProperty("DefaultConnection", out var def))
-                {
-                    var value = def.GetString();
-                    if (!string.IsNullOrWhiteSpace(value))
-                        return value;
-                }
+                var config = new ConfigurationBuilder()
+                    .SetBasePath(resolved)
+                    .AddJsonFile("appsettings.json",             optional: true, reloadOnChange: false)
+                    .AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: false)
+                    .AddEnvironmentVariables()
+                    .Build();
+
+                var value = config.GetConnectionString("DefaultConnection");
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value;
             }
             catch (Exception ex)
             {
-                // Log a warning instead of silently swallowing; the caller will throw if no
-                // valid connection string is ultimately found.
                 Console.Error.WriteLine(
-                    $"[DesignTimeDbContextFactory] Warning: could not read '{path}': {ex.Message}");
+                    $"[DesignTimeDbContextFactory] Warning: could not read config from '{resolved}': {ex.Message}");
             }
         }
 
