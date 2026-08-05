@@ -1,0 +1,159 @@
+I want to perform a complete architecture review of the authorization model before we continue development.
+
+Do NOT modify any code.
+Do NOT generate any code.
+Analyze only.
+
+Please answer with the current implementation and compare it to enterprise best practices.
+
+Review the following:
+
+1. Authentication
+- How are users authenticated?
+- ASP.NET Core Identity only?
+- Any custom authentication?
+
+2. Authorization
+- How are permissions currently enforced?
+- Are they Role-based?
+- Resource-based?
+- Policy-based?
+
+3. Identity Integration
+- Is there a bridge between:
+    IdentityUser
+    IdentityRole
+and the domain:
+    User
+    Role
+    Permission
+
+If not, explain the impact.
+
+4. Role Model
+Does the current schema support:
+
+Role
+    ↓
+Permissions
+
+If yes, show how.
+If not, explain why.
+
+5. User Permissions
+
+Can a single user receive permissions without belonging to a role?
+
+If yes, how?
+
+If not, explain.
+
+6. Project Permissions
+
+Can I configure:
+
+Ahmed
+↓
+
+License Management
+↓
+
+Production
+↓
+
+Allowed
+
+?
+
+7. Environment Permissions
+
+Can I allow:
+
+Ahmed
+
+Production
+
+and deny
+
+PreProduction
+
+?
+
+8. Table Permissions
+
+Can I allow:
+
+Customers
+SELECT
+
+Orders
+SELECT
+
+Orders
+DELETE
+
+individually?
+
+If not, what is missing?
+
+9. API Permissions
+
+Can permissions be assigned per API endpoint?
+
+Example:
+
+GET /licenses
+
+Allowed
+
+GET /users
+
+Denied
+
+10. SQL Permissions
+
+Can I configure:
+
+SELECT
+
+UPDATE
+
+DELETE
+
+independently?
+
+11. Audit Permissions
+
+Can I know exactly:
+
+Who
+
+Executed what
+
+On which table
+
+In which environment
+
+At what time
+
+12. Missing Entities
+
+List every missing entity required for a true enterprise authorization model.
+
+13. Missing Relationships
+
+List every missing foreign key / join table.
+
+14. Final Verdict
+
+Can the current permission model support:
+
+- SQL Explorer
+- API Explorer
+- Dynamic Database Connections
+- Production / PreProduction isolation
+
+without redesign?
+
+If not, provide the recommended architecture only.
+No code.
