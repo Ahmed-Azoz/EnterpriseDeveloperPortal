@@ -86,9 +86,13 @@ public static class DependencyInjection
         services.AddSingleton<Application.Monitoring.IApiHealthService,
                               Infrastructure.Monitoring.ApiHealthService>();
 
-        // Notifications — singleton ring buffer
+        // Notifications — DB-backed singleton (IServiceScopeFactory for scoped DB access)
         services.AddSingleton<Application.Notifications.INotificationService,
-                              Infrastructure.Notifications.InMemoryNotificationService>();
+                              Infrastructure.Notifications.DbNotificationService>();
+
+        // Connection health history
+        services.AddScoped<Application.Monitoring.IConnectionHealthHistoryRepository,
+                           Infrastructure.Persistence.Repositories.ConnectionHealthHistoryRepository>();
 
         // Saved operations
         services.AddScoped<Application.SavedOperations.ISavedOperationRepository,

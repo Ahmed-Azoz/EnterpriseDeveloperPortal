@@ -51,6 +51,12 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     // Saved operations (Sprint 4)
     public DbSet<SavedOperationRecord> SavedOperations { get; set; } = default!;
 
+    // Connection health history (Final Patch)
+    public DbSet<ConnectionHealthHistoryRecord> ConnectionHealthHistory { get; set; } = default!;
+
+    // Notifications persisted (Final Patch)
+    public DbSet<StoredNotification> Notifications { get; set; } = default!;
+
     // ── Model configuration ───────────────────────────────────────────────────
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

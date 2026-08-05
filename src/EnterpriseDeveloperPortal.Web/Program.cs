@@ -186,7 +186,22 @@ try
         // HTTPS Strict-Transport-Security — production only; in development and
         // Replit's reverse-proxy environment TLS is terminated at the edge.
         app.UseHsts();
-        app.UseHttpsRedirection();
+        // Prevent browser Back from restoring authenticated pages after logout.
+    // OnStarting fires after auth runs so User.Identity is already populated.
+    app.Use(async (context, next) =>
+    {
+        context.Response.OnStarting(() =>
+        {
+            if (!context.Response.Headers.ContainsKey("Cache-Control"))
+                context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            if (!context.Response.Headers.ContainsKey("Pragma"))
+                context.Response.Headers["Pragma"] = "no-cache";
+            return Task.CompletedTask;
+        });
+        await next();
+    });
+
+    app.UseHttpsRedirection();
     }
 
     app.UseStaticFiles();

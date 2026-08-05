@@ -5,3 +5,4 @@
 - [Enterprise Authorization Engine](enterprise-auth-engine.md) — Resource entity, RolePermission join, PermissionAssignment, AuthorizationEngine evaluation chain, DatabaseConnectionFactory, Audit Sprint 1 extension.
 - [Resource Discovery Sprint 3](resource-discovery-sprint3.md) — IResourceDiscoveryService, ResourceRecord schema extension, dual IApiExecutionService overloads, token acquisition flow, environment-driven API Explorer.
 - [Sprint 4 decisions](sprint4-decisions.md) — Swagger cache, hosted services, monitoring singletons, notifications ring buffer, SavedOperations migration, ReportService (no packages), Dashboard real data.
+- [Final Patch decisions](final-patch-decisions.md) — Auth bypass fixes, connection health DB persistence, notifications DB persistence (DbNotificationService singleton+IServiceScopeFactory), Saved Ops UI, logout POST form fix, Cache-Control no-store middleware.

@@ -100,10 +100,32 @@ public class ApiExplorerController : Controller
         return Json(result.Value.Operations.Where(o => o.Path == path).ToArray());
     }
 
-    /// <summary>Legacy execute endpoint — used by the manual-URL flow.</summary>
+    /// <summary>
+    /// Legacy execute endpoint — used by the manual-URL flow.
+    /// Authorization is enforced via <see cref="IAuthorizationEngine"/> before execution.
+    /// </summary>
     [HttpPost]
-    public async Task<IActionResult> Execute([FromBody] ApiExecuteRequest request)
+    public async Task<IActionResult> Execute([FromBody] ApiExecuteRequest request, CancellationToken ct)
     {
+        // Authorization — every execution path must go through the engine
+        var identityRoles = User.Claims
+            .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role)
+            .Select(c => c.Value).ToList();
+
+        var authResult = await _authEngine.EvaluateAsync(new AuthorizationRequest
+        {
+            UserId        = _currentUser.UserId,
+            IdentityRoles = identityRoles,
+            Operation     = "GET",
+            ResourceType  = "Api",
+            ResourceName  = request.Path ?? string.Empty,
+            EnvironmentId = null,
+            ProjectId     = null,
+        }, ct);
+
+        if (!authResult.IsAllowed)
+            return StatusCode(403, new { error = authResult.Reason ?? "Access denied." });
+
         var result = await _mediator.Send(
             new ExecuteApiCommand(request.SwaggerUrl, request.Path, request.OperationId, request.QueryParameters));
         if (!result.Succeeded)
