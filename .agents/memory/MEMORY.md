@@ -2,3 +2,4 @@
 - [Pluggable authentication system](pluggable-auth.md) — IAuthenticationProvider design: AddIdentityCore vs AddIdentity, cookie issuance in controller, AuthenticationDbContext separation, IdentitySeeder pattern.
 - [Project environment refactoring](project-env-refactoring.md) — Replaced free-form ProjectIntegration blob with typed ProjectEnvironment + 3 sub-entities; shared-PK 1:1 pattern; EncryptionService via Data Protection.
 - [SQL Explorer Sprint 2](sql-explorer-sprint2.md) — External-DB SQL Explorer: SchemaReader, SqlExecutionService, feature-flag auth; ParseValue coercion order; connection string builder rules.
+- [Enterprise Authorization Engine](enterprise-auth-engine.md) — Resource entity, RolePermission join, PermissionAssignment, AuthorizationEngine evaluation chain, DatabaseConnectionFactory, Audit Sprint 1 extension.

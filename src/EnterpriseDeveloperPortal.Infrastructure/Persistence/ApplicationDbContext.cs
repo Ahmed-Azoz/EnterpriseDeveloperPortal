@@ -42,8 +42,11 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<SettingRecord>  Settings    { get; set; } = default!;
 
     // Permissions module
-    public DbSet<RoleRecord>       Roles       { get; set; } = default!;
-    public DbSet<PermissionRecord> Permissions { get; set; } = default!;
+    public DbSet<RoleRecord>                Roles                { get; set; } = default!;
+    public DbSet<PermissionRecord>          Permissions          { get; set; } = default!;
+    public DbSet<ResourceRecord>            Resources            { get; set; } = default!;
+    public DbSet<RolePermissionRecord>      RolePermissions      { get; set; } = default!;
+    public DbSet<PermissionAssignmentRecord> PermissionAssignments { get; set; } = default!;
 
     // ── Model configuration ───────────────────────────────────────────────────
 
@@ -63,6 +66,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
         ApplySoftDeleteFilter<SettingRecord>(modelBuilder);
         ApplySoftDeleteFilter<RoleRecord>(modelBuilder);
         ApplySoftDeleteFilter<PermissionRecord>(modelBuilder);
+        ApplySoftDeleteFilter<ResourceRecord>(modelBuilder);
+        ApplySoftDeleteFilter<PermissionAssignmentRecord>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

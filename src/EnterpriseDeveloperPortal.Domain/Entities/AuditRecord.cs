@@ -5,23 +5,12 @@ namespace EnterpriseDeveloperPortal.Domain.Entities;
 /// </summary>
 public enum AuditEventType
 {
-    /// <summary>A user authentication event (sign-in or sign-out).</summary>
-    Login,
-
-    /// <summary>A read/query operation on a protected resource.</summary>
-    Select,
-
-    /// <summary>A mutation of an existing resource.</summary>
-    Update,
-
-    /// <summary>A removal of a resource.</summary>
-    Delete,
-
-    /// <summary>An outbound or inbound API call.</summary>
-    ApiCall,
-
-    /// <summary>An administrative action such as configuration change or user management.</summary>
-    Administration
+    Login          = 1,
+    Select         = 2,
+    Update         = 3,
+    Delete         = 4,
+    ApiCall        = 5,
+    Administration = 6,
 }
 
 /// <summary>
@@ -30,56 +19,47 @@ public enum AuditEventType
 /// </summary>
 public class AuditRecord
 {
-    /// <summary>Gets or sets the unique identifier for this audit record.</summary>
-    public Guid Id { get; set; }
+    public Guid           Id                  { get; set; }
+    public AuditEventType EventType           { get; set; }
+    public DateTime       Timestamp           { get; set; }
+    public Guid?          UserId              { get; set; }
+    public string?        UserName            { get; set; }
 
-    /// <summary>Gets or sets the broad category of the event (e.g. <see cref="AuditEventType.Login"/>).</summary>
-    public AuditEventType EventType { get; set; }
+    // ── Resource context ──────────────────────────────────────────────────────
+    public string?        ResourceType        { get; set; }
+    public string?        ResourceIdentifier  { get; set; }
+    public string?        Action              { get; set; }
 
-    /// <summary>Gets or sets the UTC date and time at which the event occurred.</summary>
-    public DateTime Timestamp { get; set; }
+    // ── Project / environment context (Sprint 1 extension) ────────────────────
+    /// <summary>The project this event was performed in, if applicable.</summary>
+    public Guid?          ProjectId           { get; set; }
 
-    /// <summary>Gets or sets the ID of the user who performed the action, or <see langword="null"/> for anonymous/system events.</summary>
-    public Guid? UserId { get; set; }
+    /// <summary>The environment (Production / PreProduction) this event was performed in.</summary>
+    public Guid?          EnvironmentId       { get; set; }
 
-    /// <summary>Gets or sets the display name of the user who performed the action.</summary>
-    public string? UserName { get; set; }
+    // ── Payload snapshots ─────────────────────────────────────────────────────
+    public string?        OldValuesJson       { get; set; }
+    public string?        NewValuesJson       { get; set; }
+    public string?        DeletedSnapshotJson { get; set; }
 
-    /// <summary>Gets or sets the type of the resource that was acted upon (e.g. <c>"Project"</c>).</summary>
-    public string? ResourceType { get; set; }
+    // ── Performance ───────────────────────────────────────────────────────────
+    /// <summary>Wall-clock execution time of the audited operation in milliseconds (legacy field).</summary>
+    public long           ExecutionTimeMs     { get; set; }
 
-    /// <summary>Gets or sets an identifier for the specific resource instance (e.g. the project name or its ID).</summary>
-    public string? ResourceIdentifier { get; set; }
+    /// <summary>Precise execution duration of the audited operation (Sprint 1 extension).</summary>
+    public TimeSpan?      ExecutionDuration   { get; set; }
 
-    /// <summary>Gets or sets the action that was performed (e.g. <c>"Create"</c>, <c>"Delete"</c>).</summary>
-    public string? Action { get; set; }
-
-    /// <summary>Gets or sets a JSON snapshot of the resource's state before the operation.</summary>
-    public string? OldValuesJson { get; set; }
-
-    /// <summary>Gets or sets a JSON snapshot of the resource's state after the operation.</summary>
-    public string? NewValuesJson { get; set; }
-
-    /// <summary>Gets or sets a JSON snapshot preserved at the time a resource was deleted, enabling replays.</summary>
-    public string? DeletedSnapshotJson { get; set; }
-
-    /// <summary>Gets or sets the wall-clock execution time of the operation in milliseconds.</summary>
-    public long ExecutionTimeMs { get; set; }
-
-    /// <summary>Gets or sets the User-Agent string of the browser that initiated the request, if applicable.</summary>
-    public string? Browser { get; set; }
-
-    /// <summary>Gets or sets the originating IP address of the request.</summary>
-    public string? IpAddress { get; set; }
-
-    /// <summary>Gets or sets the correlation ID used to trace the request across service boundaries.</summary>
-    public string? CorrelationId { get; set; }
-
-    /// <summary>Gets or sets the endpoint path that handled the request (e.g. <c>"/projects/create"</c>).</summary>
-    public string? Endpoint { get; set; }
-
+    // ── Connection context (Sprint 1 extension) ───────────────────────────────
     /// <summary>
-    /// Gets or sets serialised request or query data that can be used to replay the audited operation.
+    /// The logical name of the database connection used (e.g. <c>"LicensePortal.Production"</c>).
+    /// Populated by DatabaseConnectionFactory when a project database is accessed.
     /// </summary>
-    public string? ReplayData { get; set; }
+    public string?        ConnectionName      { get; set; }
+
+    // ── Request metadata ──────────────────────────────────────────────────────
+    public string?        Browser             { get; set; }
+    public string?        IpAddress           { get; set; }
+    public string?        CorrelationId       { get; set; }
+    public string?        Endpoint            { get; set; }
+    public string?        ReplayData          { get; set; }
 }

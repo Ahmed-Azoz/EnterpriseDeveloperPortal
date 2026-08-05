@@ -5,20 +5,14 @@ using EnterpriseDeveloperPortal.Domain.Entities;
 namespace EnterpriseDeveloperPortal.Application.Auditing.Services;
 
 /// <summary>
-/// Standalone audit writer.  RecordAsync stages the record AND commits it immediately
-/// via IUnitOfWork so audit entries persist regardless of any outer transaction context.
-/// Command/query handlers that already own a UoW transaction can call IAuditRepository
-/// directly and commit once for both the domain change and the audit record.
-/// </summary>
-/// <summary>
 /// Application service that creates and persists <see cref="AuditRecord"/> instances.
-/// Called by controllers and other services to record auditable events; each call commits immediately
-/// so that audit records are never silently lost inside a surrounding transaction.
+/// Each call commits immediately via <see cref="IUnitOfWork"/> so audit entries persist
+/// regardless of any surrounding transaction context.
 /// </summary>
 public class AuditService
 {
     private readonly IAuditRepository _repo;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IUnitOfWork      _unitOfWork;
 
     public AuditService(IAuditRepository repo, IUnitOfWork unitOfWork)
     {
@@ -26,20 +20,30 @@ public class AuditService
         _unitOfWork = unitOfWork;
     }
 
+    /// <summary>
+    /// Records an auditable event. All parameters after <paramref name="newValue"/>
+    /// are optional and do not break existing call sites.
+    /// </summary>
     public async Task RecordAsync(
         AuditEventType eventType,
-        Guid?   userId,
-        string? userName,
-        string? resourceType,
-        string? resourceId,
-        string? action,
-        object? oldValue,
-        object? newValue,
-        string? endpoint      = null,
-        string? ip            = null,
-        string? browser       = null,
-        string? correlationId = null,
-        string? replayData    = null)
+        Guid?          userId,
+        string?        userName,
+        string?        resourceType,
+        string?        resourceId,
+        string?        action,
+        object?        oldValue,
+        object?        newValue,
+        // ── optional context ──────────────────────────────────────────────────
+        string?        endpoint          = null,
+        string?        ip                = null,
+        string?        browser           = null,
+        string?        correlationId     = null,
+        string?        replayData        = null,
+        // ── Sprint 1 extensions ───────────────────────────────────────────────
+        Guid?          projectId         = null,
+        Guid?          environmentId     = null,
+        TimeSpan?      executionDuration = null,
+        string?        connectionName    = null)
     {
         var record = new AuditRecord
         {
@@ -51,20 +55,30 @@ public class AuditService
             ResourceType        = resourceType,
             ResourceIdentifier  = resourceId,
             Action              = action,
-            OldValuesJson       = oldValue is null ? null : System.Text.Json.JsonSerializer.Serialize(oldValue),
-            NewValuesJson       = newValue is null ? null : System.Text.Json.JsonSerializer.Serialize(newValue),
+            ProjectId           = projectId,
+            EnvironmentId       = environmentId,
+            ExecutionDuration   = executionDuration,
+            ExecutionTimeMs     = executionDuration.HasValue
+                                  ? (long)executionDuration.Value.TotalMilliseconds
+                                  : 0,
+            ConnectionName      = connectionName,
+            OldValuesJson       = oldValue is null
+                                  ? null
+                                  : System.Text.Json.JsonSerializer.Serialize(oldValue),
+            NewValuesJson       = newValue is null
+                                  ? null
+                                  : System.Text.Json.JsonSerializer.Serialize(newValue),
             DeletedSnapshotJson = eventType == AuditEventType.Delete
-                ? System.Text.Json.JsonSerializer.Serialize(oldValue)
-                : null,
-            ExecutionTimeMs = 0,
-            Browser         = browser,
-            IpAddress       = ip,
-            CorrelationId   = correlationId,
-            Endpoint        = endpoint,
-            ReplayData      = replayData
+                                  ? System.Text.Json.JsonSerializer.Serialize(oldValue)
+                                  : null,
+            Browser             = browser,
+            IpAddress           = ip,
+            CorrelationId       = correlationId,
+            Endpoint            = endpoint,
+            ReplayData          = replayData,
         };
 
         await _repo.AddAsync(record);
-        await _unitOfWork.SaveChangesAsync(); // commit standalone — audit records must not be silently lost
+        await _unitOfWork.SaveChangesAsync();
     }
 }
