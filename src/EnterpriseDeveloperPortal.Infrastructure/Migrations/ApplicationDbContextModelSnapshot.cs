@@ -159,6 +159,52 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("Categories", "prj");
                 });
 
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.ConnectionHealthHistoryRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EnvironmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EnvironmentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("FailureCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("ResponseTimeMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnvironmentId");
+
+                    b.HasIndex("Timestamp");
+
+                    b.HasIndex("EnvironmentId", "Timestamp");
+
+                    b.ToTable("ConnectionHealthHistory", "mon");
+                });
+
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionAssignmentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -695,6 +741,49 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Settings", "adm");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.StoredNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsRead");
+
+                    b.HasIndex("Timestamp");
+
+                    b.ToTable("Notifications", "ntf");
                 });
 
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionAssignmentRecord", b =>

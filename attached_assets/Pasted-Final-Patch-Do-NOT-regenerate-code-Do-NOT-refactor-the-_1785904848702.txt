@@ -1,0 +1,96 @@
+Final Patch
+
+Do NOT regenerate code.
+
+Do NOT refactor the architecture.
+
+Implement only the remaining production fixes.
+
+==================================================
+1. AUTHORIZATION
+==================================================
+
+Fix every SQL execution path and every API execution path.
+
+Every execution must pass through AuthorizationEngine.
+
+There must be no alternative execution path.
+
+Remove every possible authorization bypass.
+
+==================================================
+2. CONNECTION HEALTH HISTORY
+==================================================
+
+Persist Connection Health History into the database.
+
+Track:
+
+- Environment
+- Project
+- Timestamp
+- Status
+- ResponseTime
+- ErrorMessage
+- FailureCount
+
+Keep the existing monitoring service.
+
+==================================================
+3. NOTIFICATIONS
+==================================================
+
+Persist notifications into the database.
+
+The existing polling API and UI must continue to work without changes.
+
+==================================================
+4. SAVED OPERATIONS UI
+==================================================
+
+Build the UI for Saved Operations.
+
+Support:
+
+- Saved SQL Queries
+- Saved API Requests
+- Favorites
+- Recent
+- Search
+- Delete
+
+Reuse the existing backend APIs.
+
+==================================================
+5. LOGOUT REVIEW
+==================================================
+
+Review the complete logout flow.
+
+Verify:
+
+- Cookie authentication logout
+- ASP.NET Core Identity SignOutAsync
+- Authentication cookie removal
+- Session cleanup
+- Claims cleanup
+- Anti-forgery behavior
+- Redirect after logout
+
+If logout already works correctly, do not change anything.
+
+If logout is broken, fix it completely.
+
+After logout:
+
+- The authentication cookie must be removed.
+- The user must no longer access any protected page.
+- Browser Back must not restore authenticated pages.
+- Every protected endpoint must redirect to Login (or return 401 for APIs).
+
+==================================================
+RETURN ONLY
+
+- Modified files
+- Architecture summary
+- Breaking changes
