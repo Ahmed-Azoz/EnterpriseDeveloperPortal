@@ -53,8 +53,13 @@ public static class DependencyInjection
         // Administration module
         services.AddScoped<Application.Administration.Interfaces.ISettingRepository, Infrastructure.Persistence.Repositories.SettingRepository>();
 
-        // Explorer
+        // Explorer (portal internal entities — Category, Project, Role, etc.)
         services.AddScoped<Application.Explorer.IDynamicQueryService, Infrastructure.Explorer.DynamicQueryService>();
+
+        // SQL Explorer (external project databases — Sprint 2)
+        services.AddScoped<Application.SqlExplorer.Interfaces.ISchemaReader,            Infrastructure.SqlExplorer.SchemaReader>();
+        services.AddScoped<Application.SqlExplorer.Interfaces.ISqlExecutionService,     Infrastructure.SqlExplorer.SqlExecutionService>();
+        services.AddScoped<Application.SqlExplorer.Interfaces.ISqlAuthorizationService, Infrastructure.SqlExplorer.SqlAuthorizationService>();
 
         // API Explorer — typed HttpClient + execution service
         services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>();

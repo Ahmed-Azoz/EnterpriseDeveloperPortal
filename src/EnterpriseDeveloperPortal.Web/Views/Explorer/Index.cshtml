@@ -1,31 +1,34 @@
 @model EnterpriseDeveloperPortal.Web.ViewModels.ExplorerIndexViewModel
 @{
-    ViewData["Title"] = "Database Explorer";
+    ViewData["Title"] = "SQL Explorer";
 }
 
 @section Breadcrumb {
-    <li class="breadcrumb-item active">Explorer</li>
+    <li class="breadcrumb-item active">SQL Explorer</li>
 }
 
 <div class="page-header">
     <div>
-        <h5><i class="bi bi-search text-ep-accent me-2"></i>Database Explorer</h5>
-        <p>Select a project and table, build your query conditions, and browse results.</p>
+        <h5><i class="bi bi-database text-ep-accent me-2"></i>SQL Explorer</h5>
+        <p>Connect to a project environment, select a table, build conditions, and execute — no SQL required.</p>
     </div>
     <div class="d-flex gap-2">
-        <button class="btn btn-ep-ghost btn-sm" id="exportCsv" disabled>
+        <button class="btn btn-ep-ghost btn-sm" id="exportCsvBtn" disabled title="Export results as CSV">
             <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV
         </button>
     </div>
 </div>
 
 <div class="row g-3">
-    <!-- Left: query builder -->
-    <div class="col-md-3">
+
+    <!-- ═══════════════════════════ LEFT PANEL ══════════════════════════════ -->
+    <div class="col-xl-3 col-md-4">
+
+        <!-- Step 1: Project & Environment -->
         <div class="ep-card mb-3">
             <div class="ep-card-header">
-                <i class="bi bi-folder text-ep-accent"></i>
-                <h6 class="ep-card-title">Project & Table</h6>
+                <i class="bi bi-layers text-ep-accent"></i>
+                <h6 class="ep-card-title">1 · Project &amp; Environment</h6>
             </div>
             <div class="ep-card-body">
                 <div class="mb-3">
@@ -38,66 +41,151 @@
                         }
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="tableSelect">Table</label>
-                    <select id="tableSelect" class="form-select" disabled>
-                        <option value="">Select table…</option>
-                    </select>
-                </div>
                 <div>
-                    <label class="form-label" for="actionSelect">Action</label>
-                    <select id="actionSelect" class="form-select">
-                        <option value="Select">Select</option>
-                        <option value="Update">Update</option>
-                        <option value="Delete">Delete</option>
+                    <label class="form-label" for="envSelect">Environment</label>
+                    <select id="envSelect" class="form-select" disabled>
+                        <option value="">Select environment…</option>
                     </select>
+                    <div id="envNoSql" class="form-text text-warning d-none">
+                        <i class="bi bi-exclamation-triangle me-1"></i>No SQL-enabled environments.
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="ep-card mb-3">
+        <!-- Step 2: Table -->
+        <div class="ep-card mb-3" id="tableCard" style="opacity:.4;pointer-events:none">
             <div class="ep-card-header">
-                <i class="bi bi-funnel text-ep-accent"></i>
-                <h6 class="ep-card-title">Conditions</h6>
+                <i class="bi bi-table text-ep-accent"></i>
+                <h6 class="ep-card-title">2 · Table</h6>
             </div>
             <div class="ep-card-body">
-                <div id="conditionBuilder"></div>
-                <button class="btn btn-ep-ghost btn-sm w-100 mt-1" id="addCondition">
+                <input id="tableSearch" type="text" class="form-control mb-2" placeholder="Filter tables…" disabled>
+                <div id="tableList" style="max-height:240px;overflow-y:auto"></div>
+            </div>
+        </div>
+
+        <!-- Step 3: Action -->
+        <div class="ep-card mb-3" id="actionCard" style="opacity:.4;pointer-events:none">
+            <div class="ep-card-header">
+                <i class="bi bi-lightning text-ep-accent"></i>
+                <h6 class="ep-card-title">3 · Action</h6>
+            </div>
+            <div class="ep-card-body">
+                <div class="btn-group w-100" role="group" aria-label="SQL action">
+                    <input type="radio" class="btn-check" name="sqlAction" id="actSelect" value="SELECT" checked>
+                    <label class="btn btn-outline-secondary btn-sm" for="actSelect"><i class="bi bi-search me-1"></i>SELECT</label>
+
+                    <input type="radio" class="btn-check" name="sqlAction" id="actUpdate" value="UPDATE">
+                    <label class="btn btn-outline-warning btn-sm" for="actUpdate" id="actUpdateLabel">
+                        <i class="bi bi-pencil me-1"></i>UPDATE
+                    </label>
+
+                    <input type="radio" class="btn-check" name="sqlAction" id="actDelete" value="DELETE">
+                    <label class="btn btn-outline-danger btn-sm" for="actDelete" id="actDeleteLabel">
+                        <i class="bi bi-trash me-1"></i>DELETE
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 4: Columns (SELECT columns / UPDATE SET values) -->
+        <div class="ep-card mb-3" id="columnsCard" style="opacity:.4;pointer-events:none">
+            <div class="ep-card-header">
+                <i class="bi bi-layout-three-columns text-ep-accent"></i>
+                <h6 class="ep-card-title" id="columnsCardTitle">4 · Columns</h6>
+            </div>
+            <div class="ep-card-body" id="columnsCardBody"></div>
+        </div>
+
+        <!-- Step 5: Conditions -->
+        <div class="ep-card mb-3" id="conditionsCard" style="opacity:.4;pointer-events:none">
+            <div class="ep-card-header">
+                <i class="bi bi-funnel text-ep-accent"></i>
+                <h6 class="ep-card-title">5 · Conditions</h6>
+            </div>
+            <div class="ep-card-body">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="text-ep-muted" style="font-size:.8rem">Logic:</span>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <input type="radio" class="btn-check" name="condLogic" id="logicAnd" value="AND" checked>
+                        <label class="btn btn-outline-secondary" for="logicAnd">AND</label>
+                        <input type="radio" class="btn-check" name="condLogic" id="logicOr" value="OR">
+                        <label class="btn btn-outline-secondary" for="logicOr">OR</label>
+                    </div>
+                </div>
+                <div id="conditionList"></div>
+                <button class="btn btn-ep-ghost btn-sm w-100 mt-2" id="addConditionBtn">
                     <i class="bi bi-plus-lg me-1"></i>Add Condition
                 </button>
             </div>
         </div>
 
-        <button class="btn btn-ep-primary w-100" id="executeBtn">
-            <i class="bi bi-play-fill me-1"></i>Execute Query
+        <!-- Execute -->
+        <button class="btn btn-ep-primary w-100 mb-2" id="executeBtn" disabled>
+            <i class="bi bi-play-fill me-1"></i>Execute
         </button>
+
+        <!-- Executed SQL preview -->
+        <div id="sqlPreviewCard" class="ep-card d-none">
+            <div class="ep-card-header" style="cursor:pointer" data-bs-toggle="collapse" data-bs-target="#sqlPreviewBody">
+                <i class="bi bi-code text-ep-accent"></i>
+                <h6 class="ep-card-title">Executed SQL</h6>
+                <i class="bi bi-chevron-down ms-auto"></i>
+            </div>
+            <div class="collapse" id="sqlPreviewBody">
+                <div class="ep-card-body p-0">
+                    <pre id="sqlPreviewText" class="mb-0 p-2" style="font-size:.75rem;overflow-x:auto;background:#0d1117;color:#c9d1d9;border-radius:0 0 8px 8px;white-space:pre-wrap"></pre>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Right: results -->
-    <div class="col-md-9">
-        <div class="ep-card">
+    <!-- ═══════════════════════════ RIGHT PANEL ══════════════════════════════ -->
+    <div class="col-xl-9 col-md-8">
+        <div class="ep-card h-100">
             <div class="ep-card-header">
-                <i class="bi bi-table text-ep-accent"></i>
-                <h6 class="ep-card-title">Results</h6>
-                <span class="ep-badge ep-badge-neutral ms-2" id="rowCount" style="display:none"></span>
+                <i class="bi bi-grid text-ep-accent"></i>
+                <h6 class="ep-card-title" id="resultsTitle">Results</h6>
+                <span class="ep-badge ep-badge-neutral ms-2 d-none" id="rowCountBadge"></span>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    <div id="paginationControls" class="d-none d-flex align-items-center gap-1" style="font-size:.8rem">
+                        <button class="btn btn-ep-ghost btn-sm px-1" id="prevPageBtn" disabled>
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <span id="pageLabel">Page 1</span>
+                        <button class="btn btn-ep-ghost btn-sm px-1" id="nextPageBtn" disabled>
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
             </div>
             <div class="ep-card-body p-0">
+                <!-- Empty state -->
                 <div id="resultEmpty" class="ep-empty-state py-5">
-                    <i class="bi bi-table empty-icon"></i>
-                    <h6>No results yet</h6>
-                    <p>Select a project, table, and optional conditions, then click <strong>Execute Query</strong>.</p>
+                    <i class="bi bi-database-fill empty-icon" style="opacity:.3"></i>
+                    <h6 class="mt-2">No results yet</h6>
+                    <p class="text-ep-muted">Select a project, environment, and table — then click <strong>Execute</strong>.</p>
                 </div>
-                <div id="resultsContainer" style="display:none;overflow-x:auto">
-                    <table class="table table-hover w-100 mb-0" style="font-size:0.85rem">
-                        <thead id="resultsHead"></thead>
+
+                <!-- Loading state -->
+                <div id="resultLoading" class="ep-empty-state py-5 d-none">
+                    <div class="spinner-border text-ep-accent" role="status" style="width:2rem;height:2rem"></div>
+                    <p class="mt-3 text-ep-muted">Executing query…</p>
+                </div>
+
+                <!-- Mutation result (UPDATE / DELETE) -->
+                <div id="mutationResult" class="d-none p-4">
+                    <div class="alert mb-0" id="mutationAlert" role="alert"></div>
+                </div>
+
+                <!-- Data grid -->
+                <div id="resultsContainer" class="d-none" style="overflow-x:auto">
+                    <table class="table table-hover w-100 mb-0" style="font-size:.83rem">
+                        <thead id="resultsHead" class="table-dark"></thead>
                         <tbody id="resultsBody"></tbody>
                     </table>
                 </div>
-            </div>
-            <div class="ep-card-footer" id="pagerContainer" style="display:none">
-                <nav aria-label="Results pagination">
-                    <ul class="pagination pagination-sm mb-0" id="pager"></ul>
-                </nav>
             </div>
         </div>
     </div>
@@ -105,124 +193,639 @@
 
 @section Scripts {
 <script>
-var lastResults = [];
-var currentPage = 1;
-var pageSize = 50;
+'use strict';
 
-document.getElementById('projectSelect').addEventListener('change', async function () {
-    var pid = this.value;
-    var tableSel = document.getElementById('tableSelect');
-    tableSel.innerHTML = '<option value="">Loading…</option>';
-    tableSel.disabled = true;
-    if (!pid) { tableSel.innerHTML = '<option value="">Select table…</option>'; return; }
-    try {
-        var tables = await fetch('/Explorer/GetTables?projectId=' + pid, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(r => r.json());
-        tableSel.innerHTML = '<option value="">Select table…</option>' +
-            tables.map(function (t) { return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>'; }).join('');
-        tableSel.disabled = false;
-    } catch (err) {
-        showToast(err.message, 'danger');
-        tableSel.innerHTML = '<option value="">Error loading tables</option>';
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentEnvironmentId = null;
+let currentSchema        = null;   // TableSchema returned by GetTableSchema
+let currentTableSchema   = null;   // e.g. "dbo"
+let currentTableName     = null;
+let currentEnvMeta       = null;   // { updateEnabled, deleteEnabled }
+let lastResults          = [];
+let currentPage          = 1;
+let totalCount           = 0;
+const pageSize           = 100;
+
+const xsrfToken = () =>
+    document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || '';
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+function esc(v) {
+    return String(v ?? '')
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;');
+}
+
+function showToast(msg, type = 'danger') {
+    const t = document.createElement('div');
+    t.className = `toast align-items-center text-white bg-${type} border-0 show`;
+    t.setAttribute('role', 'alert');
+    t.innerHTML = `<div class="d-flex"><div class="toast-body">${esc(msg)}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+    let tc = document.getElementById('toastContainer');
+    if (!tc) {
+        tc = document.createElement('div');
+        tc.id = 'toastContainer';
+        tc.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        tc.style.zIndex = 9999;
+        document.body.appendChild(tc);
     }
+    tc.appendChild(t);
+    setTimeout(() => t.remove(), 5000);
+}
+
+function panelEnabled(cardId, enabled) {
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    card.style.opacity = enabled ? '1' : '0.4';
+    card.style.pointerEvents = enabled ? '' : 'none';
+}
+
+function getAction() {
+    return document.querySelector('input[name="sqlAction"]:checked')?.value ?? 'SELECT';
+}
+function getConditionLogic() {
+    return document.querySelector('input[name="condLogic"]:checked')?.value ?? 'AND';
+}
+
+// ── Step 1: Project change → load environments ────────────────────────────────
+document.getElementById('projectSelect').addEventListener('change', async function () {
+    const projectId = this.value;
+    resetFromEnvironment();
+
+    const envSelect = document.getElementById('envSelect');
+    const noSql     = document.getElementById('envNoSql');
+    envSelect.innerHTML = '<option value="">Select environment…</option>';
+    envSelect.disabled  = true;
+    noSql.classList.add('d-none');
+
+    if (!projectId) return;
+
+    const envs = await apiFetch(`/Explorer/GetSqlEnvironments?projectId=${projectId}`);
+    if (!envs || envs.length === 0) {
+        noSql.classList.remove('d-none');
+        return;
+    }
+
+    envs.forEach(e => {
+        const opt  = document.createElement('option');
+        opt.value  = e.id;
+        opt.text   = e.name + (e.type === 'Production' ? ' (Production)' : ' (Pre-Production)');
+        opt.dataset.updateEnabled = e.updateEnabled;
+        opt.dataset.deleteEnabled = e.deleteEnabled;
+        envSelect.appendChild(opt);
+    });
+    envSelect.disabled = false;
 });
 
-document.getElementById('addCondition').addEventListener('click', function () {
-    var cb  = document.getElementById('conditionBuilder');
-    var idx = cb.children.length;
-    var row = document.createElement('div');
-    row.className = 'd-flex gap-1 mb-2 align-items-center';
-    row.innerHTML =
-        '<select class="form-select form-select-sm cond-field" style="width:90px">' +
-        '<option>Id</option><option>Name</option><option>CreatedBy</option></select>' +
-        '<select class="form-select form-select-sm cond-op" style="width:80px">' +
-        '<option value="Equal">=</option><option value="Contains">Contains</option></select>' +
-        '<input class="form-control form-control-sm cond-val flex-grow-1" placeholder="Value" />' +
-        '<button class="btn btn-ep-ghost btn-icon text-ep-danger rm-cond" type="button" aria-label="Remove condition">' +
-        '<i class="bi bi-x"></i></button>';
-    row.querySelector('.rm-cond').addEventListener('click', function () { row.remove(); });
-    cb.appendChild(row);
+// ── Step 1b: Environment change → load tables ─────────────────────────────────
+document.getElementById('envSelect').addEventListener('change', async function () {
+    resetFromEnvironment();
+    currentEnvironmentId = this.value || null;
+
+    if (!currentEnvironmentId) return;
+
+    const opt = this.options[this.selectedIndex];
+    currentEnvMeta = {
+        updateEnabled: opt.dataset.updateEnabled === 'true',
+        deleteEnabled: opt.dataset.deleteEnabled === 'true',
+    };
+
+    // Disable action buttons based on feature flags
+    document.getElementById('actUpdate').disabled = !currentEnvMeta.updateEnabled;
+    document.getElementById('actUpdateLabel').style.opacity = currentEnvMeta.updateEnabled ? '1' : '0.4';
+    document.getElementById('actDelete').disabled = !currentEnvMeta.deleteEnabled;
+    document.getElementById('actDeleteLabel').style.opacity = currentEnvMeta.deleteEnabled ? '1' : '0.4';
+    // Reset to SELECT if current action was disabled
+    if ((getAction() === 'UPDATE' && !currentEnvMeta.updateEnabled) ||
+        (getAction() === 'DELETE' && !currentEnvMeta.deleteEnabled)) {
+        document.getElementById('actSelect').checked = true;
+    }
+
+    panelEnabled('tableCard', true);
+    document.getElementById('tableSearch').disabled = false;
+
+    const tables = await apiFetch(`/Explorer/GetSqlTables?environmentId=${currentEnvironmentId}`);
+    if (!tables) { panelEnabled('tableCard', false); return; }
+
+    renderTableList(tables);
 });
 
-document.getElementById('executeBtn').addEventListener('click', async function () {
-    var pid   = document.getElementById('projectSelect').value;
-    var table = document.getElementById('tableSelect').value;
-    if (!pid || !table) { showToast('Select a project and table first.', 'warning'); return; }
+// ── Step 2: Table list ────────────────────────────────────────────────────────
+function renderTableList(tables) {
+    const list = document.getElementById('tableList');
+    list.innerHTML = '';
 
-    this.disabled = true;
-    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running…';
+    // Group by schema
+    const bySchema = {};
+    tables.forEach(t => {
+        (bySchema[t.schema] = bySchema[t.schema] || []).push(t);
+    });
 
-    var cg = { Operator: 0, Conditions: [] };
-    document.querySelectorAll('#conditionBuilder .d-flex').forEach(function (r) {
-        cg.Conditions.push({
-            Field:    r.querySelector('.cond-field').value,
-            Operator: r.querySelector('.cond-op').value,
-            Value:    r.querySelector('.cond-val').value
+    Object.keys(bySchema).sort().forEach(schema => {
+        const header = document.createElement('div');
+        header.className = 'text-ep-muted fw-semibold px-1 mt-2 mb-1';
+        header.style.fontSize = '.72rem';
+        header.style.textTransform = 'uppercase';
+        header.textContent = schema;
+        list.appendChild(header);
+
+        bySchema[schema].forEach(t => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-ep-ghost btn-sm w-100 text-start py-1 px-2 table-btn';
+            btn.style.fontSize = '.83rem';
+            btn.dataset.schema = t.schema;
+            btn.dataset.name   = t.name;
+            btn.innerHTML = `<i class="bi bi-table me-1 text-ep-accent"></i>${esc(t.name)}`;
+            btn.addEventListener('click', () => selectTable(t.schema, t.name, btn));
+            list.appendChild(btn);
         });
     });
 
-    var req = {
-        projectId:      pid,
-        tableName:      table,
-        action:         document.getElementById('actionSelect').value,
-        page:           1,
-        pageSize:       pageSize,
-        ConditionGroup: cg
-    };
-
-    try {
-        var res = await fetch('/Explorer/Execute', {
-            method:  'POST',
-            headers: {
-                'Content-Type':    'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-XSRF-TOKEN':    document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || ''
-            },
-            body: JSON.stringify(req)
-        }).then(r => r.json());
-
-        lastResults = (res.value || res).items || (res.value || res).Items || [];
-        renderResults(lastResults);
-        document.getElementById('exportCsv').disabled = lastResults.length === 0;
-    } catch (err) {
-        showToast(err.message, 'danger');
-    } finally {
-        this.disabled = false;
-        this.innerHTML = '<i class="bi bi-play-fill me-1"></i>Execute Query';
-    }
-});
-
-function renderResults(items) {
-    document.getElementById('resultEmpty').style.display = items.length === 0 ? '' : 'none';
-    document.getElementById('resultsContainer').style.display = items.length === 0 ? 'none' : '';
-    var badge = document.getElementById('rowCount');
-    badge.textContent = items.length + ' row' + (items.length !== 1 ? 's' : '');
-    badge.style.display = '';
-
-    if (items.length === 0) return;
-
-    var cols = Object.keys(items[0]);
-    document.getElementById('resultsHead').innerHTML =
-        '<tr>' + cols.map(function (c) { return '<th>' + escapeHtml(c) + '</th>'; }).join('') + '</tr>';
-    document.getElementById('resultsBody').innerHTML = items.map(function (row) {
-        return '<tr>' + cols.map(function (c) {
-            var val = row[c];
-            return '<td>' + (val != null ? escapeHtml(String(val)) : '<span class="text-ep-muted">null</span>') + '</td>';
-        }).join('') + '</tr>';
-    }).join('');
+    // Filter behaviour
+    document.getElementById('tableSearch').addEventListener('input', function () {
+        const q = this.value.toLowerCase();
+        list.querySelectorAll('.table-btn').forEach(b => {
+            b.style.display = b.dataset.name.toLowerCase().includes(q) ? '' : 'none';
+        });
+        list.querySelectorAll('.text-ep-muted').forEach(h => {
+            const visible = Array.from(h.nextElementSibling
+                ? h.parentElement.querySelectorAll('.table-btn')
+                : [])
+                .some(b => b.style.display !== 'none');
+        });
+    });
 }
 
-document.getElementById('exportCsv').addEventListener('click', function () {
+async function selectTable(schema, name, btn) {
+    // Highlight selected
+    document.querySelectorAll('.table-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    currentTableSchema = schema;
+    currentTableName   = name;
+    currentSchema      = null;
+    panelEnabled('actionCard', false);
+    panelEnabled('columnsCard', false);
+    panelEnabled('conditionsCard', false);
+    document.getElementById('executeBtn').disabled = true;
+
+    const result = await apiFetch(
+        `/Explorer/GetTableSchema?environmentId=${currentEnvironmentId}` +
+        `&tableSchema=${encodeURIComponent(schema)}&tableName=${encodeURIComponent(name)}`
+    );
+    if (!result) return;
+
+    currentSchema = result;
+    buildQueryBuilder();
+    panelEnabled('actionCard', true);
+    panelEnabled('columnsCard', true);
+    panelEnabled('conditionsCard', true);
+    document.getElementById('executeBtn').disabled = false;
+}
+
+// ── Step 3: Action change ─────────────────────────────────────────────────────
+document.querySelectorAll('input[name="sqlAction"]').forEach(r =>
+    r.addEventListener('change', buildQueryBuilder)
+);
+
+// ── Step 4+5: Build column selectors + condition builder ──────────────────────
+function buildQueryBuilder() {
+    if (!currentSchema) return;
+    const action = getAction();
+
+    // Column panel title
+    const cardTitle = document.getElementById('columnsCardTitle');
+    cardTitle.textContent = action === 'UPDATE' ? '4 · Set Values' : '4 · Columns';
+
+    const body = document.getElementById('columnsCardBody');
+    body.innerHTML = '';
+
+    if (action === 'SELECT') {
+        // All / None toggles
+        const toggleRow = document.createElement('div');
+        toggleRow.className = 'd-flex gap-1 mb-2';
+        toggleRow.innerHTML = `<button type="button" class="btn btn-ep-ghost btn-sm" id="selAll">All</button>
+                               <button type="button" class="btn btn-ep-ghost btn-sm" id="selNone">None</button>`;
+        body.appendChild(toggleRow);
+        body.querySelector('#selAll').addEventListener('click', () =>
+            body.querySelectorAll('.col-check').forEach(c => c.checked = true));
+        body.querySelector('#selNone').addEventListener('click', () =>
+            body.querySelectorAll('.col-check').forEach(c => c.checked = false));
+
+        currentSchema.columns.forEach(col => {
+            const div = document.createElement('div');
+            div.className = 'form-check';
+            div.innerHTML = `
+                <input class="form-check-input col-check" type="checkbox" id="col_${esc(col.name)}"
+                       value="${esc(col.name)}" checked>
+                <label class="form-check-label" for="col_${esc(col.name)}" style="font-size:.83rem">
+                    ${esc(col.name)}
+                    <span class="text-ep-muted" style="font-size:.72rem">${esc(col.dataType)}${col.isNullable ? '' : ' *'}${col.isPrimaryKey ? ' 🔑' : ''}${col.isForeignKey ? ' 🔗' : ''}</span>
+                </label>`;
+            body.appendChild(div);
+        });
+
+        // Sort builder
+        const sortDiv = document.createElement('div');
+        sortDiv.className = 'mt-3';
+        sortDiv.innerHTML = `<div class="text-ep-muted fw-semibold mb-1" style="font-size:.75rem;text-transform:uppercase">Sort</div>
+            <div id="sortList"></div>
+            <button type="button" class="btn btn-ep-ghost btn-sm w-100 mt-1" id="addSortBtn">
+                <i class="bi bi-plus-lg me-1"></i>Add Sort
+            </button>`;
+        body.appendChild(sortDiv);
+        document.getElementById('addSortBtn')?.addEventListener('click', addSort);
+
+    } else if (action === 'UPDATE') {
+        // For each column (except PKs) show a text input for new value
+        const pkCols = new Set(currentSchema.primaryKeys ?? []);
+        currentSchema.columns
+            .filter(c => !pkCols.has(c.name))
+            .forEach(col => {
+                const div = document.createElement('div');
+                div.className = 'mb-2';
+                div.innerHTML = `
+                    <label class="form-label mb-0" style="font-size:.8rem">
+                        ${esc(col.name)} <span class="text-ep-muted" style="font-size:.72rem">${esc(col.dataType)}</span>
+                    </label>
+                    <input type="text" class="form-control form-control-sm update-val"
+                           data-col="${esc(col.name)}" placeholder="Leave blank to skip">`;
+                body.appendChild(div);
+            });
+        if (body.querySelectorAll('.update-val').length === 0)
+            body.innerHTML = '<p class="text-ep-muted" style="font-size:.83rem">No updatable columns (all are primary keys).</p>';
+
+    } else {
+        // DELETE — no column selection, just conditions
+        body.innerHTML = `<p class="text-ep-muted" style="font-size:.83rem">
+            <i class="bi bi-info-circle me-1"></i>Add WHERE conditions below to target rows for deletion.</p>`;
+    }
+
+    // Reset conditions
+    document.getElementById('conditionList').innerHTML = '';
+    addCondition(); // start with one empty condition
+}
+
+// ── Conditions ────────────────────────────────────────────────────────────────
+function addCondition() {
+    if (!currentSchema) return;
+    const list = document.getElementById('conditionList');
+    const idx  = list.children.length;
+
+    const row = document.createElement('div');
+    row.className = 'condition-row d-flex gap-1 mb-2 align-items-start';
+    row.dataset.idx = idx;
+
+    // Column select
+    const colSel = document.createElement('select');
+    colSel.className = 'form-select form-select-sm condition-col';
+    colSel.style.flex = '1';
+    currentSchema.columns.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c.name;
+        o.text  = c.name;
+        o.dataset.isTextual = c.isTextual;
+        o.dataset.isNumeric = c.isNumeric;
+        colSel.appendChild(o);
+    });
+
+    // Operator select
+    const opSel = document.createElement('select');
+    opSel.className = 'form-select form-select-sm condition-op';
+    opSel.style.width = '120px';
+    opSel.style.flex  = 'none';
+
+    // Value input
+    const valIn = document.createElement('input');
+    valIn.type  = 'text';
+    valIn.className = 'form-control form-control-sm condition-val';
+    valIn.style.flex = '1';
+    valIn.placeholder = 'Value';
+
+    // Remove button
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn btn-ep-ghost btn-sm px-1';
+    removeBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+    removeBtn.addEventListener('click', () => row.remove());
+
+    // Populate operators based on selected column type
+    function refreshOperators() {
+        const opt  = colSel.options[colSel.selectedIndex];
+        const isTxt = opt?.dataset.isTextual === 'true';
+        const isNum = opt?.dataset.isNumeric === 'true';
+
+        opSel.innerHTML = '';
+        const ops = ['=', '!='];
+        if (isNum) ops.push('>', '<', '>=', '<=');
+        if (isTxt) ops.push('LIKE', 'NOT LIKE', 'STARTS WITH', 'ENDS WITH');
+        ops.push('IS NULL', 'IS NOT NULL');
+
+        ops.forEach(o => {
+            const opt = document.createElement('option');
+            opt.value = opt.text = o;
+            opSel.appendChild(opt);
+        });
+
+        opSel.addEventListener('change', () => {
+            const noVal = opSel.value === 'IS NULL' || opSel.value === 'IS NOT NULL';
+            valIn.style.display = noVal ? 'none' : '';
+        });
+    }
+
+    colSel.addEventListener('change', refreshOperators);
+    refreshOperators();
+
+    row.appendChild(colSel);
+    row.appendChild(opSel);
+    row.appendChild(valIn);
+    row.appendChild(removeBtn);
+    list.appendChild(row);
+}
+
+document.getElementById('addConditionBtn').addEventListener('click', addCondition);
+
+// ── Sort rows ─────────────────────────────────────────────────────────────────
+function addSort() {
+    const list = document.getElementById('sortList');
+    if (!list || !currentSchema) return;
+
+    const row = document.createElement('div');
+    row.className = 'd-flex gap-1 mb-1';
+
+    const colSel = document.createElement('select');
+    colSel.className = 'form-select form-select-sm sort-col';
+    colSel.style.flex = '1';
+    currentSchema.columns.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c.name; o.text = c.name;
+        colSel.appendChild(o);
+    });
+
+    const dirSel = document.createElement('select');
+    dirSel.className = 'form-select form-select-sm sort-dir';
+    dirSel.style.width = '80px'; dirSel.style.flex = 'none';
+    ['ASC', 'DESC'].forEach(d => {
+        const o = document.createElement('option');
+        o.value = d === 'DESC' ? 'true' : 'false'; o.text = d;
+        dirSel.appendChild(o);
+    });
+
+    const rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'btn btn-ep-ghost btn-sm px-1';
+    rm.innerHTML = '<i class="bi bi-x-lg"></i>';
+    rm.addEventListener('click', () => row.remove());
+
+    row.appendChild(colSel); row.appendChild(dirSel); row.appendChild(rm);
+    list.appendChild(row);
+}
+
+// ── Execute ───────────────────────────────────────────────────────────────────
+document.getElementById('executeBtn').addEventListener('click', executeQuery);
+
+async function executeQuery() {
+    if (!currentEnvironmentId || !currentTableName || !currentSchema) return;
+
+    const action = getAction();
+
+    const conditions = collectConditions();
+    if ((action === 'UPDATE' || action === 'DELETE') && conditions.length === 0) {
+        showToast(`${action} requires at least one WHERE condition.`, 'warning');
+        return;
+    }
+
+    const request = {
+        environmentId:  currentEnvironmentId,
+        tableSchema:    currentTableSchema,
+        tableName:      currentTableName,
+        conditions,
+        conditionLogic: getConditionLogic(),
+        page:           currentPage,
+        pageSize,
+    };
+
+    if (action === 'SELECT') {
+        request.selectedColumns = collectSelectedColumns();
+        request.sorts           = collectSorts();
+    } else if (action === 'UPDATE') {
+        request.updateValues = collectUpdateValues();
+        if (Object.keys(request.updateValues).length === 0) {
+            showToast('Enter at least one value to update.', 'warning');
+            return;
+        }
+    }
+
+    setLoading(true);
+
+    const endpoint = action === 'SELECT' ? '/Explorer/SqlSelect'
+                   : action === 'UPDATE' ? '/Explorer/SqlUpdate'
+                   : '/Explorer/SqlDelete';
+
+    const res = await apiPost(endpoint, request);
+    setLoading(false);
+
+    if (!res) return;
+
+    // Show executed SQL
+    const sqlText = res.sql ?? res.executedSql ?? '';
+    if (sqlText) {
+        document.getElementById('sqlPreviewCard').classList.remove('d-none');
+        document.getElementById('sqlPreviewText').textContent = sqlText;
+    }
+
+    if (action === 'SELECT') {
+        renderSelectResults(res);
+    } else {
+        renderMutationResult(action, res.affectedRows ?? 0);
+    }
+}
+
+function collectConditions() {
+    return Array.from(document.querySelectorAll('.condition-row')).map(row => ({
+        column:   row.querySelector('.condition-col')?.value ?? '',
+        operator: row.querySelector('.condition-op')?.value ?? '=',
+        value:    row.querySelector('.condition-val')?.style.display === 'none'
+                  ? null
+                  : row.querySelector('.condition-val')?.value || null,
+    })).filter(c => c.column);
+}
+
+function collectSelectedColumns() {
+    return Array.from(document.querySelectorAll('.col-check:checked')).map(c => c.value);
+}
+
+function collectSorts() {
+    return Array.from(document.getElementById('sortList')?.children ?? []).map(row => ({
+        column:     row.querySelector('.sort-col')?.value ?? '',
+        descending: row.querySelector('.sort-dir')?.value === 'true',
+    })).filter(s => s.column);
+}
+
+function collectUpdateValues() {
+    const vals = {};
+    document.querySelectorAll('.update-val').forEach(inp => {
+        if (inp.value.trim() !== '') vals[inp.dataset.col] = inp.value;
+    });
+    return vals;
+}
+
+// ── Render results ────────────────────────────────────────────────────────────
+function renderSelectResults(res) {
+    const rows  = res.rows  ?? [];
+    const cols  = res.columns ?? (rows.length > 0 ? Object.keys(rows[0]) : []);
+    totalCount  = res.totalCount ?? rows.length;
+    lastResults = rows;
+
+    document.getElementById('resultEmpty').classList.add('d-none');
+    document.getElementById('mutationResult').classList.add('d-none');
+
+    const rowCountBadge = document.getElementById('rowCountBadge');
+    rowCountBadge.textContent = `${totalCount.toLocaleString()} row${totalCount !== 1 ? 's' : ''}`;
+    rowCountBadge.classList.remove('d-none');
+
+    const container = document.getElementById('resultsContainer');
+    container.classList.remove('d-none');
+
+    // Header
+    document.getElementById('resultsHead').innerHTML =
+        '<tr>' + cols.map(c => `<th class="text-nowrap px-2 py-2">${esc(c)}</th>`).join('') + '</tr>';
+
+    // Body
+    document.getElementById('resultsBody').innerHTML = rows.map(row =>
+        '<tr>' + cols.map(c => {
+            const v = row[c];
+            if (v === null || v === undefined)
+                return '<td class="px-2 py-1"><span class="text-ep-muted fst-italic" style="font-size:.8em">null</span></td>';
+            const s = String(v);
+            return `<td class="px-2 py-1 text-nowrap">${esc(s.length > 120 ? s.slice(0, 120) + '…' : s)}</td>`;
+        }).join('') + '</tr>'
+    ).join('');
+
+    // Pagination
+    const totalPages  = Math.ceil(totalCount / pageSize);
+    const pagination  = document.getElementById('paginationControls');
+    pagination.classList.toggle('d-none', totalPages <= 1);
+    document.getElementById('pageLabel').textContent = `Page ${currentPage} / ${totalPages}`;
+    document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+    document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+
+    // Export
+    document.getElementById('exportCsvBtn').disabled = rows.length === 0;
+    document.getElementById('resultsTitle').textContent = 'Results';
+}
+
+function renderMutationResult(action, affected) {
+    lastResults = [];
+    document.getElementById('resultEmpty').classList.add('d-none');
+    document.getElementById('resultsContainer').classList.add('d-none');
+    document.getElementById('paginationControls').classList.add('d-none');
+    document.getElementById('rowCountBadge').classList.add('d-none');
+    document.getElementById('exportCsvBtn').disabled = true;
+
+    const el    = document.getElementById('mutationResult');
+    const alert = document.getElementById('mutationAlert');
+    const icon  = action === 'DELETE' ? 'bi-trash-fill' : 'bi-pencil-fill';
+    const cls   = action === 'DELETE' ? 'alert-danger' : 'alert-warning';
+    alert.className = `alert ${cls} mb-0`;
+    alert.innerHTML = `<i class="bi ${icon} me-2"></i>
+        <strong>${action}</strong> completed — <strong>${affected}</strong> row${affected !== 1 ? 's' : ''} affected.`;
+    el.classList.remove('d-none');
+    document.getElementById('resultsTitle').textContent = 'Result';
+}
+
+// ── Pagination ────────────────────────────────────────────────────────────────
+document.getElementById('prevPageBtn').addEventListener('click', () => {
+    if (currentPage > 1) { currentPage--; executeQuery(); }
+});
+document.getElementById('nextPageBtn').addEventListener('click', () => {
+    currentPage++; executeQuery();
+});
+
+// ── CSV Export ────────────────────────────────────────────────────────────────
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
     if (!lastResults.length) return;
-    var cols = Object.keys(lastResults[0]);
-    var rows = [cols];
-    lastResults.forEach(function (r) { rows.push(cols.map(function (c) { return r[c] != null ? r[c] : ''; })); });
-    var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
-    var a = document.createElement('a');
+    const cols = Object.keys(lastResults[0]);
+    const rows = [cols, ...lastResults.map(r => cols.map(c => r[c] ?? ''))];
+    const csv  = rows.map(r =>
+        r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')
+    ).join('\n');
+    const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'explorer-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.download = `sql-explorer-${currentTableName}-${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
 });
+
+// ── Reset helpers ─────────────────────────────────────────────────────────────
+function resetFromEnvironment() {
+    currentEnvironmentId = null;
+    currentSchema = null;
+    currentTableSchema = null;
+    currentTableName = null;
+    lastResults = [];
+    currentPage = 1;
+    totalCount  = 0;
+
+    document.getElementById('tableList').innerHTML = '';
+    document.getElementById('tableSearch').value = '';
+    document.getElementById('tableSearch').disabled = true;
+    document.getElementById('conditionList').innerHTML = '';
+    document.getElementById('sortList') && (document.getElementById('sortList').innerHTML = '');
+    document.getElementById('columnsCardBody').innerHTML = '';
+    document.getElementById('resultEmpty').classList.remove('d-none');
+    document.getElementById('resultsContainer').classList.add('d-none');
+    document.getElementById('mutationResult').classList.add('d-none');
+    document.getElementById('rowCountBadge').classList.add('d-none');
+    document.getElementById('paginationControls').classList.add('d-none');
+    document.getElementById('exportCsvBtn').disabled = true;
+    document.getElementById('executeBtn').disabled = true;
+    document.getElementById('sqlPreviewCard').classList.add('d-none');
+    ['tableCard','actionCard','columnsCard','conditionsCard'].forEach(id => panelEnabled(id, false));
+    document.getElementById('actSelect').checked = true;
+}
+
+// ── Fetch helpers ─────────────────────────────────────────────────────────────
+async function apiFetch(url) {
+    try {
+        const res = await fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': xsrfToken() }
+        });
+        const body = await res.json();
+        if (!res.ok) { showToast(body?.error ?? 'Request failed.'); return null; }
+        return body;
+    } catch (e) {
+        showToast(e.message ?? 'Network error.');
+        return null;
+    }
+}
+
+async function apiPost(url, data) {
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': xsrfToken(),
+            },
+            body: JSON.stringify(data),
+        });
+        const body = await res.json();
+        if (!res.ok) { showToast(body?.error ?? 'Request failed.'); return null; }
+        return body;
+    } catch (e) {
+        showToast(e.message ?? 'Network error.');
+        return null;
+    }
+}
+
+function setLoading(on) {
+    document.getElementById('resultEmpty').classList.toggle('d-none', on || lastResults.length > 0);
+    document.getElementById('resultLoading').classList.toggle('d-none', !on);
+    document.getElementById('resultsContainer').classList.toggle('d-none', on);
+    document.getElementById('mutationResult').classList.toggle('d-none', on);
+    document.getElementById('executeBtn').disabled = on;
+}
 </script>
 }
