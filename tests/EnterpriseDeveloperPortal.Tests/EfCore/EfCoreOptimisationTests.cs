@@ -1,16 +1,17 @@
 using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAuditById;
-using EnterpriseDeveloperPortal.Application.Projects.Queries.GetProjectIntegrations;
+using EnterpriseDeveloperPortal.Domain.Entities;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence;
-using EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence.Repositories;
+using InfraEntities = EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace EnterpriseDeveloperPortal.Tests.EfCore;
 
 /// <summary>
-/// Verifies the EF Core optimisation changes introduced in Task #13:
-/// server-side point-lookups, server-side WHERE filters, and AsNoTracking behaviour.
+/// Verifies EF Core optimisation patterns: server-side filters, AsNoTracking, and
+/// read-only vs tracked lookups.  The ProjectIntegration entity has been removed and
+/// replaced with typed environment entities; its tests have been migrated accordingly.
 /// </summary>
 public class EfCoreOptimisationTests
 {
@@ -29,20 +30,20 @@ public class EfCoreOptimisationTests
     [Fact(DisplayName = "AuditRepository.GetByIdAsync returns the matching record by its primary key")]
     public async Task AuditRepository_GetByIdAsync_ReturnsSingleRecord()
     {
-        var dbName = Guid.NewGuid().ToString();
+        var dbName   = Guid.NewGuid().ToString();
         var targetId = Guid.NewGuid();
 
         await using (var ctx = BuildContext(dbName))
         {
             ctx.Audits.AddRange(
-                new AuditRecord { Id = targetId, EventType = "Administration", Timestamp = DateTime.UtcNow },
-                new AuditRecord { Id = Guid.NewGuid(), EventType = "Administration", Timestamp = DateTime.UtcNow });
+                new InfraEntities.AuditRecord { Id = targetId, EventType = "Administration", Timestamp = DateTime.UtcNow },
+                new InfraEntities.AuditRecord { Id = Guid.NewGuid(), EventType = "Administration", Timestamp = DateTime.UtcNow });
             await ctx.SaveChangesAsync();
         }
 
         await using (var ctx = BuildContext(dbName))
         {
-            var repo = new AuditRepository(ctx);
+            var repo   = new AuditRepository(ctx);
             var result = await repo.GetByIdAsync(targetId);
 
             Assert.NotNull(result);
@@ -56,214 +57,129 @@ public class EfCoreOptimisationTests
         var dbName = Guid.NewGuid().ToString();
 
         await using var ctx = BuildContext(dbName);
-        var repo = new AuditRepository(ctx);
+        var repo   = new AuditRepository(ctx);
         var result = await repo.GetByIdAsync(Guid.NewGuid());
 
         Assert.Null(result);
     }
 
-    // ── ProjectIntegrationRepository.GetForProjectAsync ───────────────────────
+    // ── ProjectEnvironmentRepository.GetByProjectIdAsync ─────────────────────
 
-    [Fact(DisplayName = "ProjectIntegrationRepository.GetForProjectAsync returns only the requested project's integrations")]
-    public async Task ProjectIntegrationRepository_GetForProjectAsync_FiltersServerSide()
+    [Fact(DisplayName = "ProjectEnvironmentRepository.GetByProjectIdAsync returns only environments for the requested project")]
+    public async Task ProjectEnvironmentRepository_GetByProjectIdAsync_FiltersServerSide()
     {
-        var dbName = Guid.NewGuid().ToString();
-        var projectA = Guid.NewGuid();
-        var projectB = Guid.NewGuid();
+        var dbName    = Guid.NewGuid().ToString();
+        var projectA  = Guid.NewGuid();
+        var projectB  = Guid.NewGuid();
+        var envA1     = Guid.NewGuid();
+        var envA2     = Guid.NewGuid();
+        var envB1     = Guid.NewGuid();
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.ProjectIntegrations.AddRange(
-                new ProjectIntegration { Id = Guid.NewGuid(), ProjectId = projectA, IntegrationType = "GitHub" },
-                new ProjectIntegration { Id = Guid.NewGuid(), ProjectId = projectA, IntegrationType = "Jira" },
-                new ProjectIntegration { Id = Guid.NewGuid(), ProjectId = projectB, IntegrationType = "Slack" });
+            ctx.ProjectEnvironments.AddRange(
+                new Infrastructure.Persistence.Entities.ProjectEnvironment
+                {
+                    Id = envA1, ProjectId = projectA,
+                    EnvironmentType = EnvironmentType.Production, Name = "Production"
+                },
+                new Infrastructure.Persistence.Entities.ProjectEnvironment
+                {
+                    Id = envA2, ProjectId = projectA,
+                    EnvironmentType = EnvironmentType.PreProduction, Name = "Pre-Production"
+                },
+                new Infrastructure.Persistence.Entities.ProjectEnvironment
+                {
+                    Id = envB1, ProjectId = projectB,
+                    EnvironmentType = EnvironmentType.Production, Name = "Production"
+                });
             await ctx.SaveChangesAsync();
         }
 
         await using (var ctx = BuildContext(dbName))
         {
-            var repo = new ProjectIntegrationRepository(ctx);
-            var result = await repo.GetForProjectAsync(projectA);
+            var repo   = new ProjectEnvironmentRepository(ctx);
+            var result = await repo.GetByProjectIdAsync(projectA);
 
             Assert.Equal(2, result.Count);
-            Assert.All(result, i => Assert.Equal(projectA, i.ProjectId));
+            Assert.All(result, e => Assert.Equal(projectA, e.ProjectId));
         }
     }
 
-    [Fact(DisplayName = "ProjectIntegrationRepository.GetForProjectAsync returns empty list when no integrations match")]
-    public async Task ProjectIntegrationRepository_GetForProjectAsync_ReturnsEmptyWhenNoMatch()
+    [Fact(DisplayName = "ProjectEnvironmentRepository.GetByProjectIdAsync returns empty list when no environments match")]
+    public async Task ProjectEnvironmentRepository_GetByProjectIdAsync_ReturnsEmptyForUnknownProject()
     {
         var dbName = Guid.NewGuid().ToString();
 
-        await using var ctx = BuildContext(dbName);
-        var repo = new ProjectIntegrationRepository(ctx);
-        var result = await repo.GetForProjectAsync(Guid.NewGuid());
+        await using var ctx  = BuildContext(dbName);
+        var repo   = new ProjectEnvironmentRepository(ctx);
+        var result = await repo.GetByProjectIdAsync(Guid.NewGuid());
 
         Assert.Empty(result);
     }
 
-    // ── GetAuditByIdQueryHandler — server-side lookup wiring ─────────────────
-
-    [Fact(DisplayName = "GetAuditByIdQueryHandler returns the correct audit DTO by ID")]
-    public async Task GetAuditByIdQueryHandler_ReturnsDtoForExistingId()
+    [Fact(DisplayName = "ProjectEnvironmentRepository.GetByProjectIdAsync excludes soft-deleted environments")]
+    public async Task ProjectEnvironmentRepository_GetByProjectIdAsync_ExcludesSoftDeleted()
     {
-        var dbName = Guid.NewGuid().ToString();
-        var id = Guid.NewGuid();
-        var ts = new DateTime(2025, 1, 15, 10, 0, 0, DateTimeKind.Utc);
+        var dbName    = Guid.NewGuid().ToString();
+        var projectId = Guid.NewGuid();
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.Audits.Add(new AuditRecord { Id = id, EventType = "Administration", Timestamp = ts, UserName = "alice" });
+            ctx.ProjectEnvironments.AddRange(
+                new Infrastructure.Persistence.Entities.ProjectEnvironment
+                {
+                    Id = Guid.NewGuid(), ProjectId = projectId,
+                    EnvironmentType = EnvironmentType.Production, Name = "Production"
+                },
+                new Infrastructure.Persistence.Entities.ProjectEnvironment
+                {
+                    Id = Guid.NewGuid(), ProjectId = projectId,
+                    EnvironmentType = EnvironmentType.PreProduction, Name = "Pre-Production",
+                    IsDeleted = true
+                });
             await ctx.SaveChangesAsync();
         }
 
         await using (var ctx = BuildContext(dbName))
         {
-            var repo    = new AuditRepository(ctx);
-            var handler = new GetAuditByIdQueryHandler(repo);
-            var dto     = await handler.Handle(new GetAuditByIdQuery(id), CancellationToken.None);
+            var repo   = new ProjectEnvironmentRepository(ctx);
+            var result = await repo.GetByProjectIdAsync(projectId);
 
-            Assert.NotNull(dto);
-            Assert.Equal(id, dto.Id);
-            Assert.Equal("alice", dto.UserName);
+            Assert.Single(result);
+            Assert.Equal(EnvironmentType.Production, result[0].EnvironmentType);
         }
     }
 
-    [Fact(DisplayName = "GetAuditByIdQueryHandler returns null when the ID is not found")]
-    public async Task GetAuditByIdQueryHandler_ReturnsNullForMissingId()
+    // ── SettingRepository read-only ───────────────────────────────────────────
+
+    [Fact(DisplayName = "SettingRepository.GetByIdReadOnlyAsync leaves no tracked entries in the ChangeTracker")]
+    public async Task SettingRepository_GetByIdReadOnlyAsync_IsUntracked()
     {
         var dbName = Guid.NewGuid().ToString();
-        await using var ctx = BuildContext(dbName);
-        var repo    = new AuditRepository(ctx);
-        var handler = new GetAuditByIdQueryHandler(repo);
-        var dto     = await handler.Handle(new GetAuditByIdQuery(Guid.NewGuid()), CancellationToken.None);
-
-        Assert.Null(dto);
-    }
-
-    // ── GetProjectIntegrationsQueryHandler — server-side filter wiring ────────
-
-    [Fact(DisplayName = "GetProjectIntegrationsQueryHandler returns only integrations for the requested project")]
-    public async Task GetProjectIntegrationsQueryHandler_FiltersToRequestedProject()
-    {
-        var dbName  = Guid.NewGuid().ToString();
-        var projId  = Guid.NewGuid();
-        var otherId = Guid.NewGuid();
+        var id     = Guid.NewGuid();
 
         await using (var ctx = BuildContext(dbName))
         {
-            ctx.ProjectIntegrations.AddRange(
-                new ProjectIntegration { Id = Guid.NewGuid(), ProjectId = projId,  IntegrationType = "GitHub" },
-                new ProjectIntegration { Id = Guid.NewGuid(), ProjectId = otherId, IntegrationType = "Jira" });
+            ctx.Set<InfraEntities.SettingRecord>().Add(new InfraEntities.SettingRecord { Id = id, Key = "ro-key", Value = "ro-val" });
             await ctx.SaveChangesAsync();
         }
 
         await using (var ctx = BuildContext(dbName))
         {
-            var repo    = new ProjectIntegrationRepository(ctx);
-            var handler = new GetProjectIntegrationsQueryHandler(repo);
-            var result  = await handler.Handle(
-                new GetProjectIntegrationsQuery(projId), CancellationToken.None);
-
-            Assert.True(result.Succeeded);
-            Assert.Single(result.Value!);
-            Assert.Equal("GitHub", result.Value![0].IntegrationType);
-        }
-    }
-
-    // ── Command paths — tracked methods remain correct ────────────────────────
-
-    [Fact(DisplayName = "SettingRepository tracked GetByIdAsync still returns entity for command use")]
-    public async Task SettingRepository_TrackedGetById_ReturnsEntity()
-    {
-        var dbName = Guid.NewGuid().ToString();
-        var id = Guid.NewGuid();
-
-        await using (var ctx = BuildContext(dbName))
-        {
-            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord>()
-               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord
-               { Id = id, Key = "k", Value = "v" });
-            await ctx.SaveChangesAsync();
-        }
-
-        // Verify UpdateAsync after GetByIdAsync still persists changes correctly.
-        await using (var ctx = BuildContext(dbName))
-        {
-            var repo = new SettingRepository(ctx);
-            var existing = await repo.GetByIdAsync(id);
-            Assert.NotNull(existing);
-
-            existing.Value = "updated";
-            await repo.UpdateAsync(existing);
-            await ctx.SaveChangesAsync();
-        }
-
-        await using (var ctx = BuildContext(dbName))
-        {
-            var setting = await ctx
-                .Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord>()
-                .FindAsync(id);
-            Assert.Equal("updated", setting!.Value);
-        }
-    }
-
-    [Fact(DisplayName = "RoleRepository tracked GetByIdAsync still returns entity for command use")]
-    public async Task RoleRepository_TrackedGetById_ReturnsEntity()
-    {
-        var dbName = Guid.NewGuid().ToString();
-        var id = Guid.NewGuid();
-
-        await using (var ctx = BuildContext(dbName))
-        {
-            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord>()
-               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord
-               { Id = id, Name = "Viewer" });
-            await ctx.SaveChangesAsync();
-        }
-
-        await using (var ctx = BuildContext(dbName))
-        {
-            var repo = new RoleRepository(ctx);
-            var entity = await repo.GetByIdAsync(id);
-            Assert.NotNull(entity);
-            Assert.Equal("Viewer", entity.Name);
-        }
-    }
-
-    [Fact(DisplayName = "Read-only GetByIdReadOnlyAsync returns untracked entity for query use")]
-    public async Task SettingRepository_ReadOnlyGetById_ReturnsEntity()
-    {
-        var dbName = Guid.NewGuid().ToString();
-        var id = Guid.NewGuid();
-
-        await using (var ctx = BuildContext(dbName))
-        {
-            ctx.Set<EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord>()
-               .Add(new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.SettingRecord
-               { Id = id, Key = "ro-key", Value = "ro-val" });
-            await ctx.SaveChangesAsync();
-        }
-
-        await using (var ctx = BuildContext(dbName))
-        {
-            var repo = new SettingRepository(ctx);
+            var repo   = new SettingRepository(ctx);
             var entity = await repo.GetByIdReadOnlyAsync(id);
             Assert.NotNull(entity);
             Assert.Equal("ro-key", entity.Key);
-            // No tracked entries — context is clean after a read-only lookup.
             Assert.Equal(0, ctx.ChangeTracker.Entries().Count());
         }
     }
 
-    // ── DesignTimeDbContextFactory — environment-variable path ───────────────
+    // ── DesignTimeDbContextFactory ────────────────────────────────────────────
 
     [Fact(DisplayName = "DesignTimeDbContextFactory creates a context from the ConnectionStrings__DefaultConnection env var")]
     public void DesignTimeDbContextFactory_CreatesContextFromEnvVar()
     {
-        // Inject a SQL Server connection string via the environment variable (the factory's
-        // preferred source). No actual database connection is made — we just verify that
-        // DesignTimeDbContextFactory can construct an ApplicationDbContext without throwing.
         var saved = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         try
         {

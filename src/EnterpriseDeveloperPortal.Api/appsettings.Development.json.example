@@ -4,7 +4,7 @@
 //   ConnectionStrings__DefaultConnection=Server=...;Password=YOUR_PASSWORD
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=EnterpriseDeveloperPortalDb;TrustServerCertificate=True;UserId=sa;Password=sa"
+    "DefaultConnection": "Server=.;Database=EnterpriseDeveloperPortalDb;TrustServerCertificate=True;User Id=sa;Password=sa"
   },
   "Jwt": {
     "Secret": "MySuperSecureSecretKeyForEnterprisePortal2026!"

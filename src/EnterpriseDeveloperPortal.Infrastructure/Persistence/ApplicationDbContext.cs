@@ -28,9 +28,12 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     // ── DbSets ────────────────────────────────────────────────────────────────
 
     // Projects module
-    public DbSet<Category>           Categories          { get; set; } = default!;
-    public DbSet<Project>            Projects            { get; set; } = default!;
-    public DbSet<ProjectIntegration> ProjectIntegrations { get; set; } = default!;
+    public DbSet<Category>                  Categories                { get; set; } = default!;
+    public DbSet<Project>                   Projects                  { get; set; } = default!;
+    public DbSet<ProjectEnvironment>        ProjectEnvironments        { get; set; } = default!;
+    public DbSet<ProjectDatabaseConnection> ProjectDatabaseConnections { get; set; } = default!;
+    public DbSet<ProjectApiConfiguration>   ProjectApiConfigurations   { get; set; } = default!;
+    public DbSet<ProjectFeature>            ProjectFeatures            { get; set; } = default!;
 
     // Auditing module
     public DbSet<AuditRecord>    Audits      { get; set; } = default!;
@@ -49,11 +52,13 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
         // Apply all IEntityTypeConfiguration<T> implementations in this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
 
-        // Apply global soft-delete query filter for all BaseEntity<Guid> types
-        // using a typed helper to avoid runtime reflection overhead.
+        // Apply global soft-delete query filter for all BaseEntity<Guid> types.
+        // Sub-entities (ProjectDatabaseConnection, ProjectApiConfiguration, ProjectFeature)
+        // are not AuditableEntity<Guid> — they use cascade-delete from ProjectEnvironment
+        // and therefore do not need their own soft-delete filter.
         ApplySoftDeleteFilter<Category>(modelBuilder);
         ApplySoftDeleteFilter<Project>(modelBuilder);
-        ApplySoftDeleteFilter<ProjectIntegration>(modelBuilder);
+        ApplySoftDeleteFilter<ProjectEnvironment>(modelBuilder);
         ApplySoftDeleteFilter<AuditRecord>(modelBuilder);
         ApplySoftDeleteFilter<SettingRecord>(modelBuilder);
         ApplySoftDeleteFilter<RoleRecord>(modelBuilder);

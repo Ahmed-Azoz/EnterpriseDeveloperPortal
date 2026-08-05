@@ -1,6 +1,7 @@
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
 using EnterpriseDeveloperPortal.Infrastructure.Authentication;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence;
+using EnterpriseDeveloperPortal.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -30,10 +31,16 @@ public static class DependencyInjection
         services.AddScoped(typeof(Infrastructure.Persistence.Interfaces.IGenericRepository<,>),
                             typeof(Infrastructure.Persistence.Repositories.GenericRepository<,>));
 
+        // Encryption — uses the Data Protection key ring configured in Program.cs
+        services.AddScoped<IEncryptionService, EncryptionService>();
+
         // Projects module
-        services.AddScoped<Application.Projects.Interfaces.ICategoryRepository,          Infrastructure.Persistence.Repositories.CategoryRepository>();
-        services.AddScoped<Application.Projects.Interfaces.IProjectRepository,           Infrastructure.Persistence.Repositories.ProjectRepository>();
-        services.AddScoped<Application.Projects.Interfaces.IProjectIntegrationRepository,Infrastructure.Persistence.Repositories.ProjectIntegrationRepository>();
+        services.AddScoped<Application.Projects.Interfaces.ICategoryRepository,
+                            Infrastructure.Persistence.Repositories.CategoryRepository>();
+        services.AddScoped<Application.Projects.Interfaces.IProjectRepository,
+                            Infrastructure.Persistence.Repositories.ProjectRepository>();
+        services.AddScoped<Application.Projects.Interfaces.IProjectEnvironmentRepository,
+                            Infrastructure.Persistence.Repositories.ProjectEnvironmentRepository>();
 
         // Permissions module
         services.AddScoped<Application.Permissions.Interfaces.IRoleRepository,       Infrastructure.Persistence.Repositories.RoleRepository>();
@@ -101,8 +108,6 @@ public static class DependencyInjection
         // registered in Program.cs don't throw "Unable to find the required services".
         // TODO: re-enable the probes once SQL Server is available (Task #22).
         services.AddHealthChecks();
-        // .AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "db", "sql", "sqlserver" })
-        // .AddDbContextCheck<ApplicationDbContext>("dbcontext", tags: new[] { "db", "efcore" });
 
         return services;
     }

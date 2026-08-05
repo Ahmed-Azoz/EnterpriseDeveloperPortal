@@ -10,7 +10,6 @@ using EnterpriseDeveloperPortal.Application.BackgroundJobs.Interfaces;
 using EnterpriseDeveloperPortal.Application.CacheManagement.Interfaces;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetCategories;
-using EnterpriseDeveloperPortal.Application.Projects.Queries.GetProjectIntegrations;
 using EnterpriseDeveloperPortal.Web.Services;
 using EnterpriseDeveloperPortal.Web.ViewModels;
 using MediatR;
@@ -260,17 +259,19 @@ public class AdministrationController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetProjectIntegrationsData(Guid projectId, CancellationToken ct)
+    public async Task<IActionResult> GetProjectEnvironmentsData(Guid projectId, CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetProjectIntegrationsQuery(projectId), ct);
-        if (!result.Succeeded)
-            return BadRequest(new { error = string.Join("; ", result.Errors) });
-
-        var data = result.Value!.Select(i => new
+        var dto = await _mediator.Send(
+            new EnterpriseDeveloperPortal.Application.Projects.Queries.GetProjectDetails.GetProjectDetailsQuery(projectId), ct);
+        if (dto is null) return NotFound();
+        var data = dto.Environments.Select(e => new
         {
-            i.Id,
-            i.IntegrationType,
-            Configured = !string.IsNullOrWhiteSpace(i.ConfigurationJson)
+            e.Id,
+            e.Name,
+            EnvironmentType = e.EnvironmentType.ToString(),
+            HasDbConnection  = e.DatabaseConnection?.HasPassword == true
+                               || !string.IsNullOrEmpty(e.DatabaseConnection?.Server),
+            HasApiConfig     = !string.IsNullOrEmpty(e.ApiConfiguration?.SwaggerUrl),
         });
         return Json(new { data });
     }

@@ -4,7 +4,7 @@
 // double-underscore convention, e.g. ConnectionStrings__DefaultConnection.
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=EnterpriseDeveloperPortalDb;TrustServerCertificate=True;UserId=sa;Password=YOUR_SA_PASSWORD"
+    "DefaultConnection": "Server=.;Database=EnterpriseDeveloperPortalDb;TrustServerCertificate=True;User Id=sa;Password=YOUR_SA_PASSWORD"
   },
   "Jwt": {
     "Secret": "YOUR_JWT_SECRET_MINIMUM_32_CHARACTERS_LONG"

@@ -17,7 +17,7 @@ public class ExplorerController : Controller
     // Entity names exposed to the UI — must match keys in DynamicQueryService.EntityRegistry.
     private static readonly string[] KnownEntities =
     {
-        "Category", "Project", "ProjectIntegration",
+        "Category", "Project",
         "Setting",  "Permission", "Role", "Audit"
     };
 

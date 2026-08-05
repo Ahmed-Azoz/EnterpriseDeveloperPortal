@@ -71,6 +71,7 @@ $(function () {
                 className: 'text-end',
                 render: function (id) {
                     return '<div class="d-flex gap-1 justify-content-end">' +
+                        '<a href="/Projects/Details?id=' + id + '" class="btn btn-ep-ghost btn-icon" title="Details"><i class="bi bi-sliders"></i></a>' +
                         '<button class="btn btn-ep-ghost btn-icon" data-id="' + id + '" data-action="edit" title="Edit"><i class="bi bi-pencil"></i></button>' +
                         '<button class="btn btn-ep-ghost btn-icon text-ep-danger" data-id="' + id + '" data-action="delete" title="Delete"><i class="bi bi-trash"></i></button>' +
                         '</div>';
