@@ -48,6 +48,9 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<RolePermissionRecord>      RolePermissions      { get; set; } = default!;
     public DbSet<PermissionAssignmentRecord> PermissionAssignments { get; set; } = default!;
 
+    // Saved operations (Sprint 4)
+    public DbSet<SavedOperationRecord> SavedOperations { get; set; } = default!;
+
     // ── Model configuration ───────────────────────────────────────────────────
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

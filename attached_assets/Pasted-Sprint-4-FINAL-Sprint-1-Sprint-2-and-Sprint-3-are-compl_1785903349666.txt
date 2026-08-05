@@ -1,0 +1,352 @@
+Sprint 4 — FINAL
+
+Sprint 1, Sprint 2 and Sprint 3 are complete.
+
+Do NOT regenerate existing code.
+
+Do NOT rewrite existing UI.
+
+Do NOT duplicate services.
+
+Reuse every existing service.
+
+The goal is to complete the platform and make it production-ready.
+
+==================================================
+PART 1
+SWAGGER CACHE
+==================================================
+
+Implement Swagger caching.
+
+Requirements
+
+• Cache Swagger/OpenAPI documents using IMemoryCache.
+
+• Cache key = Swagger URL.
+
+• Configurable TTL from appsettings.json.
+
+• Default TTL = 10 minutes.
+
+• Manual Refresh endpoint.
+
+• Automatic cache invalidation after TTL.
+
+• Resource Sync must reuse the cache.
+
+Never download the same Swagger document repeatedly.
+
+==================================================
+PART 2
+BACKGROUND JOBS
+==================================================
+
+Implement hosted background services.
+
+Jobs
+
+• Refresh Swagger Cache
+
+• Refresh Resources
+
+• Connection Health Check
+
+• API Health Check
+
+• Cleanup expired cache
+
+Intervals configurable from appsettings.
+
+==================================================
+PART 3
+CONNECTION HEALTH
+==================================================
+
+Create Connection Health Monitor.
+
+Track
+
+• Last Success
+
+• Last Failure
+
+• Response Time
+
+• Failure Count
+
+• Online
+
+• Offline
+
+• Warning
+
+Dashboard must display connection status.
+
+==================================================
+PART 4
+API HEALTH
+==================================================
+
+Monitor APIs.
+
+Store
+
+• HTTP Status
+
+• Response Time
+
+• Availability
+
+• Last Successful Call
+
+• Consecutive Failures
+
+==================================================
+PART 5
+DASHBOARD
+==================================================
+
+Create Dashboard.
+
+Widgets
+
+Projects
+
+Resources
+
+Database Connections
+
+API Connections
+
+Online Connections
+
+Offline Connections
+
+Recent Audit
+
+Recent SQL Activity
+
+Recent API Activity
+
+System Health
+
+Most Used Projects
+
+Most Active Users
+
+==================================================
+PART 6
+REPORTING
+==================================================
+
+Create reporting module.
+
+Support
+
+Export
+
+Excel
+
+CSV
+
+PDF
+
+Reports
+
+Audit Report
+
+SQL Activity Report
+
+API Activity Report
+
+Project Activity Report
+
+User Activity Report
+
+==================================================
+PART 7
+SAVED OPERATIONS
+==================================================
+
+Users can save
+
+SQL Queries
+
+API Requests
+
+Favorites
+
+History
+
+Recent
+
+Only metadata is stored.
+
+Never store passwords or tokens.
+
+==================================================
+PART 8
+NOTIFICATIONS
+==================================================
+
+Notification Center.
+
+Generate notifications for
+
+Connection Failure
+
+Swagger Sync Failure
+
+Unauthorized Access
+
+API Failure
+
+Background Job Failure
+
+Long Running Query
+
+==================================================
+PART 9
+SYSTEM SETTINGS
+==================================================
+
+Administration
+
+Manage
+
+Swagger Cache TTL
+
+Background Job Intervals
+
+Audit Retention
+
+Notification Settings
+
+Default Timeouts
+
+Health Check Settings
+
+==================================================
+PART 10
+PERFORMANCE
+==================================================
+
+Optimize performance.
+
+Add
+
+Response Caching
+
+Compiled EF Queries
+
+Pagination
+
+CancellationToken support
+
+Async streaming where appropriate
+
+Remove duplicate queries
+
+Reduce unnecessary database calls
+
+==================================================
+PART 11
+SECURITY
+==================================================
+
+Security review.
+
+Verify
+
+No plaintext secrets
+
+No SQL Injection surface
+
+No HttpClient leaks
+
+No DbConnection leaks
+
+No duplicate authorization paths
+
+No direct SqlConnection creation
+
+Every endpoint requires AuthorizationEngine
+
+==================================================
+PART 12
+PRODUCTION READINESS
+==================================================
+
+Perform a complete architecture review.
+
+Validate
+
+Dependency Injection
+
+Entity Relationships
+
+EF Configurations
+
+Migrations
+
+Logging
+
+Exception Handling
+
+Audit
+
+Authorization
+
+Background Jobs
+
+Caching
+
+Performance
+
+Security
+
+Return a list of improvements if any remain.
+
+==================================================
+ACCEPTANCE CRITERIA
+==================================================
+
+✔ Swagger cached.
+
+✔ Background jobs running.
+
+✔ Connection monitoring implemented.
+
+✔ API monitoring implemented.
+
+✔ Dashboard completed.
+
+✔ Reports completed.
+
+✔ Saved Queries implemented.
+
+✔ Saved API Requests implemented.
+
+✔ Notification Center implemented.
+
+✔ Settings page completed.
+
+✔ Performance optimized.
+
+✔ Security reviewed.
+
+✔ Project production-ready.
+
+==================================================
+RETURN ONLY
+
+Modified files
+
+Architecture summary
+
+Migration summary
+
+Breaking changes
+
+Remaining recommendations

@@ -24,7 +24,13 @@ public class SwaggerReaderTests
             return Task.FromResult(resp);
         }));
 
-        var reader = new EnterpriseDeveloperPortal.Infrastructure.ApiExplorer.SwaggerReader(client);
+        var cache    = new Microsoft.Extensions.Caching.Memory.MemoryCache(
+                           new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var settings = Microsoft.Extensions.Options.Options.Create(
+                           new EnterpriseDeveloperPortal.Application.Common.Settings.PortalSettings());
+        var logger   = new Moq.Mock<Microsoft.Extensions.Logging.ILogger<EnterpriseDeveloperPortal.Infrastructure.ApiExplorer.SwaggerReader>>().Object;
+
+        var reader = new EnterpriseDeveloperPortal.Infrastructure.ApiExplorer.SwaggerReader(client, cache, settings, logger);
         var result = await reader.ReadAsync("http://invalid/swagger.json");
         result.Should().BeNull();
     }

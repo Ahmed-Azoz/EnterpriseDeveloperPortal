@@ -76,6 +76,13 @@ try
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
 
+    // ── Hosted background services (Sprint 4) ─────────────────────────────────
+    builder.Services.AddHostedService<EnterpriseDeveloperPortal.Infrastructure.BackgroundJobs.Hosted.SwaggerCacheRefreshHostedService>();
+    builder.Services.AddHostedService<EnterpriseDeveloperPortal.Infrastructure.BackgroundJobs.Hosted.ResourceSyncHostedService>();
+    builder.Services.AddHostedService<EnterpriseDeveloperPortal.Infrastructure.BackgroundJobs.Hosted.ConnectionHealthHostedService>();
+    builder.Services.AddHostedService<EnterpriseDeveloperPortal.Infrastructure.BackgroundJobs.Hosted.ApiHealthHostedService>();
+    builder.Services.AddHostedService<EnterpriseDeveloperPortal.Infrastructure.BackgroundJobs.Hosted.CacheCleanupHostedService>();
+
     // ── Presentation-layer services (not in Infrastructure — they read from HttpContext) ──
     builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
     builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();

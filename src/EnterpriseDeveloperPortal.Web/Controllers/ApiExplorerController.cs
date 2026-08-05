@@ -280,6 +280,26 @@ public class ApiExplorerController : Controller
             _logger.LogError(ex, "ApiExplorerController: audit recording failed.");
         }
     }
+
+    // ── Swagger cache management (Sprint 4) ──────────────────────────────────
+
+    /// <summary>
+    /// Invalidates the Swagger document cache for a single URL, or all URLs if
+    /// <paramref name="url"/> is omitted.  Requires the <c>AdminOnly</c> policy.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Policy = "AdminOnly")]
+    public IActionResult RefreshSwaggerCache([FromQuery] string? url = null)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            _swaggerReader.InvalidateAll();
+            return Ok(new { message = "All Swagger cache entries invalidated." });
+        }
+
+        _swaggerReader.InvalidateCache(url);
+        return Ok(new { message = $"Cache invalidated for: {url}" });
+    }
 }
 
 /// <summary>Request body for the environment-driven execute endpoint.</summary>

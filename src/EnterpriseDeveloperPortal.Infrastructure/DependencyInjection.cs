@@ -69,12 +69,34 @@ public static class DependencyInjection
         services.AddScoped<Application.Common.Interfaces.IDatabaseConnectionFactory,
                             Infrastructure.DatabaseConnection.DatabaseConnectionFactory>();
 
+        // Portal settings — bound from "Portal" section, defaults apply when section is absent
+        services.Configure<Application.Common.Settings.PortalSettings>(
+            configuration.GetSection(Application.Common.Settings.PortalSettings.SectionName));
+
         // API Explorer — typed HttpClient + execution service
         services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>();
         services.AddScoped<Application.ApiExplorer.Interfaces.IApiExecutionService, Infrastructure.ApiExplorer.ApiExecutionService>();
         services.AddScoped<Application.ResourceDiscovery.Interfaces.IResourceDiscoveryService,
                            Infrastructure.ResourceDiscovery.ResourceDiscoveryService>();
         services.AddMemoryCache();
+
+        // Monitoring — singletons: hold health state across requests
+        services.AddSingleton<Application.Monitoring.IConnectionHealthService,
+                              Infrastructure.Monitoring.ConnectionHealthService>();
+        services.AddSingleton<Application.Monitoring.IApiHealthService,
+                              Infrastructure.Monitoring.ApiHealthService>();
+
+        // Notifications — singleton ring buffer
+        services.AddSingleton<Application.Notifications.INotificationService,
+                              Infrastructure.Notifications.InMemoryNotificationService>();
+
+        // Saved operations
+        services.AddScoped<Application.SavedOperations.ISavedOperationRepository,
+                           Infrastructure.Persistence.Repositories.SavedOperationRepository>();
+
+        // Reports
+        services.AddScoped<Application.Reports.IReportService,
+                           Infrastructure.Reports.ReportService>();
 
         // System logs
         services.AddScoped<Application.Administration.Interfaces.ISystemLogService,
