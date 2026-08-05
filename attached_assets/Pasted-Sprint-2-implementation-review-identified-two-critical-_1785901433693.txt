@@ -1,0 +1,152 @@
+Sprint 2 implementation review identified two critical architecture issues that must be fixed before continuing.
+
+Do NOT regenerate the SQL Explorer.
+
+Do NOT rewrite the UI.
+
+Only refactor the implementation.
+
+==================================================
+ISSUE 1
+==================================================
+
+ExplorerController currently builds a connection string and SqlExecutionService creates SqlConnection directly.
+
+This violates the architecture.
+
+Create IDatabaseConnectionFactory.
+
+Responsibilities
+
+- Load ProjectDatabaseConnection from the selected Project Environment.
+
+- Decrypt credentials.
+
+- Build SqlConnection.
+
+Neither ExplorerController, SchemaReader nor SqlExecutionService may instantiate SqlConnection directly.
+
+All SQL connections must come exclusively from IDatabaseConnectionFactory.
+
+==================================================
+ISSUE 2
+==================================================
+
+ISqlAuthorizationService currently checks only feature flags.
+
+This is NOT authorization.
+
+Feature flags only determine whether a module is enabled.
+
+Authorization must validate
+
+Current User
+
+↓
+
+Assigned Roles
+
+↓
+
+Assigned Permissions
+
+↓
+
+Requested Resource
+
+↓
+
+Requested Operation
+
+↓
+
+Project
+
+↓
+
+Environment
+
+Only after a successful authorization check may SQL execution continue.
+
+==================================================
+Required Architecture
+
+AuthorizationService
+
+↓
+
+PermissionAssignment
+
+↓
+
+RolePermission
+
+↓
+
+Permission
+
+↓
+
+Resource
+
+↓
+
+Decision
+
+Allowed
+
+Denied
+
+Reason
+
+==================================================
+Keep Feature Flags
+
+Feature flags remain.
+
+They are evaluated BEFORE permissions.
+
+Example
+
+SqlExplorerEnabled = false
+
+↓
+
+deny immediately.
+
+SqlExplorerEnabled = true
+
+↓
+
+continue
+
+↓
+
+AuthorizationService
+
+↓
+
+Permission evaluation
+
+==================================================
+Acceptance Criteria
+
+✔ ExplorerController no longer builds connection strings.
+
+✔ SqlExecutionService never creates SqlConnection directly.
+
+✔ SchemaReader never creates SqlConnection directly.
+
+✔ All connections come from IDatabaseConnectionFactory.
+
+✔ AuthorizationService validates users, roles, permissions, resources and operations.
+
+✔ Feature flags are NOT used as permissions.
+
+Return only:
+
+Modified files
+
+Architecture summary
+
+Breaking changes

@@ -56,10 +56,10 @@ public static class DependencyInjection
         // Explorer (portal internal entities — Category, Project, Role, etc.)
         services.AddScoped<Application.Explorer.IDynamicQueryService, Infrastructure.Explorer.DynamicQueryService>();
 
-        // SQL Explorer (external project databases — Sprint 2)
-        services.AddScoped<Application.SqlExplorer.Interfaces.ISchemaReader,            Infrastructure.SqlExplorer.SchemaReader>();
-        services.AddScoped<Application.SqlExplorer.Interfaces.ISqlExecutionService,     Infrastructure.SqlExplorer.SqlExecutionService>();
-        services.AddScoped<Application.SqlExplorer.Interfaces.ISqlAuthorizationService, Infrastructure.SqlExplorer.SqlAuthorizationService>();
+        // SQL Explorer (external project databases)
+        services.AddScoped<Application.SqlExplorer.Interfaces.ISchemaReader,        Infrastructure.SqlExplorer.SchemaReader>();
+        services.AddScoped<Application.SqlExplorer.Interfaces.ISqlExecutionService,  Infrastructure.SqlExplorer.SqlExecutionService>();
+        // ISqlAuthorizationService removed — replaced by IAuthorizationEngine (Sprint 1)
 
         // Sprint 1 — Enterprise Authorization Engine
         services.AddScoped<Application.Authorization.Interfaces.IAuthorizationEngine,

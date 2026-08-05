@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Text;
 using EnterpriseDeveloperPortal.Application.SqlExplorer.Interfaces;
 using EnterpriseDeveloperPortal.Application.SqlExplorer.Models;
@@ -22,6 +23,10 @@ namespace EnterpriseDeveloperPortal.Infrastructure.SqlExplorer;
 ///   <item>Page size is capped at 500 rows.</item>
 /// </list>
 /// </para>
+/// <para>
+/// The caller must open the connection via <c>IDatabaseConnectionFactory</c> before invoking
+/// these methods. This class never creates or opens <c>SqlConnection</c> directly.
+/// </para>
 /// </summary>
 public sealed class SqlExecutionService : ISqlExecutionService
 {
@@ -34,7 +39,7 @@ public sealed class SqlExecutionService : ISqlExecutionService
     // ── SELECT ────────────────────────────────────────────────────────────────
 
     public async Task<Result<SqlQueryResult>> ExecuteSelectAsync(
-        string            connectionString,
+        DbConnection      connection,
         SqlExplorerQuery  query,
         TableSchema       schema,
         CancellationToken cancellationToken = default)
@@ -42,18 +47,16 @@ public sealed class SqlExecutionService : ISqlExecutionService
         var validation = ValidateQuery(query, schema, requireConditions: false);
         if (!validation.Succeeded) return Result<SqlQueryResult>.Failure(validation.Errors);
 
+        var conn     = (SqlConnection)connection;
         var pageSize = Math.Min(query.PageSize, MaxPageSize);
         var page     = Math.Max(query.Page, 1);
         var offset   = (page - 1) * pageSize;
 
         var parameters = new List<SqlParameter>();
-
-        // ── SELECT list ───────────────────────────────────────────────────────
-        var colList = SelectColumnList(query.SelectedColumns, schema);
-        var tableId = TableIdentifier(query.TableSchema, query.TableName);
-
-        var whereSql  = BuildWhere(query.Conditions, query.ConditionLogic, parameters);
-        var orderSql  = BuildOrderBy(query.Sorts, schema);
+        var colList    = SelectColumnList(query.SelectedColumns, schema);
+        var tableId    = TableIdentifier(query.TableSchema, query.TableName);
+        var whereSql   = BuildWhere(query.Conditions, query.ConditionLogic, parameters);
+        var orderSql   = BuildOrderBy(query.Sorts, schema);
 
         var selectSql = $"SELECT {colList} FROM {tableId}{whereSql}{orderSql} " +
                         $"OFFSET {offset} ROWS FETCH NEXT {pageSize} ROWS ONLY";
@@ -63,10 +66,7 @@ public sealed class SqlExecutionService : ISqlExecutionService
 
         try
         {
-            await using var conn = new SqlConnection(connectionString);
-            await conn.OpenAsync(cancellationToken);
-
-            // Count query (same parameters, fresh command)
+            // Count query
             int totalCount;
             await using (var countCmd = BuildCommand(conn, countSql, parameters))
             {
@@ -94,11 +94,11 @@ public sealed class SqlExecutionService : ISqlExecutionService
 
             return Result<SqlQueryResult>.Success(new SqlQueryResult
             {
-                Columns    = columns.AsReadOnly(),
-                Rows       = rows.AsReadOnly(),
-                TotalCount = totalCount,
-                Page       = page,
-                PageSize   = pageSize,
+                Columns     = columns.AsReadOnly(),
+                Rows        = rows.AsReadOnly(),
+                TotalCount  = totalCount,
+                Page        = page,
+                PageSize    = pageSize,
                 ExecutedSql = selectSql,
             });
         }
@@ -112,7 +112,7 @@ public sealed class SqlExecutionService : ISqlExecutionService
     // ── UPDATE ────────────────────────────────────────────────────────────────
 
     public async Task<Result<SqlMutationResult>> ExecuteUpdateAsync(
-        string            connectionString,
+        DbConnection      connection,
         SqlExplorerQuery  query,
         TableSchema       schema,
         CancellationToken cancellationToken = default)
@@ -123,7 +123,6 @@ public sealed class SqlExecutionService : ISqlExecutionService
         if (query.UpdateValues.Count == 0)
             return Result<SqlMutationResult>.Failure("UPDATE requires at least one column value.");
 
-        // Validate SET column names
         var unknownSetCols = query.UpdateValues.Keys
             .Where(c => !ColumnExists(c, schema))
             .ToList();
@@ -131,10 +130,10 @@ public sealed class SqlExecutionService : ISqlExecutionService
             return Result<SqlMutationResult>.Failure(
                 $"Unknown SET column(s): {string.Join(", ", unknownSetCols)}");
 
+        var conn       = (SqlConnection)connection;
         var parameters = new List<SqlParameter>();
         var tableId    = TableIdentifier(query.TableSchema, query.TableName);
 
-        // SET clause (value parameters start at @v0)
         var setClauses = new List<string>();
         var vi = 0;
         foreach (var kv in query.UpdateValues)
@@ -144,19 +143,17 @@ public sealed class SqlExecutionService : ISqlExecutionService
             parameters.Add(new SqlParameter(pname, (object?)ParseValue(kv.Value) ?? DBNull.Value));
         }
 
-        // WHERE clause (condition parameters continue @p0, @p1, …)
         var whereSql = BuildWhere(query.Conditions, query.ConditionLogic, parameters, paramPrefix: "p");
-
-        var sql = $"UPDATE {tableId} SET {string.Join(", ", setClauses)}{whereSql}";
+        var sql      = $"UPDATE {tableId} SET {string.Join(", ", setClauses)}{whereSql}";
         _logger.LogDebug("SQL Explorer UPDATE: {Sql}", sql);
 
-        return await ExecuteMutationAsync(connectionString, sql, parameters, cancellationToken);
+        return await ExecuteMutationAsync(conn, sql, parameters, cancellationToken);
     }
 
     // ── DELETE ────────────────────────────────────────────────────────────────
 
     public async Task<Result<SqlMutationResult>> ExecuteDeleteAsync(
-        string            connectionString,
+        DbConnection      connection,
         SqlExplorerQuery  query,
         TableSchema       schema,
         CancellationToken cancellationToken = default)
@@ -164,6 +161,7 @@ public sealed class SqlExecutionService : ISqlExecutionService
         var validation = ValidateQuery(query, schema, requireConditions: true);
         if (!validation.Succeeded) return Result<SqlMutationResult>.Failure(validation.Errors);
 
+        var conn       = (SqlConnection)connection;
         var parameters = new List<SqlParameter>();
         var tableId    = TableIdentifier(query.TableSchema, query.TableName);
         var whereSql   = BuildWhere(query.Conditions, query.ConditionLogic, parameters);
@@ -171,7 +169,7 @@ public sealed class SqlExecutionService : ISqlExecutionService
         var sql = $"DELETE FROM {tableId}{whereSql}";
         _logger.LogDebug("SQL Explorer DELETE: {Sql}", sql);
 
-        return await ExecuteMutationAsync(connectionString, sql, parameters, cancellationToken);
+        return await ExecuteMutationAsync(conn, sql, parameters, cancellationToken);
     }
 
     // ── SQL builders ──────────────────────────────────────────────────────────
@@ -191,9 +189,9 @@ public sealed class SqlExecutionService : ISqlExecutionService
 
     private static string BuildWhere(
         IReadOnlyList<SqlCondition> conditions,
-        string logic,
-        List<SqlParameter> parameters,
-        string paramPrefix = "p")
+        string                      logic,
+        List<SqlParameter>          parameters,
+        string                      paramPrefix = "p")
     {
         if (conditions.Count == 0) return string.Empty;
 
@@ -272,7 +270,6 @@ public sealed class SqlExecutionService : ISqlExecutionService
         if (requireConditions && query.Conditions.Count == 0)
             errors.Add("At least one WHERE condition is required for UPDATE and DELETE operations.");
 
-        // Validate condition column names
         var unknownCols = query.Conditions
             .Where(c => c.Operator is not "IS NULL" and not "IS NOT NULL"
                      || !ColumnExists(c.Column, schema))
@@ -291,23 +288,20 @@ public sealed class SqlExecutionService : ISqlExecutionService
     {
         var cmd = new SqlCommand(sql, conn) { CommandTimeout = 60 };
         foreach (var p in parameters)
-        {
-            // Clone the parameter so the same list can be reused for count + data queries
             cmd.Parameters.Add(new SqlParameter(p.ParameterName, p.Value));
-        }
         return cmd;
     }
 
     private async Task<Result<SqlMutationResult>> ExecuteMutationAsync(
-        string connectionString, string sql, List<SqlParameter> parameters,
-        CancellationToken cancellationToken)
+        SqlConnection      conn,
+        string             sql,
+        List<SqlParameter> parameters,
+        CancellationToken  cancellationToken)
     {
         try
         {
-            await using var conn = new SqlConnection(connectionString);
-            await conn.OpenAsync(cancellationToken);
-            await using var cmd = BuildCommand(conn, sql, parameters);
-            var affected = await cmd.ExecuteNonQueryAsync(cancellationToken);
+            await using var cmd      = BuildCommand(conn, sql, parameters);
+            var             affected = await cmd.ExecuteNonQueryAsync(cancellationToken);
 
             return Result<SqlMutationResult>.Success(new SqlMutationResult
             {

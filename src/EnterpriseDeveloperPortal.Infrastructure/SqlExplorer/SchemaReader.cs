@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using EnterpriseDeveloperPortal.Application.SqlExplorer.Interfaces;
 using EnterpriseDeveloperPortal.Application.SqlExplorer.Models;
 using Microsoft.Data.SqlClient;
@@ -9,6 +10,10 @@ namespace EnterpriseDeveloperPortal.Infrastructure.SqlExplorer;
 /// <summary>
 /// Reads structural metadata from a SQL Server database using ADO.NET INFORMATION_SCHEMA queries.
 /// All queries are read-only; no schema changes are ever issued.
+/// <para>
+/// The caller must open the connection via <c>IDatabaseConnectionFactory</c> before invoking
+/// these methods. This class never creates or opens <c>SqlConnection</c> directly.
+/// </para>
 /// </summary>
 public sealed class SchemaReader : ISchemaReader
 {
@@ -19,9 +24,11 @@ public sealed class SchemaReader : ISchemaReader
     // ── ISchemaReader ─────────────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<TableInfo>> GetTablesAsync(
-        string connectionString,
+        DbConnection      connection,
         CancellationToken cancellationToken = default)
     {
+        var conn = (SqlConnection)connection;
+
         const string sql = """
             SELECT TABLE_SCHEMA, TABLE_NAME
             FROM   INFORMATION_SCHEMA.TABLES
@@ -31,10 +38,7 @@ public sealed class SchemaReader : ISchemaReader
 
         var results = new List<TableInfo>();
 
-        await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(cancellationToken);
-
-        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 30 };
+        await using var cmd    = new SqlCommand(sql, conn) { CommandTimeout = 30 };
         await using var reader = await cmd.ExecuteReaderAsync(CommandBehavior.SingleResult, cancellationToken);
 
         while (await reader.ReadAsync(cancellationToken))
@@ -51,13 +55,12 @@ public sealed class SchemaReader : ISchemaReader
     }
 
     public async Task<TableSchema?> GetTableSchemaAsync(
-        string connectionString,
-        string schema,
-        string tableName,
+        DbConnection      connection,
+        string            schema,
+        string            tableName,
         CancellationToken cancellationToken = default)
     {
-        await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(cancellationToken);
+        var conn = (SqlConnection)connection;
 
         var columns     = await ReadColumnsAsync(conn, schema, tableName, cancellationToken);
         var primaryKeys = await ReadPrimaryKeysAsync(conn, schema, tableName, cancellationToken);
