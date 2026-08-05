@@ -72,6 +72,8 @@ public static class DependencyInjection
         // API Explorer — typed HttpClient + execution service
         services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>();
         services.AddScoped<Application.ApiExplorer.Interfaces.IApiExecutionService, Infrastructure.ApiExplorer.ApiExecutionService>();
+        services.AddScoped<Application.ResourceDiscovery.Interfaces.IResourceDiscoveryService,
+                           Infrastructure.ResourceDiscovery.ResourceDiscoveryService>();
         services.AddMemoryCache();
 
         // System logs

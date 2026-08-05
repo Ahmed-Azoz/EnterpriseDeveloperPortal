@@ -1,0 +1,267 @@
+Sprint 3
+
+Sprint 1 and Sprint 2 are complete.
+
+Do NOT regenerate any existing code.
+
+Do NOT rewrite the UI.
+
+Reuse all existing services.
+
+Do NOT duplicate services.
+
+==================================================
+GOAL
+==================================================
+
+Implement Resource Discovery Engine together with the API Explorer.
+
+==================================================
+PART 1
+RESOURCE DISCOVERY
+==================================================
+
+Implement automatic Resource Discovery.
+
+The administrator should never create Resources manually.
+
+Database Resources
+
+When a Project Database Connection is configured:
+
+- Read all schemas
+- Read all tables
+- Read all views
+
+Automatically synchronize them into the Resource table.
+
+If a table already exists:
+
+Update it.
+
+If deleted:
+
+Mark Resource inactive.
+
+Never duplicate resources.
+
+==================================================
+PART 2
+SWAGGER DISCOVERY
+==================================================
+
+For every Project Environment:
+
+Read Swagger/OpenAPI.
+
+Import automatically.
+
+Create Resource records for every endpoint.
+
+Store:
+
+Method
+
+Path
+
+Controller
+
+Summary
+
+OperationId
+
+Version
+
+==================================================
+PART 3
+RESOURCE SYNCHRONIZATION
+==================================================
+
+Implement synchronization service.
+
+Sync Database Resources
+
+Sync API Resources
+
+Support:
+
+Manual Sync
+
+Automatic Sync
+
+Incremental Update
+
+==================================================
+PART 4
+API EXPLORER
+==================================================
+
+Build API Explorer.
+
+Display
+
+Projects
+
+↓
+
+Environment
+
+↓
+
+Swagger APIs
+
+↓
+
+Parameters
+
+↓
+
+Execute
+
+↓
+
+Response
+
+Support
+
+GET only.
+
+==================================================
+PART 5
+TOKEN MANAGEMENT
+==================================================
+
+If API authentication is configured:
+
+Automatically obtain token.
+
+Cache token until expiration.
+
+Inject Authorization Bearer.
+
+Never expose secrets.
+
+==================================================
+PART 6
+AUTHORIZATION
+==================================================
+
+Reuse AuthorizationEngine.
+
+Every endpoint execution must validate:
+
+Current User
+
+↓
+
+Permission
+
+↓
+
+Resource
+
+↓
+
+Operation(GET)
+
+↓
+
+Project
+
+↓
+
+Environment
+
+==================================================
+PART 7
+AUDIT
+==================================================
+
+Audit every API execution.
+
+Store:
+
+User
+
+Project
+
+Environment
+
+Endpoint
+
+Method
+
+Execution Time
+
+Status Code
+
+Response Size
+
+Success/Failure
+
+==================================================
+PART 8
+ADMIN UI
+==================================================
+
+Create one page:
+
+Resources
+
+Allow administrator to:
+
+Search
+
+Filter
+
+See Source
+
+(Database/API)
+
+See synchronization status
+
+Run Sync
+
+==================================================
+SECURITY
+==================================================
+
+No duplicated Resources.
+
+No duplicated APIs.
+
+No plaintext secrets.
+
+Use existing EncryptionService.
+
+Reuse existing DatabaseConnectionFactory.
+
+Reuse existing AuthorizationEngine.
+
+==================================================
+ACCEPTANCE CRITERIA
+==================================================
+
+✔ Database Resources synchronized automatically.
+
+✔ Swagger endpoints synchronized automatically.
+
+✔ API Explorer works.
+
+✔ Token handled automatically.
+
+✔ Authorization enforced.
+
+✔ Audit recorded.
+
+✔ Existing SQL Explorer unchanged.
+
+✔ No duplicate services.
+
+Return only:
+
+Modified files
+
+Architecture summary
+
+Breaking changes.

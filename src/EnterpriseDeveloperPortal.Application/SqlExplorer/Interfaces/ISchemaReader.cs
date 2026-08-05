@@ -18,6 +18,11 @@ public interface ISchemaReader
         DbConnection      connection,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Returns all views in the target database, ordered by schema then name.</summary>
+    Task<IReadOnlyList<TableInfo>> GetViewsAsync(
+        DbConnection      connection,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Returns full schema for a single table: columns in ordinal order,
     /// primary-key column names, and outbound foreign-key relationships.

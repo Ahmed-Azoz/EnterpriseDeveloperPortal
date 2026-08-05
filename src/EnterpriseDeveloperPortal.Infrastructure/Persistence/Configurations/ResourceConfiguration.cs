@@ -14,6 +14,13 @@ public class ResourceConfiguration : IEntityTypeConfiguration<ResourceRecord>
         builder.Property(r => r.ResourceType).IsRequired();
         builder.Property(r => r.ResourceName).IsRequired().HasMaxLength(500);
         builder.Property(r => r.Description).HasMaxLength(1000);
+
+        // Discovery metadata
+        builder.Property(r => r.Source).HasMaxLength(50).IsRequired(false);
+        builder.Property(r => r.IsActive).IsRequired().HasDefaultValue(true);
+        builder.Property(r => r.LastSyncedAt).IsRequired(false);
+        builder.Property(r => r.Metadata).HasColumnType("nvarchar(max)").IsRequired(false);
+
         builder.Property<byte[]>("RowVersion").IsRowVersion().IsConcurrencyToken();
 
         builder.HasOne(r => r.Project)
@@ -30,6 +37,7 @@ public class ResourceConfiguration : IEntityTypeConfiguration<ResourceRecord>
 
         builder.HasIndex(r => r.ProjectId);
         builder.HasIndex(r => r.EnvironmentId);
+        builder.HasIndex(r => new { r.Source, r.IsActive });
         builder.HasIndex(r => new { r.ProjectId, r.EnvironmentId, r.ResourceType, r.ResourceName })
                .IsUnique();
     }

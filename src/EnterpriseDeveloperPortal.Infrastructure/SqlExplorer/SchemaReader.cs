@@ -98,6 +98,36 @@ public sealed class SchemaReader : ISchemaReader
         };
     }
 
+    public async Task<IReadOnlyList<TableInfo>> GetViewsAsync(
+        DbConnection      connection,
+        CancellationToken cancellationToken = default)
+    {
+        var conn = (SqlConnection)connection;
+
+        const string sql = """
+            SELECT TABLE_SCHEMA, TABLE_NAME
+            FROM   INFORMATION_SCHEMA.VIEWS
+            ORDER  BY TABLE_SCHEMA, TABLE_NAME
+            """;
+
+        var results = new List<TableInfo>();
+
+        await using var cmd    = new SqlCommand(sql, conn) { CommandTimeout = 30 };
+        await using var reader = await cmd.ExecuteReaderAsync(CommandBehavior.SingleResult, cancellationToken);
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            results.Add(new TableInfo
+            {
+                Schema = reader.GetString(0),
+                Name   = reader.GetString(1),
+            });
+        }
+
+        _logger.LogDebug("SchemaReader: found {Count} views.", results.Count);
+        return results.AsReadOnly();
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────────
 
     private static async Task<List<ColumnInfo>> ReadColumnsAsync(

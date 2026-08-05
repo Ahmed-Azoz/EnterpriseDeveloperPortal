@@ -8,13 +8,17 @@ using EnterpriseDeveloperPortal.Application.ApiExplorer.Queries.ReadSwagger;
 using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAudits;
 using EnterpriseDeveloperPortal.Application.BackgroundJobs.Interfaces;
 using EnterpriseDeveloperPortal.Application.CacheManagement.Interfaces;
+using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetCategories;
+using EnterpriseDeveloperPortal.Application.ResourceDiscovery.Interfaces;
+using EnterpriseDeveloperPortal.Infrastructure.Persistence;
 using EnterpriseDeveloperPortal.Web.Services;
 using EnterpriseDeveloperPortal.Web.ViewModels;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
@@ -28,24 +32,30 @@ namespace EnterpriseDeveloperPortal.Web.Controllers;
 [Authorize(Policy = "AdminOnly")]
 public class AdministrationController : Controller
 {
-    private readonly IMediator                _mediator;
-    private readonly HealthCheckService       _healthCheckService;
-    private readonly ISystemLogService        _logService;
-    private readonly IBackgroundJobService    _jobService;
-    private readonly ICacheManagementService  _cacheService;
-    private readonly IOptions<JwtSettings>    _jwtOptions;
-    private readonly IConfiguration           _configuration;
+    private readonly IMediator                    _mediator;
+    private readonly HealthCheckService           _healthCheckService;
+    private readonly ISystemLogService            _logService;
+    private readonly IBackgroundJobService        _jobService;
+    private readonly ICacheManagementService      _cacheService;
+    private readonly IOptions<JwtSettings>        _jwtOptions;
+    private readonly IConfiguration               _configuration;
+    private readonly IResourceDiscoveryService    _resourceDiscovery;
+    private readonly IProjectEnvironmentRepository _environments;
+    private readonly ApplicationDbContext         _db;
     private readonly ILogger<AdministrationController> _logger;
 
     /// <summary>Initialises the controller with required services.</summary>
     public AdministrationController(
-        IMediator               mediator,
-        HealthCheckService      healthCheckService,
-        ISystemLogService       logService,
-        IBackgroundJobService   jobService,
-        ICacheManagementService cacheService,
-        IOptions<JwtSettings>   jwtOptions,
-        IConfiguration          configuration,
+        IMediator                       mediator,
+        HealthCheckService              healthCheckService,
+        ISystemLogService               logService,
+        IBackgroundJobService           jobService,
+        ICacheManagementService         cacheService,
+        IOptions<JwtSettings>           jwtOptions,
+        IConfiguration                  configuration,
+        IResourceDiscoveryService       resourceDiscovery,
+        IProjectEnvironmentRepository   environments,
+        ApplicationDbContext            db,
         ILogger<AdministrationController> logger)
     {
         _mediator           = mediator;
@@ -55,6 +65,9 @@ public class AdministrationController : Controller
         _cacheService       = cacheService;
         _jwtOptions         = jwtOptions;
         _configuration      = configuration;
+        _resourceDiscovery  = resourceDiscovery;
+        _environments       = environments;
+        _db                 = db;
         _logger             = logger;
     }
 
@@ -515,5 +528,127 @@ public class AdministrationController : Controller
         }
 
         return sections.Values.OrderBy(s => s.Name).ToList();
+    }
+
+    // ── Resources ──────────────────────────────────────────────────────────────
+
+    /// <summary>Renders the resource catalogue admin page.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Resources(CancellationToken ct)
+    {
+        ViewData["Title"]           = "Resources";
+        ViewData["AdminActivePage"] = "Resources";
+
+        var projects = await _mediator.Send(new GetAllProjectsQuery(), ct);
+        return View(projects);
+    }
+
+    /// <summary>
+    /// Returns paginated resource records, optionally filtered by project, source, or status.
+    /// Uses <c>IgnoreQueryFilters()</c> so that inactive resources are visible to administrators.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetResourcesData(
+        Guid?   projectId   = null,
+        string? source      = null,
+        bool?   isActive    = null,
+        string? search      = null,
+        CancellationToken ct = default)
+    {
+        var query = _db.Resources
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (projectId.HasValue)
+            query = query.Where(r => r.ProjectId == projectId);
+        if (!string.IsNullOrWhiteSpace(source))
+            query = query.Where(r => r.Source == source);
+        if (isActive.HasValue)
+            query = query.Where(r => r.IsActive == isActive);
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(r => r.ResourceName.Contains(search));
+
+        var records = await query
+            .OrderByDescending(r => r.LastSyncedAt)
+            .ThenBy(r => r.ResourceName)
+            .Take(500)
+            .Select(r => new
+            {
+                id           = r.Id,
+                projectId    = r.ProjectId,
+                environmentId = r.EnvironmentId,
+                resourceType = r.ResourceType,
+                resourceName = r.ResourceName,
+                description  = r.Description,
+                source       = r.Source,
+                isActive     = r.IsActive,
+                lastSyncedAt = r.LastSyncedAt,
+            })
+            .ToListAsync(ct);
+
+        return Json(records);
+    }
+
+    /// <summary>
+    /// Triggers a full resource sync for all environments within the given project.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> SyncProject(Guid projectId, CancellationToken ct)
+    {
+        if (projectId == Guid.Empty)
+            return BadRequest(new { error = "projectId is required." });
+
+        _logger.LogInformation("Administration: manual resource sync triggered for project {Id}.", projectId);
+
+        var results = await _resourceDiscovery.SyncProjectAsync(projectId, ct);
+
+        return Json(new
+        {
+            success = true,
+            results = results.Select(r => new
+            {
+                environmentId   = r.EnvironmentId,
+                environmentName = r.EnvironmentName,
+                source          = r.Source,
+                added           = r.Added,
+                updated         = r.Updated,
+                deactivated     = r.Deactivated,
+                success         = r.Success,
+                error           = r.Error,
+                syncedAt        = r.SyncedAt,
+            }),
+        });
+    }
+
+    /// <summary>
+    /// Triggers a resource sync for a single environment.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> SyncEnvironment(Guid environmentId, CancellationToken ct)
+    {
+        if (environmentId == Guid.Empty)
+            return BadRequest(new { error = "environmentId is required." });
+
+        _logger.LogInformation("Administration: manual resource sync triggered for environment {Id}.", environmentId);
+
+        var results = await _resourceDiscovery.SyncEnvironmentAsync(environmentId, ct);
+
+        return Json(new
+        {
+            success = true,
+            results = results.Select(r => new
+            {
+                environmentId   = r.EnvironmentId,
+                environmentName = r.EnvironmentName,
+                source          = r.Source,
+                added           = r.Added,
+                updated         = r.Updated,
+                deactivated     = r.Deactivated,
+                success         = r.Success,
+                error           = r.Error,
+                syncedAt        = r.SyncedAt,
+            }),
+        });
     }
 }

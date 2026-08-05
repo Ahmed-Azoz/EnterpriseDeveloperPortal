@@ -1,4 +1,5 @@
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Dtos;
+using EnterpriseDeveloperPortal.Domain.Entities;
 using EnterpriseDeveloperPortal.SharedKernel.Results;
 
 namespace EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces;
@@ -10,17 +11,25 @@ namespace EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces;
 public interface IApiExecutionService
 {
     /// <summary>
-    /// Sends a GET request to the specified <paramref name="operation"/> on the given
-    /// <paramref name="swagger"/> API and returns the raw response body.
+    /// Sends a GET request and returns the raw response body as a string.
+    /// Used by the legacy manual-URL flow (<c>ExecuteApiCommandHandler</c>).
     /// </summary>
-    /// <param name="swagger">The parsed Swagger descriptor for the target API.</param>
-    /// <param name="operation">The specific operation to invoke.</param>
-    /// <param name="queryParameters">Query-string parameters to append to the request URL.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A <see cref="Result{T}"/> containing the raw response body on success.</returns>
     Task<Result<string>> ExecuteGetAsync(
-        SwaggerApiDto           swagger,
-        SwaggerOperationDto     operation,
+        SwaggerApiDto               swagger,
+        SwaggerOperationDto         operation,
         Dictionary<string, string?> queryParameters,
-        CancellationToken       cancellationToken = default);
+        CancellationToken           cancellationToken = default);
+
+    /// <summary>
+    /// Sends a GET request using credentials from <paramref name="apiConfig"/> for token
+    /// acquisition, and returns a rich <see cref="ApiExecutionResult"/> including status
+    /// code, response size, and duration.
+    /// Used by the environment-driven API Explorer flow.
+    /// </summary>
+    Task<Result<ApiExecutionResult>> ExecuteGetAsync(
+        SwaggerApiDto                swagger,
+        SwaggerOperationDto          operation,
+        Dictionary<string, string?>  queryParameters,
+        ProjectApiConfiguration?     apiConfig,
+        CancellationToken            cancellationToken = default);
 }
