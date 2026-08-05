@@ -1,0 +1,73 @@
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["AdminActivePage"] = "Reports";
+}
+@await Html.PartialAsync("_AdminNav")
+
+<div class="ep-page-header mb-3">
+    <div>
+        <h4 class="ep-page-title">Reports</h4>
+        <p class="ep-page-subtitle text-ep-muted">Export audit and activity data as CSV or Excel for external analysis.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    @foreach (var report in new[] {
+        new { Type = "Audit",           Icon = "bi-clipboard-data",       Label = "Full Audit Log",     Desc = "All recorded events (login, query, API calls, admin actions)." },
+        new { Type = "SqlActivity",     Icon = "bi-table",                Label = "SQL Activity",       Desc = "Database queries executed through the SQL Explorer." },
+        new { Type = "ApiActivity",     Icon = "bi-braces-asterisk",      Label = "API Activity",       Desc = "API requests made via the API Explorer." },
+        new { Type = "ProjectActivity", Icon = "bi-folder2-open",         Label = "Project Activity",   Desc = "Audit events associated with a specific project." },
+        new { Type = "UserActivity",    Icon = "bi-person-lines-fill",    Label = "User Activity",      Desc = "Audit events grouped by user." },
+    })
+    {
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="ep-card h-100">
+                <div class="ep-card-header">
+                    <i class="bi @report.Icon text-ep-accent"></i>
+                    <h6 class="ep-card-title">@report.Label</h6>
+                </div>
+                <div class="ep-card-body d-flex flex-column gap-3">
+                    <p class="text-ep-secondary mb-0" style="font-size:0.875rem">@report.Desc</p>
+
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label text-ep-muted" style="font-size:0.78rem">From</label>
+                            <input type="date" class="form-control form-control-sm ep-input" id="from-@report.Type"
+                                   value="@DateTime.UtcNow.AddDays(-30).ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label text-ep-muted" style="font-size:0.78rem">To</label>
+                            <input type="date" class="form-control form-control-sm ep-input" id="to-@report.Type"
+                                   value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-auto">
+                        <a id="csv-@report.Type"
+                           href="/Report/Download?type=@report.Type&format=Csv"
+                           class="btn btn-ep-primary btn-sm flex-grow-1"
+                           onclick="return updateLink(this, '@report.Type', 'Csv')">
+                            <i class="bi bi-filetype-csv me-1"></i>CSV
+                        </a>
+                        <a id="xls-@report.Type"
+                           href="/Report/Download?type=@report.Type&format=Excel"
+                           class="btn btn-ep-ghost btn-sm flex-grow-1"
+                           onclick="return updateLink(this, '@report.Type', 'Excel')">
+                            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<script>
+function updateLink(anchor, type, format) {
+    var from = document.getElementById('from-' + type).value;
+    var to   = document.getElementById('to-'   + type).value;
+    anchor.href = '/Report/Download?type=' + type + '&format=' + format +
+                  (from ? '&from=' + from : '') + (to ? '&to=' + to : '');
+    return true;
+}
+</script>

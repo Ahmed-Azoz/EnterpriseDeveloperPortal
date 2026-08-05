@@ -19,76 +19,136 @@
     </button>
 
     <!-- Notifications -->
-    <div class="dropdown">
+    <div class="dropdown" id="notificationsDropdown">
         <button class="topbar-action position-relative" id="notificationsBtn"
                 data-bs-toggle="dropdown" aria-expanded="false"
                 aria-label="Notifications" title="Notifications">
             <i class="bi bi-bell"></i>
-            <span class="position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-dark rounded-circle"
+            <span id="notif-badge"
+                  class="position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-dark rounded-circle d-none"
                   style="width:8px;height:8px;padding:0!important" aria-hidden="true"></span>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end mt-1" aria-labelledby="notificationsBtn" style="min-width:260px">
-            <li><h6 class="dropdown-header px-3 py-2 d-flex align-items-center gap-2">
-                <i class="bi bi-bell-fill"></i> Notifications
-            </h6></li>
-            <li>
-                <a class="dropdown-item d-flex align-items-start gap-2 py-2" href="#">
-                    <i class="bi bi-exclamation-triangle text-ep-warning mt-1 flex-shrink-0"></i>
-                    <div>
-                        <div style="font-size:0.825rem">Server CPU elevated</div>
-                        <div class="text-ep-muted" style="font-size:0.75rem">2 minutes ago</div>
-                    </div>
-                </a>
-            </li>
-            <li>
-                <a class="dropdown-item d-flex align-items-start gap-2 py-2" href="#">
-                    <i class="bi bi-person-plus text-ep-accent mt-1 flex-shrink-0"></i>
-                    <div>
-                        <div style="font-size:0.825rem">New user registered</div>
-                        <div class="text-ep-muted" style="font-size:0.75rem">1 hour ago</div>
-                    </div>
-                </a>
-            </li>
-            <li>
-                <a class="dropdown-item d-flex align-items-start gap-2 py-2" href="#">
-                    <i class="bi bi-check-circle text-ep-success mt-1 flex-shrink-0"></i>
-                    <div>
-                        <div style="font-size:0.825rem">Audit report ready</div>
-                        <div class="text-ep-muted" style="font-size:0.75rem">3 hours ago</div>
-                    </div>
-                </a>
-            </li>
-            <li><hr class="dropdown-divider my-1" /></li>
-            <li><a class="dropdown-item text-center" href="/audit" style="font-size:0.8rem">
-                View all notifications <i class="bi bi-arrow-right ms-1"></i>
-            </a></li>
-        </ul>
+        <div class="dropdown-menu dropdown-menu-end mt-1" aria-labelledby="notificationsBtn" style="min-width:320px;max-height:420px;overflow-y:auto">
+            <div class="dropdown-header px-3 py-2 d-flex align-items-center gap-2 border-bottom">
+                <i class="bi bi-bell-fill"></i>
+                <span class="fw-600">Notifications</span>
+                <button class="btn btn-ep-ghost btn-sm ms-auto py-0 px-1" id="markAllReadBtn" style="font-size:0.75rem" title="Mark all as read">
+                    Mark all read
+                </button>
+            </div>
+            <div id="notif-list">
+                <div class="text-ep-muted text-center py-3" style="font-size:0.825rem">
+                    <i class="bi bi-bell-slash d-block mb-1 fs-5"></i>No notifications
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- User menu -->
-    <div class="dropdown">
-        <button class="topbar-action d-flex align-items-center gap-2 px-2" style="width:auto;min-width:34px"
-                id="userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false"
-                aria-label="User menu" title="@user">
-            <div class="ep-avatar" aria-hidden="true">@userInitial</div>
-            <span class="d-none d-md-inline text-ep-secondary" style="font-size:0.825rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@user</span>
-            <i class="bi bi-chevron-down d-none d-md-inline text-ep-muted" style="font-size:0.6rem"></i>
+    <!-- User avatar -->
+    <div class="dropdown ms-1">
+        <button class="topbar-action d-flex align-items-center gap-2 px-2" id="userMenuBtn"
+                data-bs-toggle="dropdown" aria-expanded="false" aria-label="User menu">
+            <div class="ep-avatar" style="width:28px;height:28px;font-size:0.8rem;flex-shrink:0" aria-hidden="true">
+                @userInitial
+            </div>
+            <span class="d-none d-md-inline text-ep-secondary" style="font-size:0.825rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                @user
+            </span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end mt-1" aria-labelledby="userMenuBtn">
-            <li class="px-3 py-2 border-bottom border-ep mb-1">
-                <div style="font-size:0.825rem;font-weight:600">@user</div>
-                <div class="text-ep-muted" style="font-size:0.75rem">Administrator</div>
+            <li><span class="dropdown-item-text text-ep-muted" style="font-size:0.8rem">@user</span></li>
+            <li><hr class="dropdown-divider m-1"></li>
+            <li>
+                <a class="dropdown-item d-flex align-items-center gap-2" href="/Account/Logout">
+                    <i class="bi bi-box-arrow-right text-ep-muted"></i> Sign out
+                </a>
             </li>
-            <li><a class="dropdown-item d-flex align-items-center gap-2" href="#">
-                <i class="bi bi-person"></i> Profile
-            </a></li>
-            <li><a class="dropdown-item d-flex align-items-center gap-2" href="/Administration/SystemSettings">
-                <i class="bi bi-gear"></i> Settings
-            </a></li>
-            <li><hr class="dropdown-divider my-1" /></li>
-            <li><a class="dropdown-item d-flex align-items-center gap-2 text-ep-danger" href="#">
-                <i class="bi bi-box-arrow-right"></i> Sign out
-            </a></li>
         </ul>
     </div>
 </header>
+
+<script>
+(function () {
+    'use strict';
+
+    var POLL_INTERVAL = 30000; // 30s badge poll
+    var badge   = document.getElementById('notif-badge');
+    var list    = document.getElementById('notif-list');
+    var markAll = document.getElementById('markAllReadBtn');
+    var btn     = document.getElementById('notificationsBtn');
+    var loaded  = false;
+
+    function severityIcon(severity) {
+        if (severity === 'Error')   return '<i class="bi bi-exclamation-octagon text-danger mt-1 flex-shrink-0"></i>';
+        if (severity === 'Warning') return '<i class="bi bi-exclamation-triangle text-warning mt-1 flex-shrink-0"></i>';
+        return '<i class="bi bi-info-circle text-ep-accent mt-1 flex-shrink-0"></i>';
+    }
+
+    function renderList(items) {
+        if (!items || items.length === 0) {
+            list.innerHTML = '<div class="text-ep-muted text-center py-3" style="font-size:0.825rem"><i class="bi bi-bell-slash d-block mb-1 fs-5"></i>No notifications</div>';
+            return;
+        }
+        list.innerHTML = items.map(function (n) {
+            return '<div class="d-flex align-items-start gap-2 px-3 py-2 border-bottom' + (n.isRead ? ' opacity-60' : '') + '">' +
+                severityIcon(n.severity) +
+                '<div style="min-width:0">' +
+                '<div style="font-size:0.825rem;font-weight:500" class="text-truncate">' + escHtml(n.title) + '</div>' +
+                '<div class="text-ep-muted" style="font-size:0.75rem">' + escHtml(n.message) + '</div>' +
+                '<div class="text-ep-muted" style="font-size:0.7rem">' + n.ago + '</div>' +
+                '</div></div>';
+        }).join('');
+    }
+
+    function escHtml(str) {
+        return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function pollCount() {
+        fetch('/api/notifications/count', { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (!data) return;
+                if (data.count > 0) {
+                    badge.classList.remove('d-none');
+                    badge.setAttribute('aria-label', data.count + ' unread notifications');
+                } else {
+                    badge.classList.add('d-none');
+                }
+            })
+            .catch(function () {});
+    }
+
+    function loadNotifications() {
+        fetch('/api/notifications', { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (data) renderList(data);
+                var unread = (data || []).filter(function (n) { return !n.isRead; }).length;
+                if (unread > 0) badge.classList.remove('d-none'); else badge.classList.add('d-none');
+            })
+            .catch(function () {});
+    }
+
+    // Load notifications when dropdown opens
+    if (btn) {
+        btn.addEventListener('click', function () {
+            if (!loaded) { loadNotifications(); loaded = true; }
+        });
+    }
+
+    // Mark all read
+    if (markAll) {
+        markAll.addEventListener('click', function (e) {
+            e.stopPropagation();
+            fetch('/api/notifications/read-all', { method: 'POST', credentials: 'same-origin' })
+                .then(function () { badge.classList.add('d-none'); loadNotifications(); })
+                .catch(function () {});
+        });
+    }
+
+    // Initial badge poll + periodic
+    pollCount();
+    setInterval(pollCount, POLL_INTERVAL);
+})();
+</script>

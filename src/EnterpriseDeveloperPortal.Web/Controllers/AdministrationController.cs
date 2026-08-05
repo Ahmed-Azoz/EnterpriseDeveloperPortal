@@ -4,10 +4,13 @@ using EnterpriseDeveloperPortal.Application.Administration.Commands.DeleteSettin
 using EnterpriseDeveloperPortal.Application.Administration.Commands.UpdateSetting;
 using EnterpriseDeveloperPortal.Application.Administration.Interfaces;
 using EnterpriseDeveloperPortal.Application.Administration.Queries.GetAllSettings;
+using EnterpriseDeveloperPortal.Application.ApiExplorer.Interfaces;
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Queries.ReadSwagger;
 using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAudits;
 using EnterpriseDeveloperPortal.Application.BackgroundJobs.Interfaces;
 using EnterpriseDeveloperPortal.Application.CacheManagement.Interfaces;
+using EnterpriseDeveloperPortal.Application.Monitoring;
+using EnterpriseDeveloperPortal.Application.Notifications;
 using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetCategories;
@@ -42,6 +45,11 @@ public class AdministrationController : Controller
     private readonly IResourceDiscoveryService    _resourceDiscovery;
     private readonly IProjectEnvironmentRepository _environments;
     private readonly ApplicationDbContext         _db;
+    private readonly ISwaggerReader               _swaggerReader;
+    private readonly IConnectionHealthService     _connectionHealth;
+    private readonly IApiHealthService            _apiHealth;
+    private readonly INotificationService         _notifications;
+    private readonly IProjectRepository           _projectRepo;
     private readonly ILogger<AdministrationController> _logger;
 
     /// <summary>Initialises the controller with required services.</summary>
@@ -56,6 +64,11 @@ public class AdministrationController : Controller
         IResourceDiscoveryService       resourceDiscovery,
         IProjectEnvironmentRepository   environments,
         ApplicationDbContext            db,
+        ISwaggerReader                  swaggerReader,
+        IConnectionHealthService        connectionHealth,
+        IApiHealthService               apiHealth,
+        INotificationService            notifications,
+        IProjectRepository              projectRepo,
         ILogger<AdministrationController> logger)
     {
         _mediator           = mediator;
@@ -68,6 +81,11 @@ public class AdministrationController : Controller
         _resourceDiscovery  = resourceDiscovery;
         _environments       = environments;
         _db                 = db;
+        _swaggerReader      = swaggerReader;
+        _connectionHealth   = connectionHealth;
+        _apiHealth          = apiHealth;
+        _notifications      = notifications;
+        _projectRepo        = projectRepo;
         _logger             = logger;
     }
 
@@ -446,6 +464,68 @@ public class AdministrationController : Controller
                     success       = true;
                     break;
                 }
+
+                // ── Sprint 4 automatic jobs (can also be triggered manually) ──
+                case "refresh-swagger-cache":
+                {
+                    _swaggerReader.InvalidateAll();
+                    int refreshed = 0;
+                    var projects = await _projectRepo.GetAllDomainAsync(ct);
+                    foreach (var proj in projects)
+                    {
+                        var envs = await _environments.GetByProjectIdAsync(proj.Id, ct);
+                        foreach (var env in envs.Where(e => e.IsActive && e.ApiConfiguration?.SwaggerUrl != null))
+                        {
+                            await _swaggerReader.ReadAsync(env.ApiConfiguration!.SwaggerUrl!, ct);
+                            refreshed++;
+                        }
+                    }
+                    resultMessage = $"Invalidated cache and pre-fetched {refreshed} Swagger document(s).";
+                    success       = true;
+                    break;
+                }
+                case "sync-resources":
+                {
+                    var projects  = await _projectRepo.GetAllDomainAsync(ct);
+                    int added = 0, updated = 0;
+                    foreach (var proj in projects)
+                    {
+                        var results = await _resourceDiscovery.SyncProjectAsync(proj.Id, ct);
+                        foreach (var r in results.Where(r => r.Success))
+                        {
+                            added   += r.Added;
+                            updated += r.Updated;
+                        }
+                    }
+                    resultMessage = $"Resource sync complete: +{added} added, ~{updated} updated.";
+                    success       = true;
+                    break;
+                }
+                case "connection-health-check":
+                {
+                    var online  = _connectionHealth.OnlineCount;
+                    var offline = _connectionHealth.OfflineCount;
+                    var warning = _connectionHealth.WarningCount;
+                    resultMessage = $"Last known state — Online: {online}, Warning: {warning}, Offline: {offline}. Full probe runs automatically every few minutes.";
+                    success       = true;
+                    break;
+                }
+                case "api-health-check":
+                {
+                    var online  = _apiHealth.OnlineCount;
+                    var offline = _apiHealth.OfflineCount;
+                    resultMessage = $"Last known state — Online: {online}, Offline: {offline}. Full probe runs automatically every few minutes.";
+                    success       = true;
+                    break;
+                }
+                case "cache-cleanup":
+                {
+                    _cacheService.Compact(0.25);
+                    resultMessage = "Compacted 25% of least-recently-used cache entries.";
+                    success       = true;
+                    break;
+                }
+
                 default:
                     return NotFound(new { error = $"Unknown job '{id}'." });
             }

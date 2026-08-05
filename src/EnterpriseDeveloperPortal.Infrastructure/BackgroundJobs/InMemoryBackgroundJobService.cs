@@ -13,6 +13,7 @@ public sealed class InMemoryBackgroundJobService : IBackgroundJobService
         _jobs = new ConcurrentDictionary<string, BackgroundJobDto>(
             StringComparer.OrdinalIgnoreCase);
 
+        // ── Original jobs ──────────────────────────────────────────────────────
         Register(new BackgroundJobDto
         {
             Id          = "run-health-checks",
@@ -45,6 +46,48 @@ public sealed class InMemoryBackgroundJobService : IBackgroundJobService
             Category    = "Reporting",
             Status      = "Idle"
         });
+
+        // ── Sprint 4 automatic jobs ────────────────────────────────────────────
+        Register(new BackgroundJobDto
+        {
+            Id          = "refresh-swagger-cache",
+            Name        = "Refresh Swagger Cache",
+            Description = "Invalidates and re-fetches all Swagger/OpenAPI documents for configured environments.",
+            Category    = "Cache",
+            Status      = "Idle"
+        });
+        Register(new BackgroundJobDto
+        {
+            Id          = "sync-resources",
+            Name        = "Sync Resources",
+            Description = "Discovers database tables/views and API endpoints for all projects and updates the resource catalogue.",
+            Category    = "Discovery",
+            Status      = "Idle"
+        });
+        Register(new BackgroundJobDto
+        {
+            Id          = "connection-health-check",
+            Name        = "Connection Health Check",
+            Description = "Probes all project database connections and records online/offline/warning status.",
+            Category    = "Monitoring",
+            Status      = "Idle"
+        });
+        Register(new BackgroundJobDto
+        {
+            Id          = "api-health-check",
+            Name        = "API Health Check",
+            Description = "Sends a lightweight GET to each environment's Swagger URL to check API availability.",
+            Category    = "Monitoring",
+            Status      = "Idle"
+        });
+        Register(new BackgroundJobDto
+        {
+            Id          = "cache-cleanup",
+            Name        = "Cache Cleanup",
+            Description = "Periodically compacts the in-memory cache to prevent unbounded memory growth.",
+            Category    = "Maintenance",
+            Status      = "Idle"
+        });
     }
 
     public IReadOnlyList<BackgroundJobDto> GetAll()
@@ -54,11 +97,11 @@ public sealed class InMemoryBackgroundJobService : IBackgroundJobService
     {
         if (!_jobs.TryGetValue(jobId, out var job)) return;
 
-        job.LastRunAt     = DateTime.UtcNow;
+        job.LastRunAt      = DateTime.UtcNow;
         job.LastDurationMs = durationMs;
-        job.LastResult    = result;
-        job.LastSuccess   = success;
-        job.Status        = success ? "Completed" : "Failed";
+        job.LastResult     = result;
+        job.LastSuccess    = success;
+        job.Status         = success ? "Completed" : "Failed";
     }
 
     public void SetStatus(string jobId, string status)

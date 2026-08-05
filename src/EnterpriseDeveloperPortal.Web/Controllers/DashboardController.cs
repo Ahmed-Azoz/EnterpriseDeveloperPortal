@@ -1,116 +1,175 @@
 using System.Diagnostics;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using EnterpriseDeveloperPortal.Application.Auditing.Queries.GetAudits;
+using Microsoft.EntityFrameworkCore;
+using EnterpriseDeveloperPortal.Application.Auditing.Interfaces;
+using EnterpriseDeveloperPortal.Application.Monitoring;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
+using EnterpriseDeveloperPortal.Domain.Entities;
+using EnterpriseDeveloperPortal.Infrastructure.Persistence;
 using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
 /// <summary>
-/// Serves the main application dashboard and its supporting JSON metrics endpoint.
+/// Serves the main application dashboard with real metrics across projects,
+/// resources, connections, API health, and recent activity.
 /// </summary>
 [Authorize]
 public class DashboardController : Controller
 {
-    private readonly IMediator                    _mediator;
-    private readonly ILogger<DashboardController> _logger;
+    private readonly IMediator                         _mediator;
+    private readonly ApplicationDbContext              _db;
+    private readonly IAuditRepository                  _auditRepo;
+    private readonly IConnectionHealthService          _connectionHealth;
+    private readonly IApiHealthService                 _apiHealth;
+    private readonly UserManager<IdentityUser>         _userManager;
+    private readonly ILogger<DashboardController>      _logger;
 
-    /// <summary>Initialises the controller with required services.</summary>
-    public DashboardController(IMediator mediator, ILogger<DashboardController> logger)
+    public DashboardController(
+        IMediator                    mediator,
+        ApplicationDbContext         db,
+        IAuditRepository             auditRepo,
+        IConnectionHealthService     connectionHealth,
+        IApiHealthService            apiHealth,
+        UserManager<IdentityUser>    userManager,
+        ILogger<DashboardController> logger)
     {
-        _mediator = mediator;
-        _logger   = logger;
+        _mediator         = mediator;
+        _db               = db;
+        _auditRepo        = auditRepo;
+        _connectionHealth = connectionHealth;
+        _apiHealth        = apiHealth;
+        _userManager      = userManager;
+        _logger           = logger;
     }
 
-    /// <summary>Renders the dashboard index page.</summary>
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
         var vm = new DashboardViewModel();
 
-        var projects = await _mediator.Send(new GetAllProjectsQuery());
+        // ── Projects ──────────────────────────────────────────────────────────
+        var projects = await _mediator.Send(new GetAllProjectsQuery(), ct);
         vm.NumberOfProjects = projects.Count;
-
-        // NumberOfApis: no cross-project integration count query exists yet.
-        vm.NumberOfApis = 0;
-
-        // NumberOfTables: no entity-registry count is exposed via MediatR yet.
-        // TODO: wire real table count from IDynamicQueryService.EntityRegistry.
-        _logger.LogWarning("Dashboard metric 'NumberOfTables' is not yet connected to a real data source.");
-        vm.NumberOfTables = 0;
-
-        // NumberOfUsers: no user-management feature exists yet.
-        // TODO: wire real user count once user management is implemented.
-        _logger.LogWarning("Dashboard metric 'NumberOfUsers' is not yet connected to a real data source.");
-        vm.NumberOfUsers = 0;
-
-        var audits = await _mediator.Send(new GetAuditsQuery(From: DateTime.UtcNow.AddDays(-7)));
-        vm.RecentActivities = audits.Take(10)
-            .Select(a => new AuditViewModel
-            {
-                Timestamp    = a.Timestamp,
-                EventType    = a.EventType,
-                UserName     = a.UserName,
-                Action       = a.Action,
-                ResourceType = a.ResourceType
-            })
-            .ToList();
-
-        vm.RecentProjects = projects.Take(6)
+        vm.RecentProjects   = projects.Take(6)
             .Select(p => new ProjectSummaryViewModel { Id = p.Id, Name = p.Name, Description = p.Description })
             .ToList();
 
+        // ── Resource counts (direct DB queries, no extra round-trips) ─────────
+        vm.NumberOfTables  = await _db.Resources.AsNoTracking()
+            .CountAsync(r => r.IsActive && r.ResourceType == (int)ResourceType.Table, ct);
+
+        vm.NumberOfApis    = await _db.Resources.AsNoTracking()
+            .CountAsync(r => r.IsActive && r.ResourceType == (int)ResourceType.API, ct);
+
+        vm.NumberOfResources = await _db.Resources.AsNoTracking()
+            .CountAsync(r => r.IsActive, ct);
+
+        vm.NumberOfDatabaseConnections = await _db.ProjectDatabaseConnections.AsNoTracking()
+            .CountAsync(ct);
+
+        vm.NumberOfApiConnections = await _db.ProjectApiConfigurations.AsNoTracking()
+            .CountAsync(a => a.SwaggerUrl != null, ct);
+
+        // ── Users ─────────────────────────────────────────────────────────────
+        try { vm.NumberOfUsers = await _userManager.Users.CountAsync(ct); }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Dashboard: could not count users.");
+            vm.NumberOfUsers = 0;
+        }
+
+        // ── Connection + API health ───────────────────────────────────────────
+        vm.ConnectionHealthItems = _connectionHealth.GetAll();
+        vm.ApiHealthItems        = _apiHealth.GetAll();
+        vm.OnlineConnections     = _connectionHealth.OnlineCount;
+        vm.OfflineConnections    = _connectionHealth.OfflineCount;
+        vm.WarningConnections    = _connectionHealth.WarningCount;
+
+        // ── Recent activity ───────────────────────────────────────────────────
+        var since   = DateTime.UtcNow.AddDays(-7);
+        var audits  = await _auditRepo.QueryAsync(from: since, cancellationToken: ct);
+
+        vm.RecentActivities = audits.Take(10)
+            .Select(MapAudit).ToList();
+
+        vm.RecentSqlActivity = audits
+            .Where(a => a.EventType == AuditEventType.Select)
+            .Take(5).Select(MapAudit).ToList();
+
+        vm.RecentApiActivity = audits
+            .Where(a => a.EventType == AuditEventType.ApiCall)
+            .Take(5).Select(MapAudit).ToList();
+
+        // ── Top projects (last 30 days) ────────────────────────────────────────
+        var recent30 = await _auditRepo.QueryAsync(from: DateTime.UtcNow.AddDays(-30), cancellationToken: ct);
+        vm.TopProjects = recent30
+            .Where(a => a.ProjectId.HasValue)
+            .GroupBy(a => a.ProjectId!.Value)
+            .OrderByDescending(g => g.Count())
+            .Take(5)
+            .Select(g => new TopProjectViewModel { ProjectId = g.Key, ActivityCount = g.Count() })
+            .ToList();
+
+        vm.TopUsers = recent30
+            .Where(a => a.UserName != null)
+            .GroupBy(a => a.UserName!)
+            .OrderByDescending(g => g.Count())
+            .Take(5)
+            .Select(g => new TopUserViewModel { UserName = g.Key, ActivityCount = g.Count() })
+            .ToList();
+
+        // ── System status ─────────────────────────────────────────────────────
         vm.SystemStatus = BuildSystemStatus();
 
         return View(vm);
     }
 
-    /// <summary>Returns current dashboard metrics as JSON for polling clients.</summary>
     [HttpGet]
-    public async Task<IActionResult> Metrics()
+    public async Task<IActionResult> Metrics(CancellationToken ct)
     {
-        var projects = await _mediator.Send(new GetAllProjectsQuery());
-        // apis, tables, users: real data sources not yet available.
-        // TODO: wire apis from project integration count, tables from entity registry, users from user management.
+        var projects = await _mediator.Send(new GetAllProjectsQuery(), ct);
+        var tables   = await _db.Resources.AsNoTracking().CountAsync(r => r.IsActive && r.ResourceType == (int)ResourceType.Table, ct);
+        var apis     = await _db.Resources.AsNoTracking().CountAsync(r => r.IsActive && r.ResourceType == (int)ResourceType.API, ct);
+        int users    = 0;
+        try { users = await _userManager.Users.CountAsync(ct); } catch { }
+
         return Ok(new
         {
             projects = projects.Count,
-            apis     = 0,
-            tables   = 0,   // TODO: wire real table count
-            users    = 0    // TODO: wire real user count
+            tables,
+            apis,
+            users,
+            onlineConnections  = _connectionHealth.OnlineCount,
+            offlineConnections = _connectionHealth.OfflineCount,
+            apiOnline          = _apiHealth.OnlineCount,
+            apiOffline         = _apiHealth.OfflineCount,
         });
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Builds a <see cref="SystemStatusViewModel"/> from real process and GC metrics.
-    /// CPU percentage is not available via a single synchronous call and is omitted (0)
-    /// until a monitoring service is wired; memory is derived from the process working set
-    /// expressed as a fraction of total available memory reported by the GC.
-    /// </summary>
-    private SystemStatusViewModel BuildSystemStatus()
+    private static AuditViewModel MapAudit(AuditRecord a) => new()
     {
-        var proc    = Process.GetCurrentProcess();
-        var gcInfo  = GC.GetGCMemoryInfo();
+        Timestamp    = a.Timestamp,
+        EventType    = a.EventType.ToString(),
+        UserName     = a.UserName,
+        Action       = a.Action,
+        ResourceType = a.ResourceType,
+    };
 
-        // Memory: working-set as a percentage of total available RAM reported by the GC.
-        int memPct = gcInfo.TotalAvailableMemoryBytes > 0
-            ? (int)Math.Clamp(proc.WorkingSet64 * 100L / gcInfo.TotalAvailableMemoryBytes, 0, 100)
+    private static SystemStatusViewModel BuildSystemStatus()
+    {
+        var proc   = Process.GetCurrentProcess();
+        var gcInfo = GC.GetGCMemoryInfo();
+        var memPct = gcInfo.TotalAvailableMemoryBytes > 0
+            ? (int)(proc.WorkingSet64 * 100L / gcInfo.TotalAvailableMemoryBytes)
             : 0;
-
-        // CPU: requires periodic sampling — not available as a point-in-time value.
-        // TODO: wire real CPU percentage via a background monitoring service.
-        _logger.LogWarning("Dashboard metric 'Cpu' is not yet connected to a real data source.");
-
         return new SystemStatusViewModel
         {
-            Cpu           = 0,  // TODO: wire real CPU monitoring
-            Memory        = memPct,
-            UptimeMinutes = (int)DateTime.UtcNow
-                                .Subtract(proc.StartTime.ToUniversalTime())
-                                .TotalMinutes
+            Cpu           = 0,  // CPU% requires async sampling; deferred
+            Memory        = Math.Min(memPct, 100),
+            UptimeMinutes = (int)(DateTime.UtcNow - proc.StartTime.ToUniversalTime()).TotalMinutes,
         };
     }
 }

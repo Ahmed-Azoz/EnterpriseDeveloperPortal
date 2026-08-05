@@ -4,7 +4,7 @@
 }
 
 <!-- Stat cards row -->
-<div class="row g-3 mb-3">
+<div class="row g-3 mb-2">
     <div class="col-6 col-md-3">
         <div class="ep-stat-card stat-info">
             <div class="stat-icon"><i class="bi bi-folder"></i></div>
@@ -35,6 +35,42 @@
             <div class="stat-value">@Model.NumberOfUsers</div>
             <div class="stat-label">Users</div>
             <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/permissions" class="text-ep-muted text-decoration-none">Permissions</a></div>
+        </div>
+    </div>
+</div>
+
+<!-- Second stat row: Resources + connection health summary -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-info">
+            <div class="stat-icon"><i class="bi bi-boxes"></i></div>
+            <div class="stat-value">@Model.NumberOfResources</div>
+            <div class="stat-label">Resources</div>
+            <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/Administration/Resources" class="text-ep-muted text-decoration-none">Catalogue</a></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-success">
+            <div class="stat-icon"><i class="bi bi-plug"></i></div>
+            <div class="stat-value">@Model.OnlineConnections</div>
+            <div class="stat-label">DB Online</div>
+            <div class="stat-trend"><i class="bi bi-dot text-ep-success me-1"></i>@Model.OfflineConnections offline · @Model.WarningConnections warning</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-warning">
+            <div class="stat-icon"><i class="bi bi-braces-asterisk"></i></div>
+            <div class="stat-value">@Model.ApiHealthItems.Count(h => h.IsAvailable)</div>
+            <div class="stat-label">APIs Online</div>
+            <div class="stat-trend"><i class="bi bi-dot text-ep-danger me-1"></i>@Model.ApiHealthItems.Count(h => !h.IsAvailable) offline</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ep-stat-card stat-danger">
+            <div class="stat-icon"><i class="bi bi-database"></i></div>
+            <div class="stat-value">@Model.NumberOfDatabaseConnections</div>
+            <div class="stat-label">DB Connections</div>
+            <div class="stat-trend"><i class="bi bi-arrow-right me-1"></i><a href="/explorer" class="text-ep-muted text-decoration-none">SQL Explorer</a></div>
         </div>
     </div>
 </div>
@@ -133,6 +169,62 @@
             </div>
         </div>
     </div>
+
+    <!-- Connection Health -->
+    @if (Model.ConnectionHealthItems.Any())
+    {
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-plug text-ep-accent"></i>
+                <h6 class="ep-card-title">Connection Health</h6>
+                <a href="/Administration/SystemHealth" class="ms-auto ep-badge ep-badge-accent text-decoration-none" style="font-size:0.72rem">
+                    Full Health <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="ep-card-body p-0">
+                <ul class="list-unstyled mb-0">
+                    @foreach (var c in Model.ConnectionHealthItems.Take(6))
+                    {
+                        var icon  = c.Status switch {
+                            EnterpriseDeveloperPortal.Application.Monitoring.ConnectionStatus.Online  => "bi-circle-fill text-success",
+                            EnterpriseDeveloperPortal.Application.Monitoring.ConnectionStatus.Offline => "bi-circle-fill text-danger",
+                            EnterpriseDeveloperPortal.Application.Monitoring.ConnectionStatus.Warning => "bi-circle-fill text-warning",
+                            _                                                                         => "bi-circle text-ep-muted"
+                        };
+                        <li class="px-3 py-2 d-flex align-items-center gap-2 border-bottom border-ep">
+                            <i class="bi @icon" style="font-size:0.6rem;flex-shrink:0"></i>
+                            <span class="flex-grow-1 text-truncate" style="font-size:0.875rem">@c.EnvironmentName</span>
+                            <span class="text-ep-muted" style="font-size:0.75rem">@c.ResponseTimeMs ms</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
+    <!-- API Health -->
+    @if (Model.ApiHealthItems.Any())
+    {
+        <div class="ep-card mb-3">
+            <div class="ep-card-header">
+                <i class="bi bi-braces-asterisk text-ep-accent"></i>
+                <h6 class="ep-card-title">API Health</h6>
+            </div>
+            <div class="ep-card-body p-0">
+                <ul class="list-unstyled mb-0">
+                    @foreach (var a in Model.ApiHealthItems.Take(6))
+                    {
+                        var icon  = a.IsAvailable ? "bi-circle-fill text-success" : "bi-circle-fill text-danger";
+                        <li class="px-3 py-2 d-flex align-items-center gap-2 border-bottom border-ep">
+                            <i class="bi @icon" style="font-size:0.6rem;flex-shrink:0"></i>
+                            <span class="flex-grow-1 text-truncate" style="font-size:0.875rem">@a.EnvironmentName</span>
+                            <span class="text-ep-muted" style="font-size:0.75rem">@a.ResponseTimeMs ms</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
 
     <!-- Right column (4/12) -->
     <div class="col-12 col-lg-4">
