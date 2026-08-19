@@ -3,11 +3,21 @@
 # This pipeline covers the "safe CI" scope only:
 #   restore -> build -> unit tests -> publish test results -> docker build -> push to ACR
 #
-# It intentionally reuses generic build/docker templates from the shared
-# DevOps/Pipeline template repository instead of duplicating template logic
-# here. Feature-specific stages (DACPAC, DbMigrator, Apigee, SonarQube,
-# Mend/Bolt, image signing/scanning, Helm/ArgoCD, QC/perf/UI tests) are wired
-# up behind feature flags (see pipelines/variables/enterprisedeveloperportal-variables.yml)
+# Template reuse status (verified against actual DevOps/Pipeline@feature/CI-POC-V2 contents):
+#   - CI-CD/steps-of-ci/Build_App.yml  -> REUSED (exact `ProjectPath` parameter only).
+#     The template does not run tests or take a build-configuration parameter,
+#     so an explicit Release build step and separate test steps are added here.
+#   - CI-CD/steps-of-ci/build_push_Image.yml -> REUSED. The registry
+#     (tbsazdevacr.azurecr.io) hardcoded in this template is the company's
+#     shared ACR used by multiple projects (not application-specific), so it
+#     is expected and approved for this project. Only the project-specific
+#     `repository` parameter (enterprisedeveloperportal-web) is supplied.
+#     Credentials (tokename/tokenPassword) are pulled from a secret variable
+#     group and never hardcoded in this file.
+#
+# Feature-specific stages (DACPAC, DbMigrator, Apigee, SonarQube, Mend/Bolt,
+# image signing/scanning, Helm/ArgoCD, QC/perf/UI tests) are wired up behind
+# feature flags (see pipelines/variables/enterprisedeveloperportal-variables.yml)
 # but are disabled by default and were NOT enabled for this project.
 #
 # No secrets are defined in this file. All credentials (ACR, service
@@ -19,10 +29,8 @@ trigger:
     include:
       - develop
 
-pr:
-  branches:
-    include:
-      - develop
+# NOTE: PR validation trigger intentionally omitted. Add a `pr:` block only
+# when explicitly required.
 
 resources:
   repositories:
@@ -41,7 +49,9 @@ pool:
 variables:
   # Project-specific variables (build config, project paths, docker settings, feature flags)
   - template: pipelines/variables/enterprisedeveloperportal-variables.yml
-  # Secret-bearing variable group(s) - contain ACR service connection name / registry values only.
+  # Secret-bearing variable group - must define:
+  #   acr-project-username (secret) - login for the company's shared ACR (tbsazdevacr.azurecr.io)
+  #   acr-project-password (secret) - password/token for the same
   # Add additional variable groups here as feature flags above are turned on
   # (e.g. SonarQube token group, signing key group, Helm/ArgoCD credentials group).
   - group: EnterpriseDeveloperPortal-ACR-Secrets
@@ -53,19 +63,37 @@ stages:
       - job: Build
         displayName: 'Restore, Build, Test'
         steps:
-          - checkout: self
-
           - task: UseDotNet@2
             displayName: 'Install .NET SDK'
             inputs:
               packageType: 'sdk'
               version: $(dotnetVersion)
 
-          # Reused generic restore/build template from the shared DevOps/Pipeline repo.
+          # Reused generic build template from the shared DevOps/Pipeline repo.
+          # VERIFIED template signature (Build_App.yml@feature/CI-POC-V2):
+          #   parameters:
+          #     - name: ProjectPath
+          #       type: string
+          #       default: $(projectPath)
+          #   steps: checkout self (clean, submodules) -> NuGetToolInstaller@1 ->
+          #          DotNetCoreCLI@2 build (no configuration/arguments input exposed).
+          # The template performs its own checkout, so no separate `checkout: self`
+          # is declared before it. It only supports a single `ProjectPath` parameter
+          # (our solution path is passed here) and does NOT expose a build
+          # configuration parameter, so it will build with the tool's default
+          # configuration. An explicit Release-configuration build step follows
+          # to satisfy the Release build requirement, and separate test/publish
+          # steps are added below since this template does not run tests.
           - template: CI-CD/steps-of-ci/Build_App.yml@templates
             parameters:
-              solutionPath: $(solutionPath)
-              buildConfiguration: $(buildConfiguration)
+              ProjectPath: $(solutionPath)
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Build solution (Release configuration)'
+            inputs:
+              command: 'build'
+              projects: '$(solutionPath)'
+              arguments: '--configuration $(buildConfiguration)'
 
           - task: DotNetCoreCLI@2
             displayName: 'Run unit tests'
@@ -118,16 +146,30 @@ stages:
         steps:
           - checkout: self
 
-          # Reused generic Docker build/push template from the shared DevOps/Pipeline repo.
+          # Reused shared Docker build/push template from the shared DevOps/Pipeline repo.
+          # VERIFIED template signature (build_push_Image.yml@feature/CI-POC-V2):
+          #   parameters: sourceLocation, repository, dockerFile, buildContext,
+          #               buildArgs, tokename, tokenPassword
+          #   Behavior: runs `docker build -f ${sourceLocation}/${dockerFile} ... ${buildContext}`
+          #             then `docker login --username ${tokename} --password ${tokenPassword} tbsazdevacr.azurecr.io`
+          #             and pushes to tbsazdevacr.azurecr.io/${repository}:$(Build.BuildNumber).
+          #
+          # tbsazdevacr.azurecr.io is the company's shared ACR (used by multiple
+          # projects, not Tayaqan-specific), so using it here is expected and
+          # approved. Only the project-specific `repository` value
+          # (enterprisedeveloperportal-web) differs per project.
+          #
+          # tokename/tokenPassword are supplied from a secret variable group
+          # (EnterpriseDeveloperPortal-ACR-Secrets) - never hardcoded here.
           - template: CI-CD/steps-of-ci/build_push_Image.yml@templates
             parameters:
-              dockerfilePath: $(dockerfilePath)
-              buildContext: $(dockerBuildContext)
-              imageRepository: $(imageRepository)
-              imageTag: $(imageTag)
-              # dockerRegistryServiceConnection value is expected to come from
-              # the EnterpriseDeveloperPortal-ACR-Secrets variable group.
-              dockerRegistryServiceConnection: $(dockerRegistryServiceConnection)
+              sourceLocation: '.'
+              repository: 'enterprisedeveloperportal-web'
+              dockerFile: 'src/EnterpriseDeveloperPortal.Web/Dockerfile'
+              buildContext: '.'
+              buildArgs: ''
+              tokename: '$(acr-project-username)'
+              tokenPassword: '$(acr-project-password)'
 
           # ---------------------------------------------------------------
           # Image signing - disabled by default (enableImageSigning).

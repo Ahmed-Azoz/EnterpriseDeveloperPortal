@@ -29,13 +29,23 @@ variables:
   # ---------------------------------------------------------------------
   # Docker / container image
   # ---------------------------------------------------------------------
+  # NOTE: dockerFile/buildContext/repository values below are passed directly
+  # as parameters to CI-CD/steps-of-ci/build_push_Image.yml@templates in
+  # azure-pipelines.yml (that template does not read pipeline variables for
+  # these values), and are kept here purely for documentation/reference and
+  # potential reuse by future stages.
   dockerfilePath: 'src/EnterpriseDeveloperPortal.Web/Dockerfile'
   dockerBuildContext: '.'
   imageRepository: 'enterprisedeveloperportal-web'
-  imageTag: '$(Build.BuildId)'
-  # Name of the Docker Registry (ACR) service connection configured in Azure DevOps.
-  # Value should come from the linked variable group / project settings, not hardcoded here.
-  # dockerRegistryServiceConnection: '' # set via variable group
+  #
+  # ACR: this project intentionally uses the company's shared ACR
+  # (tbsazdevacr.azurecr.io) via CI-CD/steps-of-ci/build_push_Image.yml@templates.
+  # This is the company-wide shared registry (used by multiple projects, not
+  # specific to any single application) and its use here is expected/approved.
+  # Credentials are NOT defined in this file - they come from the
+  # EnterpriseDeveloperPortal-ACR-Secrets variable group as secret variables:
+  #   acr-project-username
+  #   acr-project-password
 
   # ---------------------------------------------------------------------
   # Feature flags - keep OFF until the project actually requires them.
