@@ -1,0 +1,57 @@
+# EnterpriseDeveloperPortal - project-specific pipeline variables
+#
+# This file intentionally contains NO secrets, credentials, connection strings,
+# PATs, or service principal values. Any secret configuration must be supplied
+# through Azure DevOps Variable Groups (linked in azure-pipelines.yml) and/or
+# pipeline secret variables configured in the Azure DevOps UI.
+#
+# Variable groups expected to be linked at the pipeline level:
+#   - EnterpriseDeveloperPortal-ACR-Secrets   (ACR service connection name, registry login server)
+#   (add more groups here only when a corresponding feature flag below is enabled)
+
+variables:
+  # ---------------------------------------------------------------------
+  # .NET / build settings
+  # ---------------------------------------------------------------------
+  dotnetVersion: '9.0.x'
+  buildConfiguration: 'Release'
+  solutionPath: 'EnterpriseDeveloperPortal.sln'
+
+  # ---------------------------------------------------------------------
+  # Projects
+  # ---------------------------------------------------------------------
+  webProjectPath: 'src/EnterpriseDeveloperPortal.Web/EnterpriseDeveloperPortal.Web.csproj'
+  apiProjectPath: 'src/EnterpriseDeveloperPortal.Api/EnterpriseDeveloperPortal.Api.csproj'
+  unitTestProjectPath: 'tests/EnterpriseDeveloperPortal.Tests/EnterpriseDeveloperPortal.Tests.csproj'
+  # E2E project requires Playwright browsers + a live SQL Server target; gated by enableUiTests.
+  e2eTestProjectPath: 'tests/EnterpriseDeveloperPortal.E2E/EnterpriseDeveloperPortal.E2E.csproj'
+
+  # ---------------------------------------------------------------------
+  # Docker / container image
+  # ---------------------------------------------------------------------
+  dockerfilePath: 'src/EnterpriseDeveloperPortal.Web/Dockerfile'
+  dockerBuildContext: '.'
+  imageRepository: 'enterprisedeveloperportal-web'
+  imageTag: '$(Build.BuildId)'
+  # Name of the Docker Registry (ACR) service connection configured in Azure DevOps.
+  # Value should come from the linked variable group / project settings, not hardcoded here.
+  # dockerRegistryServiceConnection: '' # set via variable group
+
+  # ---------------------------------------------------------------------
+  # Feature flags - keep OFF until the project actually requires them.
+  # Flip to 'true' (and supply any newly-required variable groups/service
+  # connections) to enable the corresponding stage without redesigning
+  # the pipeline.
+  # ---------------------------------------------------------------------
+  enableDacpac: false
+  enableDbMigrator: false
+  enableApigee: false
+  enableSonarQube: false
+  enableMendBolt: false
+  enableImageSigning: false
+  enableImageScanning: false
+  enableHelmDeploy: false
+  enableArgoCD: false
+  enableQcTests: false
+  enablePerfTests: false
+  enableUiTests: false

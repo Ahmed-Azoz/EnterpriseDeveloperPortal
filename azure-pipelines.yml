@@ -1,0 +1,164 @@
+# Azure DevOps CI pipeline for EnterpriseDeveloperPortal
+#
+# This pipeline covers the "safe CI" scope only:
+#   restore -> build -> unit tests -> publish test results -> docker build -> push to ACR
+#
+# It intentionally reuses generic build/docker templates from the shared
+# DevOps/Pipeline template repository instead of duplicating template logic
+# here. Feature-specific stages (DACPAC, DbMigrator, Apigee, SonarQube,
+# Mend/Bolt, image signing/scanning, Helm/ArgoCD, QC/perf/UI tests) are wired
+# up behind feature flags (see pipelines/variables/enterprisedeveloperportal-variables.yml)
+# but are disabled by default and were NOT enabled for this project.
+#
+# No secrets are defined in this file. All credentials (ACR, service
+# principals, signing keys, etc.) must come from Azure DevOps secret
+# variables / Variable Groups linked below.
+
+trigger:
+  branches:
+    include:
+      - develop
+
+pr:
+  branches:
+    include:
+      - develop
+
+resources:
+  repositories:
+    # Shared template repository containing the reusable CI/CD step templates.
+    # Replace 'DevOpsTemplates' with the actual service connection / repository
+    # endpoint name configured in Azure DevOps for the DevOps/Pipeline repo.
+    - repository: templates
+      type: git
+      name: DevOps/Pipeline
+      ref: refs/heads/feature/CI-POC-V2
+      endpoint: DevOpsTemplates # TODO: replace with the real service connection name
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  # Project-specific variables (build config, project paths, docker settings, feature flags)
+  - template: pipelines/variables/enterprisedeveloperportal-variables.yml
+  # Secret-bearing variable group(s) - contain ACR service connection name / registry values only.
+  # Add additional variable groups here as feature flags above are turned on
+  # (e.g. SonarQube token group, signing key group, Helm/ArgoCD credentials group).
+  - group: EnterpriseDeveloperPortal-ACR-Secrets
+
+stages:
+  - stage: Build_And_Test
+    displayName: 'Build & Test'
+    jobs:
+      - job: Build
+        displayName: 'Restore, Build, Test'
+        steps:
+          - checkout: self
+
+          - task: UseDotNet@2
+            displayName: 'Install .NET SDK'
+            inputs:
+              packageType: 'sdk'
+              version: $(dotnetVersion)
+
+          # Reused generic restore/build template from the shared DevOps/Pipeline repo.
+          - template: CI-CD/steps-of-ci/Build_App.yml@templates
+            parameters:
+              solutionPath: $(solutionPath)
+              buildConfiguration: $(buildConfiguration)
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Run unit tests'
+            inputs:
+              command: 'test'
+              projects: '$(unitTestProjectPath)'
+              arguments: '--configuration $(buildConfiguration) --logger trx --collect "Code coverage"'
+              publishTestResults: false
+
+          - task: PublishTestResults@2
+            displayName: 'Publish test results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'VSTest'
+              testResultsFiles: '**/*.trx'
+              failTaskOnFailedTests: true
+
+          # ---------------------------------------------------------------
+          # UI (E2E/Playwright) tests - disabled by default (enableUiTests).
+          # Requires a live app instance + SQL Server target; not part of the
+          # initial safe CI scope for this project.
+          # ---------------------------------------------------------------
+          - task: DotNetCoreCLI@2
+            displayName: 'Run E2E/UI tests (optional)'
+            condition: and(succeeded(), eq(variables['enableUiTests'], 'true'))
+            inputs:
+              command: 'test'
+              projects: '$(e2eTestProjectPath)'
+              arguments: '--configuration $(buildConfiguration) --logger trx'
+
+          # ---------------------------------------------------------------
+          # SonarQube static analysis - disabled by default (enableSonarQube).
+          # ---------------------------------------------------------------
+          # - template: CI-CD/steps-of-ci/sonar-scan.yaml@templates
+          #   condition: eq(variables['enableSonarQube'], 'true')
+
+          # ---------------------------------------------------------------
+          # Mend/Bolt dependency scanning - disabled by default (enableMendBolt).
+          # ---------------------------------------------------------------
+          # - template: CI-CD/steps-of-ci/mend-bolt-scan.yaml@templates
+          #   condition: eq(variables['enableMendBolt'], 'true')
+
+  - stage: Build_And_Push_Image
+    displayName: 'Build & Push Docker Image'
+    dependsOn: Build_And_Test
+    condition: succeeded()
+    jobs:
+      - job: DockerBuildPush
+        displayName: 'Build image and push to ACR'
+        steps:
+          - checkout: self
+
+          # Reused generic Docker build/push template from the shared DevOps/Pipeline repo.
+          - template: CI-CD/steps-of-ci/build_push_Image.yml@templates
+            parameters:
+              dockerfilePath: $(dockerfilePath)
+              buildContext: $(dockerBuildContext)
+              imageRepository: $(imageRepository)
+              imageTag: $(imageTag)
+              # dockerRegistryServiceConnection value is expected to come from
+              # the EnterpriseDeveloperPortal-ACR-Secrets variable group.
+              dockerRegistryServiceConnection: $(dockerRegistryServiceConnection)
+
+          # ---------------------------------------------------------------
+          # Image signing - disabled by default (enableImageSigning).
+          # ---------------------------------------------------------------
+          # - template: CI-CD/steps-of-ci/image-sign.yaml@templates
+          #   condition: eq(variables['enableImageSigning'], 'true')
+
+          # ---------------------------------------------------------------
+          # Image/container scan-result publishing - disabled by default (enableImageScanning).
+          # ---------------------------------------------------------------
+          # - template: CI-CD/steps-of-ci/scan-result.yaml@templates
+          #   condition: eq(variables['enableImageScanning'], 'true')
+
+          # ---------------------------------------------------------------
+          # Kubernetes manifest scanning - disabled by default (enableHelmDeploy).
+          # No Helm/K8s manifests currently exist in this repository.
+          # ---------------------------------------------------------------
+          # - template: CI-CD/steps-of-ci/manifests-scanning.yaml@templates
+          #   condition: eq(variables['enableHelmDeploy'], 'true')
+          # - template: CI-CD/steps-of-ci/manifests-scanning-yaml.yaml@templates
+          #   condition: eq(variables['enableHelmDeploy'], 'true')
+
+          # ---------------------------------------------------------------
+          # Update CD variables - disabled until a CD stage/pipeline exists.
+          # ---------------------------------------------------------------
+          # - template: CI-CD/steps-of-ci/Update_Variables_For_CD.yml@templates
+          #   condition: eq(variables['enableHelmDeploy'], 'true')
+
+  # ---------------------------------------------------------------------
+  # Future stages (not enabled): DACPAC deployment, DbMigrator execution,
+  # Apigee proxy deployment, Helm/ArgoCD deployment, QC/performance test
+  # stages. Add new stages here, gated by the corresponding feature flag,
+  # once the project actually requires them - no pipeline redesign needed.
+  # ---------------------------------------------------------------------
