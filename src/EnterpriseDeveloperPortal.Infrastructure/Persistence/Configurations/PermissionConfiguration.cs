@@ -28,6 +28,15 @@ public class PermissionConfiguration : IEntityTypeConfiguration<PermissionRecord
 
         builder.HasIndex(p => p.ProjectId);
         builder.HasIndex(p => p.ResourceId);
+        builder.HasIndex(p => p.SubjectUserId);
         builder.HasIndex(p => new { p.ResourceType, p.ResourceIdentifier, p.Action });
+
+        // Defense in depth: a direct user permission must be unique per
+        // (SubjectUserId, ProjectId, ResourceType, ResourceIdentifier, Action).
+        // Filtered so it only applies to direct user grants (SubjectUserId IS NOT NULL);
+        // legacy role-assignable/system-wide permissions (SubjectUserId IS NULL) are unaffected.
+        builder.HasIndex(p => new { p.SubjectUserId, p.ProjectId, p.ResourceType, p.ResourceIdentifier, p.Action })
+               .IsUnique()
+               .HasFilter("[SubjectUserId] IS NOT NULL");
     }
 }

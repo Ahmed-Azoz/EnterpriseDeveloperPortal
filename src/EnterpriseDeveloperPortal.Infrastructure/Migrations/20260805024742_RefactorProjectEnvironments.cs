@@ -15,15 +15,18 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                 name: "ProjectIntegrations",
                 schema: "prj");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Projects_Name",
-                schema: "prj",
-                table: "Projects");
+            // Conditional/idempotent drops: some previously-applied (and since-removed) migrations
+            // in this database's history may have already dropped these indexes. Guard against
+            // "index does not exist" failures so this migration succeeds regardless of prior state.
+            migrationBuilder.Sql(@"
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Projects_Name' AND object_id = OBJECT_ID(N'[prj].[Projects]'))
+                    DROP INDEX [IX_Projects_Name] ON [prj].[Projects];
+            ");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Categories_Name",
-                schema: "prj",
-                table: "Categories");
+            migrationBuilder.Sql(@"
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Categories_Name' AND object_id = OBJECT_ID(N'[prj].[Categories]'))
+                    DROP INDEX [IX_Categories_Name] ON [prj].[Categories];
+            ");
 
             migrationBuilder.CreateTable(
                 name: "ProjectEnvironments",

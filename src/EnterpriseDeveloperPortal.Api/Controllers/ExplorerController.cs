@@ -69,6 +69,7 @@ public class ExplorerController : ControllerBase
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value is { } s && Guid.TryParse(s, out var uid)
             ? uid : (Guid?)null;
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value ?? User.Identity?.Name;
 
         var roles = User.Claims
             .Where(c => c.Type == ClaimTypes.Role)
@@ -78,6 +79,7 @@ public class ExplorerController : ControllerBase
         return _authEngine.EvaluateAsync(new AuthorizationRequest
         {
             UserId        = userId,
+            UserName      = userName,
             IdentityRoles = roles,
             Operation     = operation,
             ResourceType  = "Table",

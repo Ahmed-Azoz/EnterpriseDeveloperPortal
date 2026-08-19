@@ -317,6 +317,196 @@
     /* ══════════════════════════════════════════════════════════
        HELPERS
        ══════════════════════════════════════════════════════════ */
+    /**
+     * Assigns raw HTML (typically a partial view response) to an element's innerHTML
+     * and then re-creates/executes any <script> tags contained within it.
+     * Browsers never execute <script> elements inserted via innerHTML - assigning
+     * HTML directly silently drops any inline wiring inside a fetched partial (e.g.
+     * click handlers, form submit handlers). Partials such as Permissions/Roles and
+     * Permissions/_RoleEdit rely on their own embedded <script> block to wire up
+     * behavior after being injected, so callers loading those partials MUST use this
+     * helper instead of a plain innerHTML assignment.
+     */
+    window.setHtmlWithScripts = function (container, html) {
+        if (typeof container === 'string') container = document.getElementById(container);
+        if (!container) return;
+        container.innerHTML = html || '';
+        var scripts = Array.prototype.slice.call(container.querySelectorAll('script'));
+        scripts.forEach(function (oldScript) {
+            var newScript = document.createElement('script');
+            for (var i = 0; i < oldScript.attributes.length; i++) {
+                var attr = oldScript.attributes[i];
+                newScript.setAttribute(attr.name, attr.value);
+            }
+            newScript.text = oldScript.textContent;
+            oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
+    };
+
+    /* ══════════════════════════════════════════════════════════════════
+       SEARCHABLE SELECT (lightweight, reusable, no external dependency)
+       ════════════════════════════════════════════════════════════════ */
+    /**
+     * Adds a small search/filter input above a native <select> so users can
+     * type to narrow down large option lists (User, Project, Environment,
+     * Role, Resource/Table, API, Resource Type, Action, etc.).
+     *
+     * Includes a live "N Result(s)" counter, an inline clear (×) button,
+     * an empty-state message ("No results found"), and Escape-to-clear
+     * behavior — matching the standard searchable-dropdown UX used
+     * consistently across the application.
+     *
+     * IMPORTANT: the native <select> element is left fully visible, enabled,
+     * and untouched in the DOM (same id, same position, same
+     * value/change semantics) — only non-matching <option> elements are
+     * given the `hidden` attribute while the user types. This guarantees:
+     *   - All existing code that reads/writes `select.value`, listens for
+     *     `change`, or repopulates `innerHTML` keeps working unmodified.
+     *   - Dependent-dropdown logic (Project → Environment, Project →
+     *     API/Table, Resource Type → Action) is fully preserved.
+     *   - Automated UI tests (e.g. Playwright `selectOption`) that target
+     *     the <select> by id continue to work, because the control is never
+     *     hidden or replaced.
+     *
+     * Safe to call multiple times on the same select (idempotent) and safe
+     * to call after the select's options have been repopulated.
+     *
+     * @param {HTMLSelectElement|string} select element or element id
+     */
+    window.enhanceSearchableSelect = function (select) {
+        if (typeof select === 'string') select = document.getElementById(select);
+        if (!select || select.tagName !== 'SELECT' || select.dataset.searchableInit === '1') return;
+        select.dataset.searchableInit = '1';
+
+        var wrapper = document.createElement('div');
+        wrapper.className = 'ep-searchable-select';
+
+        var inputGroup = document.createElement('div');
+        inputGroup.className = 'ep-searchable-input-group';
+
+        var searchIcon = document.createElement('i');
+        searchIcon.className = 'bi bi-search ep-searchable-icon';
+        searchIcon.setAttribute('aria-hidden', 'true');
+
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control ' + (select.classList.contains('form-select-sm') ? 'form-control-sm' : '') + ' ep-searchable-input';
+        input.setAttribute('autocomplete', 'off');
+        input.setAttribute('aria-label', 'Search options');
+        input.placeholder = select.getAttribute('data-placeholder') || 'Search…';
+
+        var clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'ep-searchable-clear';
+        clearBtn.setAttribute('aria-label', 'Clear search');
+        clearBtn.innerHTML = '&times;';
+        clearBtn.hidden = true;
+
+        var meta = document.createElement('div');
+        meta.className = 'ep-searchable-meta';
+
+        inputGroup.appendChild(searchIcon);
+        inputGroup.appendChild(input);
+        inputGroup.appendChild(clearBtn);
+
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.appendChild(inputGroup);
+        wrapper.appendChild(meta);
+        wrapper.appendChild(select);
+
+        // Options that are not real, selectable choices (a blank/placeholder
+        // "-- Select … --" entry) are excluded from the result count so the
+        // count reflects only genuinely matchable items.
+        function isCountable(opt) {
+            if (opt.disabled) return false;
+            return (opt.value || '').trim() !== '';
+        }
+
+        function applyFilter(filterText) {
+            var q = (filterText || '').trim().toLowerCase();
+            var matches = 0;
+            var countable = 0;
+            Array.prototype.forEach.call(select.options, function (opt) {
+                var counts = isCountable(opt);
+                if (counts) countable++;
+                if (!q) { opt.hidden = false; if (counts) matches++; return; }
+                var text = (opt.textContent || '').toLowerCase();
+                var isMatch = text.indexOf(q) !== -1;
+                opt.hidden = !isMatch;
+                if (isMatch && counts) matches++;
+            });
+
+            clearBtn.hidden = !q;
+
+            if (!q) {
+                meta.textContent = '';
+                meta.hidden = true;
+                select.classList.remove('ep-searchable-empty');
+                return;
+            }
+
+            meta.hidden = false;
+            if (countable === 0) {
+                meta.textContent = '';
+            } else if (matches === 0) {
+                meta.textContent = 'No results found';
+                select.classList.add('ep-searchable-empty');
+            } else {
+                meta.textContent = matches + (matches === 1 ? ' Result' : ' Results');
+                select.classList.remove('ep-searchable-empty');
+            }
+        }
+
+        input.addEventListener('input', function () {
+            applyFilter(input.value);
+        });
+
+        // Escape closes the native dropdown (native behavior) and, when the
+        // input already has focus with an open filter, clears it first so a
+        // second Escape press dismisses the control as users expect.
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' || e.keyCode === 27) {
+                if (input.value) {
+                    input.value = '';
+                    applyFilter('');
+                    e.stopPropagation();
+                } else {
+                    select.focus();
+                }
+            }
+        });
+
+        clearBtn.addEventListener('click', function () {
+            input.value = '';
+            applyFilter('');
+            input.focus();
+        });
+
+        // Clear the filter once a value is chosen so all options are
+        // available again next time the dropdown is opened.
+        select.addEventListener('change', function () {
+            input.value = '';
+            applyFilter('');
+        });
+
+        select._searchableRefresh = function () { applyFilter(input.value); };
+        applyFilter('');
+    };
+
+    /** Resync a searchable select's filtered option list after its options were repopulated programmatically. */
+    window.refreshSearchableSelect = function (select) {
+        if (typeof select === 'string') select = document.getElementById(select);
+        if (select && select._searchableRefresh) select._searchableRefresh();
+    };
+
+    /** Enhance every select in (or under) a container marked with data-searchable="true". */
+    window.enhanceSearchableSelectsIn = function (container) {
+        if (typeof container === 'string') container = document.getElementById(container);
+        if (!container) return;
+        var selects = container.querySelectorAll('select[data-searchable="true"]');
+        Array.prototype.forEach.call(selects, function (s) { enhanceSearchableSelect(s); });
+    };
+
     window.escapeHtml = function (str) {
         var d = document.createElement('div');
         d.appendChild(document.createTextNode(String(str == null ? '' : str)));

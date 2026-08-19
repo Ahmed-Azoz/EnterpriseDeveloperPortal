@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json;
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -30,7 +31,9 @@ namespace EnterpriseDeveloperPortal.Web.Controllers;
 /// Feature Flag → AuthorizationEngine → DatabaseConnectionFactory → SchemaReader → SqlExecutionService → AuditService.
 /// </para>
 /// </summary>
-[Authorize]
+[Authorize(AuthenticationSchemes =
+    Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme + "," +
+    JwtBearerDefaults.AuthenticationScheme)]
 public class ExplorerController : Controller
 {
     private readonly IMediator                       _mediator;
@@ -370,6 +373,7 @@ public class ExplorerController : Controller
         var authRequest = new AuthorizationRequest
         {
             UserId        = _currentUser.UserId,
+            UserName      = _currentUser.UserName,
             IdentityRoles = identityRoles,
             Operation     = operation,
             ResourceType  = "Table",

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Claims;
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EnterpriseDeveloperPortal.Application.ApiExplorer.Commands.ExecuteApi;
@@ -30,7 +31,9 @@ namespace EnterpriseDeveloperPortal.Web.Controllers;
 /// </list>
 /// </para>
 /// </summary>
-[Authorize]
+[Authorize(AuthenticationSchemes =
+    Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme + "," +
+    JwtBearerDefaults.AuthenticationScheme)]
 public class ApiExplorerController : Controller
 {
     private readonly IMediator                       _mediator;
@@ -115,6 +118,7 @@ public class ApiExplorerController : Controller
         var authResult = await _authEngine.EvaluateAsync(new AuthorizationRequest
         {
             UserId        = _currentUser.UserId,
+            UserName      = _currentUser.UserName,
             IdentityRoles = identityRoles,
             Operation     = "GET",
             ResourceType  = "Api",
@@ -140,20 +144,24 @@ public class ApiExplorerController : Controller
     /// <c>ApiExplorerEnabled = true</c> and a configured Swagger URL.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetApiEnvironments(Guid projectId, CancellationToken ct)
+    public async Task<IActionResult> GetApiEnvironments(
+    Guid projectId,
+    CancellationToken ct)
     {
         var envs = await _environments.GetByProjectIdAsync(projectId, ct);
+
         var dto = envs
-            .Where(e => e.Features?.ApiExplorerEnabled == true
-                     && !string.IsNullOrEmpty(e.ApiConfiguration?.SwaggerUrl))
+            .Where(e =>
+                e.Features?.ApiExplorerEnabled == true &&
+                !string.IsNullOrEmpty(e.ApiConfiguration?.SwaggerUrl))
             .Select(e => new
             {
-                id         = e.Id,
-                name       = e.Name,
-                type       = e.EnvironmentType.ToString(),
-                swaggerUrl = e.ApiConfiguration!.SwaggerUrl,
+                id = e.Id,
+                name = e.Name,
+                type = e.EnvironmentType.ToString()
             })
             .ToList();
+
         return Json(dto);
     }
 
@@ -178,10 +186,10 @@ public class ApiExplorerController : Controller
             paths   = swagger.Operations.Select(o => o.Path).Distinct(),
             operations = swagger.Operations.Select(o => new
             {
-                o.Path, o.Method, o.OperationId, o.Summary,
+                o.Path, o.Method, o.OperationId, o.Summary, o.Description,
                 parameters = o.Parameters.Select(p => new
                 {
-                    p.Name, p.In, p.Required, p.Type, p.Description,
+                    p.Name, p.In, p.Required, p.Type, p.Description, p.EnumValues,
                 }),
             }),
         });
@@ -196,79 +204,126 @@ public class ApiExplorerController : Controller
         [FromBody] ApiEnvironmentExecuteRequest request,
         CancellationToken ct)
     {
-        // 1. Load environment + feature flag check
-        var env = await _environments.GetByIdAsync(request.EnvironmentId, ct);
-        if (env?.Features?.ApiExplorerEnabled != true)
-            return StatusCode(403, new { error = "API Explorer is not enabled for this environment." });
-
-        var apiConfig = env.ApiConfiguration;
-        if (string.IsNullOrEmpty(apiConfig?.SwaggerUrl))
-            return BadRequest(new { error = "No Swagger URL configured for this environment." });
-
-        // 2. Authorization engine
-        var authResult = await EvaluateAuthorizationAsync(
-            env.ProjectId, request.EnvironmentId, request.Path, ct);
-        if (!authResult.IsAllowed)
-            return StatusCode(403, new { error = authResult.Reason });
-
-        // 3. Load swagger + resolve operation
-        var swagger = await _swaggerReader.ReadAsync(apiConfig.SwaggerUrl, ct);
-        if (swagger is null)
-            return BadRequest(new { error = "Failed to load Swagger document." });
-
-        var operation = swagger.Operations.FirstOrDefault(
-            o => o.Path == request.Path && o.OperationId == request.OperationId);
-        if (operation is null)
-            return NotFound(new { error = $"Operation '{request.OperationId}' not found." });
-
-        // 4. Execute with proper token
-        var sw     = Stopwatch.StartNew();
-        var result = await _apiExecution.ExecuteGetAsync(
-            swagger, operation, request.QueryParameters, apiConfig, ct);
-        sw.Stop();
-
-        // 5. Audit (failure must not abort the response)
-        await RecordApiAuditAsync(
-            env.ProjectId, request.EnvironmentId,
-            request.Path, "GET",
-            result.Succeeded ? result.Value!.StatusCode : 0,
-            result.Succeeded ? result.Value!.ResponseSizeBytes : 0,
-            result.Succeeded && result.Value!.IsSuccess,
-            sw.Elapsed, ct);
-
-        if (!result.Succeeded)
-            return BadRequest(new { error = result.Errors.FirstOrDefault() ?? "Execution failed." });
-
-        return Ok(new
+        try
         {
-            raw        = result.Value!.Body,
-            statusCode = result.Value.StatusCode,
-            sizeBytes  = result.Value.ResponseSizeBytes,
-            durationMs = (long)result.Value.Duration.TotalMilliseconds,
-            isSuccess  = result.Value.IsSuccess,
-        });
+            // 1. Load environment + feature flag check
+            var env = await _environments.GetByIdAsync(request.EnvironmentId, ct);
+            if (env?.Features?.ApiExplorerEnabled != true)
+                return StatusCode(403, new { error = "API Explorer is not enabled for this environment." });
+
+            var apiConfig = env.ApiConfiguration;
+            if (string.IsNullOrEmpty(apiConfig?.SwaggerUrl))
+                return BadRequest(new { error = "No Swagger URL configured for this environment." });
+            // 2. Load Swagger + resolve operation
+            var swagger = await _swaggerReader.ReadAsync(
+                apiConfig.SwaggerUrl,
+                ct);
+            if (swagger is null)
+            {
+                return BadRequest(new
+                {
+                    error = "Failed to load Swagger document."
+                });
+            }
+            var operation = swagger.Operations.FirstOrDefault(
+                o =>
+                    o.Path == request.Path &&
+                    o.OperationId == request.OperationId);
+            if (operation is null)
+            {
+                return NotFound(new
+                {
+                    error = $"Operation '{request.OperationId}' not found."
+                });
+            }
+            // 3. Authorization engine
+            var authResult = await EvaluateAuthorizationAsync(
+                env.ProjectId,
+                request.EnvironmentId,
+                operation.Method,
+                operation.Path,
+                ct);
+
+            if (!authResult.IsAllowed)
+            {
+                return StatusCode(
+                    403,
+                    new
+                    {
+                        error = authResult.Reason
+                    });
+            }
+            // 4. Execute with proper token
+            var sw     = Stopwatch.StartNew();
+            var result = await _apiExecution.ExecuteGetAsync(
+                swagger, operation, request.QueryParameters, apiConfig, ct);
+            sw.Stop();
+
+            // 5. Audit (failure must not abort the response)
+            await RecordApiAuditAsync(
+                env.ProjectId, request.EnvironmentId,
+                request.Path, operation.Method,
+                result.Succeeded ? result.Value!.StatusCode : 0,
+                result.Succeeded ? result.Value!.ResponseSizeBytes : 0,
+                result.Succeeded && result.Value!.IsSuccess,
+                sw.Elapsed, ct);
+
+            // result.Succeeded reflects whether the outbound HTTP call itself completed
+            // (i.e. an application-level failure such as an unsafe URL, timeout, or
+            // unexpected exception). A remote non-2xx status (400/404/500/etc.) is still
+            // a "succeeded" execution and its actual status/body must be preserved and
+            // returned to the caller as-is - never collapsed into a generic error.
+            if (!result.Succeeded)
+                return BadRequest(new { error = result.Errors.FirstOrDefault() ?? "Execution failed." });
+
+            return Ok(new
+            {
+                raw        = result.Value!.Body,
+                statusCode = result.Value.StatusCode,
+                sizeBytes  = result.Value.ResponseSizeBytes,
+                durationMs = (long)result.Value.Duration.TotalMilliseconds,
+                isSuccess  = result.Value.IsSuccess,
+            });
+        }
+        catch (Exception ex)
+        {
+            // Any unexpected exception in the load/authorize/execute sequence (e.g. Swagger
+            // parsing edge cases, authorization engine failures) must still return JSON so the
+            // API Explorer UI's fetch()/response.json() flow doesn't break, while preserving
+            // full exception/stack-trace logging for diagnostics.
+            _logger.LogError(ex,
+                "ApiExplorerController: unexpected error executing environment {EnvironmentId}, path {Path}, operation {OperationId}.",
+                request.EnvironmentId, request.Path, request.OperationId);
+            return StatusCode(500, new { error = "An unexpected error occurred while processing your request." });
+        }
     }
 
-    // ── Private helpers ───────────────────────────────────────────────────────
+    // ── Private helpers
 
     private async Task<AppAuthResult> EvaluateAuthorizationAsync(
-        Guid projectId, Guid environmentId, string path, CancellationToken ct)
+    Guid projectId,
+    Guid environmentId,
+    string method,
+    string path,
+    CancellationToken ct)
     {
         var identityRoles = User.Claims
             .Where(c => c.Type == ClaimTypes.Role)
             .Select(c => c.Value)
             .ToList();
-
-        return await _authEngine.EvaluateAsync(new AuthorizationRequest
-        {
-            UserId        = _currentUser.UserId,
-            IdentityRoles = identityRoles,
-            Operation     = "GET",
-            ResourceType  = "API",
-            ResourceName  = path,
-            ProjectId     = projectId,
-            EnvironmentId = environmentId,
-        }, ct);
+        return await _authEngine.EvaluateAsync(
+            new AuthorizationRequest
+            {
+                UserId = _currentUser.UserId,
+                UserName = _currentUser.UserName,
+                IdentityRoles = identityRoles,
+                Operation = method,
+                ResourceType = "API",
+                ResourceName = path,
+                ProjectId = projectId,
+                EnvironmentId = environmentId
+            },
+            ct);
     }
 
     private async Task RecordApiAuditAsync(
@@ -310,7 +365,9 @@ public class ApiExplorerController : Controller
     /// <paramref name="url"/> is omitted.  Requires the <c>AdminOnly</c> policy.
     /// </summary>
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = "AdminOnly", AuthenticationSchemes =
+        Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme + "," +
+        JwtBearerDefaults.AuthenticationScheme)]
     public IActionResult RefreshSwaggerCache([FromQuery] string? url = null)
     {
         if (string.IsNullOrWhiteSpace(url))

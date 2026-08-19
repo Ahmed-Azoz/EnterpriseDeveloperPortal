@@ -13,6 +13,23 @@
                 <input type="hidden" id="roleId" value="@Model.Id" />
                 <div class="modal-body">
                     <div class="mb-3">
+                        <label for="roleProjectId" class="form-label">
+                            Project <span class="text-ep-danger">*</span>
+                        </label>
+                        <select class="form-select" id="roleProjectId" required data-searchable="true" @(Model.Id != Guid.Empty && Model.Id != default ? "disabled" : "")>
+                            <option value="">-- Select a project --</option>
+                            @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto>()))
+                            {
+                                <option value="@p.Id" selected="@(Model.ProjectId == p.Id)">@p.Name</option>
+                            }
+                        </select>
+                        <div class="invalid-feedback">Project is required.</div>
+                        @if (Model.Id != Guid.Empty && Model.Id != default)
+                        {
+                            <input type="hidden" id="roleProjectIdHidden" value="@Model.ProjectId" />
+                        }
+                    </div>
+                    <div class="mb-3">
                         <label for="roleName" class="form-label">
                             Name <span class="text-ep-danger">*</span>
                         </label>
@@ -41,6 +58,7 @@
 
 <script>
 (function () {
+    enhanceSearchableSelectsIn(document.getElementById('roleEditModal'));
     document.getElementById('roleEditForm').addEventListener('submit', async function (e) {
         e.preventDefault();
         this.classList.add('was-validated');
@@ -50,8 +68,13 @@
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
 
+        var projectSelect = document.getElementById('roleProjectId');
+        var projectIdHidden = document.getElementById('roleProjectIdHidden');
+        var projectId = projectSelect.disabled && projectIdHidden ? projectIdHidden.value : projectSelect.value;
+
         var payload = {
             Id:          document.getElementById('roleId').value,
+            ProjectId:   projectId || null,
             Name:        document.getElementById('roleName').value,
             Description: document.getElementById('roleDescription').value
         };
@@ -67,7 +90,7 @@
             var html = await fetch('/Permissions/Roles', {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             }).then(function (r) { return r.text(); });
-            document.getElementById('rolesList').innerHTML = html || '';
+            setHtmlWithScripts('rolesList', html || '');
         } catch (err) {
             showToast('Failed to save role: ' + err.message, 'danger');
         } finally {

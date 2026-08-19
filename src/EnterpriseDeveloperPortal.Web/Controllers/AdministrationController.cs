@@ -19,6 +19,7 @@ using EnterpriseDeveloperPortal.Infrastructure.Persistence;
 using EnterpriseDeveloperPortal.Web.Services;
 using EnterpriseDeveloperPortal.Web.ViewModels;
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -31,8 +32,12 @@ namespace EnterpriseDeveloperPortal.Web.Controllers;
 /// Handles all administration surfaces: system settings, feature flags, health,
 /// logs, background jobs, cache, token configuration, and application config.
 /// Restricted to users with the "Admin" role.
+/// Accepts both the browser session Cookie (for page navigation) and a Bearer JWT
+/// (for Ajax/API-style calls made by adminFetch() and automated/API clients).
 /// </summary>
-[Authorize(Policy = "AdminOnly")]
+[Authorize(Policy = "AdminOnly", AuthenticationSchemes =
+    Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme + "," +
+    JwtBearerDefaults.AuthenticationScheme)]
 public class AdministrationController : Controller
 {
     private readonly IMediator                    _mediator;
@@ -347,18 +352,22 @@ public class AdministrationController : Controller
             var entries = report.Entries.Select(kv => new
             {
                 Name        = kv.Key,
+                // Groups the dashboard into "Database" vs "Infrastructure" sections without
+                // hardcoding check names — driven entirely by the tags assigned at registration.
+                Type        = kv.Value.Tags.Contains("db") ? "Database" : "Infrastructure",
                 Status      = kv.Value.Status.ToString(),
                 // Surface a human-readable description but never the raw exception message.
                 Description = kv.Value.Description
                               ?? (kv.Value.Exception is not null ? "Health check failed." : string.Empty),
                 DurationMs  = (long)kv.Value.Duration.TotalMilliseconds,
                 Tags        = kv.Value.Tags.ToArray()
-            });
+            }).ToList();
 
             return Json(new
             {
                 overall  = report.Status.ToString(),
                 duration = (long)report.TotalDuration.TotalMilliseconds,
+                checks   = entries.Count,
                 entries
             });
         }
@@ -369,9 +378,10 @@ public class AdministrationController : Controller
             {
                 overall  = "Unhealthy",
                 duration = 0L,
+                checks   = 1,
                 entries  = new[]
                 {
-                    new { Name = "error", Status = "Unhealthy",
+                    new { Name = "error", Type = "Infrastructure", Status = "Unhealthy",
                           Description = "An unexpected error occurred while checking health.",
                           DurationMs  = 0L,
                           Tags        = Array.Empty<string>() }

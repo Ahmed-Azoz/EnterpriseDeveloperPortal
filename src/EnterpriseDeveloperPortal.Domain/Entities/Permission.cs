@@ -15,6 +15,14 @@ public class Permission
 {
     public Guid Id { get; set; }
 
+    /// <summary>
+    /// Optional direct owner of this permission. When set, this permission is a direct
+    /// User + Project + Table + Action grant and is evaluated for that user regardless of
+    /// role membership or a separate <c>PermissionAssignmentRecord</c>. When <see langword="null"/>,
+    /// this permission behaves as before (role-assignable / project-wide via role membership).
+    /// </summary>
+    public Guid? SubjectUserId { get; set; }
+
     /// <summary>Project scope, or <see langword="null"/> for system-wide permissions.</summary>
     public Guid? ProjectId { get; set; }
 

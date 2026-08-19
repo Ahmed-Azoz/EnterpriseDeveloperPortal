@@ -68,7 +68,7 @@
                         <div class="ep-card-header d-flex align-items-center justify-content-between">
                             <span><i class="bi bi-database me-2 text-ep-accent"></i>Database Connection</span>
                             <button type="button" class="btn btn-ep-ghost btn-sm btn-test-db"
-                                    data-env-id="@envIdStr" title="Test connection with current form values">
+                                    data-env-id="@envIdStr" data-testid="btn-test-db-connection" title="Test connection with current form values">
                                 <i class="bi bi-plug me-1"></i>Test Connection
                             </button>
                         </div>
@@ -92,13 +92,13 @@
                                     <div class="col-md-4">
                                         <label class="form-label">Server / Host</label>
                                         <input type="text" class="form-control form-control-sm"
-                                               name="Server" placeholder="server.domain.com or IP"
+                                               name="Server" placeholder="server.domain.com or IP" data-testid="db-server"
                                                value="@(db?.Server)" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label">Database Name</label>
                                         <input type="text" class="form-control form-control-sm"
-                                               name="DatabaseName" placeholder="MyDatabase"
+                                               name="DatabaseName" placeholder="MyDatabase" data-testid="db-name"
                                                value="@(db?.DatabaseName)" />
                                     </div>
                                     <div class="col-md-4">
@@ -113,7 +113,7 @@
                                     <div class="col-md-4">
                                         <label class="form-label">Username</label>
                                         <input type="text" class="form-control form-control-sm"
-                                               name="Username" placeholder="sa"
+                                               name="Username" placeholder="sa" data-testid="db-username"
                                                value="@(db?.Username)" autocomplete="off" />
                                     </div>
                                     <div class="col-md-4">
@@ -127,6 +127,7 @@
                                         <input type="password" class="form-control form-control-sm"
                                                name="NewPassword"
                                                placeholder="@(db?.HasPassword == true ? "••••••••" : "New password")"
+                                               data-testid="db-password"
                                                autocomplete="new-password" />
                                     </div>
                                     <div class="col-md-2">
@@ -152,7 +153,7 @@
                                         </div>
                                     </div>
                                     <div class="col-md-5 d-flex align-items-center justify-content-end pt-4">
-                                        <button type="submit" class="btn btn-ep-primary btn-sm">
+                                        <button type="submit" class="btn btn-ep-primary btn-sm" data-testid="btn-save-db-connection">
                                             <i class="bi bi-floppy me-1"></i>Save
                                         </button>
                                     </div>
@@ -167,10 +168,20 @@
                     <div class="ep-card">
                         <div class="ep-card-header d-flex align-items-center justify-content-between">
                             <span><i class="bi bi-cloud-arrow-up me-2 text-ep-accent"></i>API Configuration</span>
-                            <button type="button" class="btn btn-ep-ghost btn-sm btn-test-swagger"
-                                    data-env-id="@envIdStr" title="Test Swagger endpoint reachability">
-                                <i class="bi bi-plug me-1"></i>Test Swagger
-                            </button>
+                            <div>
+                                <button type="button" class="btn btn-ep-ghost btn-sm btn-test-swagger"
+                                        data-env-id="@envIdStr" title="Test Swagger endpoint reachability">
+                                    <i class="bi bi-plug me-1"></i>Test Swagger
+                                </button>
+                                <button type="button" class="btn btn-ep-ghost btn-sm btn-test-api-connection"
+                                        data-env-id="@envIdStr" data-testid="btn-test-api-connection" title="Test API connection with current form values">
+                                    <i class="bi bi-plug-fill me-1"></i>Test API Connection
+                                </button>
+                                <button type="button" class="btn btn-ep-ghost btn-sm btn-discover-api-resources"
+                                        data-env-id="@envIdStr" data-testid="btn-discover-api-resources" title="Discover API resources from Swagger">
+                                    <i class="bi bi-search me-1"></i>Discover API Resources
+                                </button>
+                            </div>
                         </div>
                         <div class="ep-card-body">
                             <form class="save-form" action="/Projects/SaveApiConfiguration" method="post">
@@ -192,20 +203,23 @@
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label">Auth Type</label>
-                                        <select class="form-select form-select-sm" name="AuthenticationType"
+                                        <select class="form-select form-select-sm api-auth-type-field" name="AuthenticationType"
+                                                data-testid="api-auth-type"
                                                 data-current-value="@(api?.AuthenticationType ?? "None")">
                                             <option value="None">None</option>
                                             <option value="Bearer">Bearer Token</option>
+                                            <option value="Basic">Basic Auth</option>
+                                            <option value="ApiKey">API Key</option>
                                             <option value="ClientCredentials">Client Credentials</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-3 api-field-clientcredentials">
                                         <label class="form-label">Client ID</label>
                                         <input type="text" class="form-control form-control-sm"
-                                               name="ClientId" placeholder="portal-client"
+                                               name="ClientId" data-testid="api-client-id" placeholder="portal-client"
                                                value="@(api?.ClientId)" autocomplete="off" />
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-3 api-field-clientcredentials">
                                         <label class="form-label">
                                             Client Secret
                                             @if (api?.HasClientSecret == true)
@@ -214,16 +228,67 @@
                                             }
                                         </label>
                                         <input type="password" class="form-control form-control-sm"
-                                               name="NewClientSecret"
+                                               name="NewClientSecret" data-testid="api-client-secret"
                                                placeholder="@(api?.HasClientSecret == true ? "••••••••" : "Secret")"
-                                               autocomplete="new-password" />
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label">API Version</label>
-                                        <input type="text" class="form-control form-control-sm"
-                                               name="ApiVersion" placeholder="v1"
-                                               value="@(api?.ApiVersion)" />
-                                    </div>
+                                                           autocomplete="new-password" />
+                                               </div>
+                                               <div class="col-md-4 api-field-bearer">
+                                                   <label class="form-label">
+                                                       Bearer Token
+                                                       @if (api?.HasBearerToken == true)
+                                                       {
+                                                           <span class="text-ep-muted ms-1" style="font-size:0.75rem">(stored — leave blank to keep)</span>
+                                                       }
+                                                   </label>
+                                                   <input type="password" class="form-control form-control-sm"
+                                                          name="NewBearerToken" data-testid="api-bearer-token"
+                                                          placeholder="@(api?.HasBearerToken == true ? "•••••••••" : "Token")"
+                                                          autocomplete="new-password" />
+                                               </div>
+                                               <div class="col-md-3 api-field-basic">
+                                                   <label class="form-label">Basic Username</label>
+                                                   <input type="text" class="form-control form-control-sm"
+                                                          name="BasicUsername" data-testid="api-basic-username" placeholder="username"
+                                                          value="@(api?.BasicUsername)" autocomplete="off" />
+                                               </div>
+                                               <div class="col-md-3 api-field-basic">
+                                                   <label class="form-label">
+                                                       Basic Password
+                                                       @if (api?.HasBasicPassword == true)
+                                                       {
+                                                           <span class="text-ep-muted ms-1" style="font-size:0.75rem">(stored)</span>
+                                                       }
+                                                   </label>
+                                                   <input type="password" class="form-control form-control-sm"
+                                                          name="NewBasicPassword" data-testid="api-basic-password"
+                                                          placeholder="@(api?.HasBasicPassword == true ? "•••••••••" : "Password")"
+                                                          autocomplete="new-password" />
+                                               </div>
+                                               <div class="col-md-3 api-field-apikey">
+                                                   <label class="form-label">API Key Header Name</label>
+                                                   <input type="text" class="form-control form-control-sm"
+                                                          name="ApiKeyHeaderName" data-testid="api-key-header-name" placeholder="X-API-Key"
+                                                          value="@(api?.ApiKeyHeaderName)" autocomplete="off" />
+                                               </div>
+                                               <div class="col-md-3 api-field-apikey">
+                                                   <label class="form-label">
+                                                       API Key
+                                                       @if (api?.HasApiKey == true)
+                                                       {
+                                                           <span class="text-ep-muted ms-1" style="font-size:0.75rem">(stored)</span>
+                                                       }
+                                                   </label>
+                                                   <input type="password" class="form-control form-control-sm"
+                                                          name="NewApiKey" data-testid="api-key-value"
+                                                          placeholder="@(api?.HasApiKey == true ? "•••••••••" : "Key")"
+                                                          autocomplete="new-password" />
+                                               </div>
+                                               <div class="col-md-2">
+                                                   <label class="form-label">API Version</label>
+                                                   <input type="text" class="form-control form-control-sm"
+                                                          name="ApiVersion" placeholder="v1"
+                                                          value="@(api?.ApiVersion)" />
+                                               </div>
                                     <div class="col-md-1">
                                         <label class="form-label">Timeout</label>
                                         <input type="number" class="form-control form-control-sm"
@@ -308,7 +373,29 @@
         if (opt) opt.selected = true;
     });
 
-    // ── AJAX form submission ───────────────────────────────────────────────
+    // ── Toggle API auth-mode credential fields ──────────────────────────
+    document.querySelectorAll('.api-auth-type-field').forEach(function (sel) {
+        var card = sel.closest('.ep-card');
+        function applyVisibility() {
+            var mode = sel.value;
+            card.querySelectorAll('.api-field-clientcredentials').forEach(function (el) {
+                el.style.display = mode === 'ClientCredentials' ? '' : 'none';
+            });
+            card.querySelectorAll('.api-field-bearer').forEach(function (el) {
+                el.style.display = mode === 'Bearer' ? '' : 'none';
+            });
+            card.querySelectorAll('.api-field-basic').forEach(function (el) {
+                el.style.display = mode === 'Basic' ? '' : 'none';
+            });
+            card.querySelectorAll('.api-field-apikey').forEach(function (el) {
+                el.style.display = mode === 'ApiKey' ? '' : 'none';
+            });
+        }
+        applyVisibility();
+        sel.addEventListener('change', applyVisibility);
+    });
+
+    // ── AJAX form submission ────────────────────────────────────────────
     document.querySelectorAll('form.save-form').forEach(function (form) {
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
@@ -396,6 +483,72 @@
             }
         });
     });
+
+    // ── Test API Connection ─────────────────────────────────────────────
+    document.querySelectorAll('.btn-test-api-connection').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var form = btn.closest('.ep-card').querySelector('form.save-form');
+            if (!form) return;
+            var origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Testing…';
+            var fd = new FormData(form);
+            var payload = {
+                environmentId:      btn.dataset.envId,
+                baseUrl:            fd.get('SwaggerUrl'),
+                authenticationType: fd.get('AuthenticationType'),
+                clientId:           fd.get('ClientId'),
+                newClientSecret:    fd.get('NewClientSecret'),
+                newBearerToken:     fd.get('NewBearerToken'),
+                basicUsername:      fd.get('BasicUsername'),
+                newBasicPassword:   fd.get('NewBasicPassword'),
+                apiKeyHeaderName:   fd.get('ApiKeyHeaderName'),
+                newApiKey:          fd.get('NewApiKey'),
+                timeoutSeconds:     parseInt(fd.get('TimeoutSeconds')) || 30,
+            };
+            var xsrf = document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || '';
+            try {
+                var res = await fetch('/Projects/TestApiConnection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+                    body: JSON.stringify(payload)
+                });
+                var js = await res.json();
+                showToast(js.message, js.success ? 'success' : 'danger');
+            } catch (err) {
+                showToast(err.message || 'Test failed.', 'danger');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        });
+    });
+
+    // ── Discover API Resources ──────────────────────────────────────────
+    document.querySelectorAll('.btn-discover-api-resources').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var envId = btn.dataset.envId;
+            var origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Discovering…';
+            var xsrf = document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || '';
+            try {
+                var res = await fetch('/Projects/DiscoverApiResources', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+                    body: JSON.stringify({ environmentId: envId })
+                });
+                var js = await res.json();
+                showToast(js.message, js.success ? 'success' : 'danger');
+            } catch (err) {
+                showToast(err.message || 'Discovery failed.', 'danger');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        });
+    });
 }());
+
 </script>
 }

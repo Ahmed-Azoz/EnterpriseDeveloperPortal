@@ -90,13 +90,18 @@ public class ProjectEnvironmentRepository : IProjectEnvironmentRepository
         }
         else
         {
-            existing.SwaggerUrl            = config.SwaggerUrl;
-            existing.TokenApiUrl           = config.TokenApiUrl;
-            existing.AuthenticationType    = config.AuthenticationType;
-            existing.ClientId              = config.ClientId;
-            existing.EncryptedClientSecret = config.EncryptedClientSecret;
-            existing.ApiVersion            = config.ApiVersion;
-            existing.TimeoutSeconds        = config.TimeoutSeconds;
+            existing.SwaggerUrl             = config.SwaggerUrl;
+            existing.TokenApiUrl            = config.TokenApiUrl;
+            existing.AuthenticationType     = config.AuthenticationType;
+            existing.ClientId               = config.ClientId;
+            existing.EncryptedClientSecret  = config.EncryptedClientSecret;
+            existing.EncryptedBearerToken   = config.EncryptedBearerToken;
+            existing.BasicUsername          = config.BasicUsername;
+            existing.EncryptedBasicPassword = config.EncryptedBasicPassword;
+            existing.ApiKeyHeaderName       = config.ApiKeyHeaderName;
+            existing.EncryptedApiKey        = config.EncryptedApiKey;
+            existing.ApiVersion             = config.ApiVersion;
+            existing.TimeoutSeconds         = config.TimeoutSeconds;
             _ctx.ProjectApiConfigurations.Update(existing);
         }
     }
@@ -154,6 +159,11 @@ public class ProjectEnvironmentRepository : IProjectEnvironmentRepository
             AuthenticationType    = e.ApiConfiguration.AuthenticationType,
             ClientId              = e.ApiConfiguration.ClientId,
             EncryptedClientSecret = e.ApiConfiguration.EncryptedClientSecret,
+            EncryptedBearerToken   = e.ApiConfiguration.EncryptedBearerToken,
+            BasicUsername          = e.ApiConfiguration.BasicUsername,
+            EncryptedBasicPassword = e.ApiConfiguration.EncryptedBasicPassword,
+            ApiKeyHeaderName       = e.ApiConfiguration.ApiKeyHeaderName,
+            EncryptedApiKey        = e.ApiConfiguration.EncryptedApiKey,
             ApiVersion            = e.ApiConfiguration.ApiVersion,
             TimeoutSeconds        = e.ApiConfiguration.TimeoutSeconds,
         },
@@ -202,14 +212,19 @@ public class ProjectEnvironmentRepository : IProjectEnvironmentRepository
     private static PE.ProjectApiConfiguration MapApiConfigToPersistence(
         ProjectApiConfiguration d) => new()
     {
-        EnvironmentId         = d.EnvironmentId,
-        SwaggerUrl            = d.SwaggerUrl,
-        TokenApiUrl           = d.TokenApiUrl,
-        AuthenticationType    = d.AuthenticationType,
-        ClientId              = d.ClientId,
-        EncryptedClientSecret = d.EncryptedClientSecret,
-        ApiVersion            = d.ApiVersion,
-        TimeoutSeconds        = d.TimeoutSeconds,
+        EnvironmentId          = d.EnvironmentId,
+        SwaggerUrl             = d.SwaggerUrl,
+        TokenApiUrl            = d.TokenApiUrl,
+        AuthenticationType     = d.AuthenticationType,
+        ClientId               = d.ClientId,
+        EncryptedClientSecret  = d.EncryptedClientSecret,
+        EncryptedBearerToken   = d.EncryptedBearerToken,
+        BasicUsername          = d.BasicUsername,
+        EncryptedBasicPassword = d.EncryptedBasicPassword,
+        ApiKeyHeaderName       = d.ApiKeyHeaderName,
+        EncryptedApiKey        = d.EncryptedApiKey,
+        ApiVersion             = d.ApiVersion,
+        TimeoutSeconds         = d.TimeoutSeconds,
     };
 
     private static PE.ProjectFeature MapFeatureToPersistence(ProjectFeature d) => new()

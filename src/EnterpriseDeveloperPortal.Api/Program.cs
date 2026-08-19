@@ -85,9 +85,10 @@ try
                 Path.Combine(builder.Environment.ContentRootPath, ".dp-keys")))
         .SetApplicationName("EnterpriseDeveloperPortal");
 
-    // Health checks — base registration required by app.MapHealthChecks below.
-    // SQL Server and DbContext probes are intentionally omitted until a reachable
-    // SQL Server instance is available (see Infrastructure/DependencyInjection.cs).
+    // Health checks — base registration; the real, per-database probes (MainDb, IdentityDb)
+    // are registered by AddInfrastructure() above. AddHealthChecks() is idempotent, so
+    // calling it again here is safe and keeps this file resilient if AddInfrastructure
+    // changes in the future.
     builder.Services.AddHealthChecks();
 
     // HttpContext / current-user
@@ -188,6 +189,11 @@ try
     app.MapHealthChecks("/health/live", new HealthCheckOptions
     {
         Predicate = _ => false
+    });
+
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready")
     });
 
     app.Run();

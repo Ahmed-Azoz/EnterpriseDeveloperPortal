@@ -31,4 +31,10 @@ public interface IRoleRepository
 
     /// <summary>Soft-deletes an existing role.</summary>
     Task RemoveAsync(Role role, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns whether a non-deleted role with the given name already exists within the given
+    /// project scope. Used to enforce "Role name must be unique within the same Project".
+    /// </summary>
+    Task<bool> ExistsDuplicateNameAsync(Guid? projectId, string name, Guid? excludeId, CancellationToken cancellationToken = default);
 }

@@ -47,12 +47,16 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ResourceRecord>            Resources            { get; set; } = default!;
     public DbSet<RolePermissionRecord>      RolePermissions      { get; set; } = default!;
     public DbSet<PermissionAssignmentRecord> PermissionAssignments { get; set; } = default!;
+    public DbSet<UserRoleRecord>             UserRoles            { get; set; } = default!;
 
     // Saved operations (Sprint 4)
     public DbSet<SavedOperationRecord> SavedOperations { get; set; } = default!;
 
     // Connection health history (Final Patch)
     public DbSet<ConnectionHealthHistoryRecord> ConnectionHealthHistory { get; set; } = default!;
+
+    // API health history
+    public DbSet<ApiHealthHistoryRecord> ApiHealthHistory { get; set; } = default!;
 
     // Notifications persisted (Final Patch)
     public DbSet<StoredNotification> Notifications { get; set; } = default!;
@@ -77,6 +81,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
         ApplySoftDeleteFilter<PermissionRecord>(modelBuilder);
         ApplySoftDeleteFilter<ResourceRecord>(modelBuilder);
         ApplySoftDeleteFilter<PermissionAssignmentRecord>(modelBuilder);
+        ApplySoftDeleteFilter<UserRoleRecord>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

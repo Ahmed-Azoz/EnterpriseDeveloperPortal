@@ -34,6 +34,9 @@ public static class DependencyInjection
         // Encryption — uses the Data Protection key ring configured in Program.cs
         services.AddScoped<IEncryptionService, EncryptionService>();
 
+        // SSRF guard for externally-supplied API URLs (Base URL / Swagger URL)
+        services.AddSingleton<IUrlSecurityValidator, SsrfUrlValidator>();
+
         // Projects module
         services.AddScoped<Application.Projects.Interfaces.ICategoryRepository,
                             Infrastructure.Persistence.Repositories.CategoryRepository>();
@@ -45,6 +48,10 @@ public static class DependencyInjection
         // Permissions module
         services.AddScoped<Application.Permissions.Interfaces.IRoleRepository,       Infrastructure.Persistence.Repositories.RoleRepository>();
         services.AddScoped<Application.Permissions.Interfaces.IPermissionRepository, Infrastructure.Persistence.Repositories.PermissionRepository>();
+        services.AddScoped<Application.Permissions.Interfaces.IRolePermissionRepository, Infrastructure.Persistence.Repositories.RolePermissionRepository>();
+        services.AddScoped<Application.Permissions.Interfaces.IPermissionAssignmentRepository, Infrastructure.Persistence.Repositories.PermissionAssignmentRepository>();
+        services.AddScoped<Application.Permissions.Interfaces.IUserRoleRepository, Infrastructure.Persistence.Repositories.UserRoleRepository>();
+        services.AddScoped<IUserLookupService, Infrastructure.Services.UserLookupService>();
 
         // Auditing module
         services.AddScoped<Application.Auditing.Interfaces.IAuditRepository, Infrastructure.Persistence.Repositories.AuditRepository>();
@@ -65,6 +72,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Authorization.Interfaces.IAuthorizationEngine,
                             Infrastructure.Authorization.AuthorizationEngine>();
 
+        // Non-admin UI scoping — derives which projects a user may see (Dashboard/Projects list)
+        services.AddScoped<Application.Authorization.Interfaces.IAuthorizedProjectsService,
+                            Infrastructure.Authorization.AuthorizedProjectsService>();
+
         // Sprint 1 — Database Connection Factory (single authorised source of SqlConnection)
         services.AddScoped<Application.Common.Interfaces.IDatabaseConnectionFactory,
                             Infrastructure.DatabaseConnection.DatabaseConnectionFactory>();
@@ -74,8 +85,16 @@ public static class DependencyInjection
             configuration.GetSection(Application.Common.Settings.PortalSettings.SectionName));
 
         // API Explorer — typed HttpClient + execution service
-        services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>();
+        // AllowAutoRedirect is disabled so an SSRF-checked host cannot be silently
+        // redirected to a different (potentially internal) host; SwaggerReader/ApiExecutionService
+        // only ever call the validated URL directly.
+        services.AddHttpClient<Application.ApiExplorer.Interfaces.ISwaggerReader, Infrastructure.ApiExplorer.SwaggerReader>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.ApiExplorer.Interfaces.IApiExecutionService, Infrastructure.ApiExplorer.ApiExecutionService>();
+        services.AddHttpClient("ApiExplorer")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient("TokenAcquisition")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.ResourceDiscovery.Interfaces.IResourceDiscoveryService,
                            Infrastructure.ResourceDiscovery.ResourceDiscoveryService>();
         services.AddMemoryCache();
@@ -93,6 +112,10 @@ public static class DependencyInjection
         // Connection health history
         services.AddScoped<Application.Monitoring.IConnectionHealthHistoryRepository,
                            Infrastructure.Persistence.Repositories.ConnectionHealthHistoryRepository>();
+
+        // API health history
+        services.AddScoped<Application.Monitoring.IApiHealthHistoryRepository,
+                           Infrastructure.Persistence.Repositories.ApiHealthHistoryRepository>();
 
         // Saved operations
         services.AddScoped<Application.SavedOperations.ISavedOperationRepository,
@@ -143,12 +166,29 @@ public static class DependencyInjection
         else
             services.AddScoped<IAuthenticationProvider, LocalIdentityProvider>();
 
-        // Health checks — SQL Server and DbContext probes are commented out because they block
-        // app.Run() in environments without a reachable SQL Server instance.
-        // AddHealthChecks() itself must still be called so that MapHealthChecks() endpoints
-        // registered in Program.cs don't throw "Unable to find the required services".
-        // TODO: re-enable the probes once SQL Server is available (Task #22).
-        services.AddHealthChecks();
+        // ── Health checks ────────────────────────────────────────────────────────────
+        // One independent check per DbContext actually registered above. Each check is
+        // bounded by Portal:HealthChecks:TimeoutSeconds so a down/unreachable database
+        // can never hang the health endpoint or the dashboard. Tagged "db"/"ready" so
+        // readiness (/health/ready) includes them while liveness (/health/live) does not.
+        var healthCheckTimeoutSeconds = configuration.GetValue<int?>("Portal:HealthChecks:TimeoutSeconds") ?? 10;
+        var healthCheckTimeout        = TimeSpan.FromSeconds(healthCheckTimeoutSeconds);
+
+        services.AddHealthChecks()
+            .Add(new Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckRegistration(
+                "MainDb",
+                sp => new Infrastructure.HealthChecks.DbContextConnectivityHealthCheck<ApplicationDbContext>(
+                    sp.GetRequiredService<ApplicationDbContext>(), healthCheckTimeout),
+                Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+                new[] { "db", "ready" },
+                healthCheckTimeout))
+            .Add(new Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckRegistration(
+                "IdentityDb",
+                sp => new Infrastructure.HealthChecks.DbContextConnectivityHealthCheck<AuthenticationDbContext>(
+                    sp.GetRequiredService<AuthenticationDbContext>(), healthCheckTimeout),
+                Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+                new[] { "db", "ready" },
+                healthCheckTimeout));
 
         return services;
     }

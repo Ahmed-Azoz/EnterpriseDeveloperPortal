@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ namespace EnterpriseDeveloperPortal.Tests.Security;
 /// (authentication, authorization, antiforgery) against a lightweight test host
 /// backed by an in-memory database.
 /// </summary>
+[Collection(JwtEnvironmentTestCollection.Name)]
 public class SecurityIntegrationTests : IClassFixture<SecurityTestWebAppFactory>
 {
     private readonly SecurityTestWebAppFactory _factory;
@@ -93,7 +95,7 @@ public class SecurityIntegrationTests : IClassFixture<SecurityTestWebAppFactory>
 
     // ── Explorer and ApiExplorer XSRF contract ────────────────────────────────
 
-    [Fact(DisplayName = "Explorer.Execute with valid token passes antiforgery (response is not an antiforgery error)")]
+    [Fact(DisplayName = "Explorer.SqlSelect with valid token passes antiforgery (response is not an antiforgery error)")]
     public async Task ExplorerExecute_WithValidXsrfToken_AntiforgeryAccepts()
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -105,8 +107,8 @@ public class SecurityIntegrationTests : IClassFixture<SecurityTestWebAppFactory>
         Assert.False(string.IsNullOrEmpty(xsrf), "XSRF token should be present in page meta tag.");
 
         client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", xsrf);
-        var body     = new StringContent("{\"TableName\":\"Project\",\"Page\":1,\"PageSize\":10}", Encoding.UTF8, "application/json");
-        var response = await client.PostAsync("/Explorer/Execute", body);
+        var body     = new StringContent("{\"EnvironmentId\":\"00000000-0000-0000-0000-000000000000\",\"TableSchema\":\"dbo\",\"TableName\":\"Project\",\"Page\":1,\"PageSize\":10}", Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/Explorer/SqlSelect", body);
         var content  = await response.Content.ReadAsStringAsync();
 
         // Antiforgery passes when the response is NOT due to an antiforgery validation failure.
@@ -115,7 +117,7 @@ public class SecurityIntegrationTests : IClassFixture<SecurityTestWebAppFactory>
         Assert.DoesNotContain("antiforgery", content, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact(DisplayName = "Explorer.Execute without XSRF token is rejected by antiforgery filter (400)")]
+    [Fact(DisplayName = "Explorer.SqlSelect without XSRF token is rejected by antiforgery filter (400)")]
     public async Task ExplorerExecute_WithoutXsrfToken_AntiforgeryRejects()
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -123,8 +125,8 @@ public class SecurityIntegrationTests : IClassFixture<SecurityTestWebAppFactory>
             new AuthenticationHeaderValue("Bearer", BuildJwt(isAdmin: true));
 
         // Do NOT include X-XSRF-TOKEN — simulates a cross-site request or a direct API call.
-        var body     = new StringContent("{\"TableName\":\"Project\",\"Page\":1,\"PageSize\":10}", Encoding.UTF8, "application/json");
-        var response = await client.PostAsync("/Explorer/Execute", body);
+        var body     = new StringContent("{\"EnvironmentId\":\"00000000-0000-0000-0000-000000000000\",\"TableSchema\":\"dbo\",\"TableName\":\"Project\",\"Page\":1,\"PageSize\":10}", Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/Explorer/SqlSelect", body);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -257,6 +259,15 @@ public class SecurityTestWebAppFactory : WebApplicationFactory<Program>
             // Replace with an in-memory database so no SQL Server is required.
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseInMemoryDatabase("SecurityIntegrationTests"));
+
+            // Isolate the Data Protection key ring from Program.cs's file-persisted provider.
+            // Multiple WebApplicationFactory<Program> hosts run concurrently across test
+            // classes (xUnit parallelizes by class) and would otherwise all share the same
+            // on-disk .dp-keys folder, causing antiforgery token/key mismatches between
+            // hosts and intermittent empty-body 400 responses. An ephemeral, in-memory
+            // provider gives this host its own isolated key ring for the lifetime of the
+            // fixture, with no effect on production Data Protection configuration.
+            services.AddDataProtection().UseEphemeralDataProtectionProvider();
         });
     }
 

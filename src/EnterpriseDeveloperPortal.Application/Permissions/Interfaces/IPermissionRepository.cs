@@ -27,4 +27,19 @@ public interface IPermissionRepository
     /// The filter is applied server-side.
     /// </summary>
     Task<IReadOnlyList<Permission>> GetForProjectAsync(Guid projectId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns whether a direct user permission already exists for the given
+    /// (SubjectUserId, ProjectId, ResourceType, ResourceIdentifier, Action) combination.
+    /// When <paramref name="excludeId"/> is supplied, that permission's own row is excluded
+    /// from the check (used when editing an existing permission).
+    /// </summary>
+    Task<bool> ExistsDuplicateAsync(
+        Guid subjectUserId,
+        Guid? projectId,
+        string resourceType,
+        string resourceIdentifier,
+        string action,
+        Guid? excludeId = null,
+        CancellationToken cancellationToken = default);
 }

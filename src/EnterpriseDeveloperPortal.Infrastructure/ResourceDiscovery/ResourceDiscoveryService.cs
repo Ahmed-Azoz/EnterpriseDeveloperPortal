@@ -146,29 +146,54 @@ public sealed class ResourceDiscoveryService : IResourceDiscoveryService
             var discoveredNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int added = 0, updated = 0;
 
-            foreach (var op in swagger.Operations)
+            // Group by Path: a single Resources row per path represents the API resource,
+            // regardless of how many HTTP methods (GET/POST/etc.) are exposed on it.
+            // Without this grouping, each method would attempt its own insert for the
+            // same (ProjectId, EnvironmentId, ResourceType, ResourceName) composite key
+            // within the same unsaved change-tracker batch, causing a duplicate-key
+            // violation on SaveChangesAsync.
+            var operationsByPath = swagger.Operations
+                .GroupBy(op => op.Path, StringComparer.OrdinalIgnoreCase);
+
+            // Preload existing API resources for this environment once, to avoid N+1
+            // queries and to guard against duplicate inserts within this same batch.
+            var existingByName = await _db.Resources
+                .IgnoreQueryFilters()
+                .Where(r => r.ProjectId == env.ProjectId
+                         && r.EnvironmentId == env.Id
+                         && r.ResourceType == (int)ResourceType.API)
+                .ToDictionaryAsync(r => r.ResourceName, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+            foreach (var group in operationsByPath)
             {
-                var name = op.Path; // unique per environment
+                var name = group.Key; // unique per environment
+                var ops  = group.ToList();
                 discoveredNames.Add($"{(int)ResourceType.API}:{name}");
 
                 var metadata = JsonSerializer.Serialize(new
                 {
-                    Method      = op.Method,
-                    Path        = op.Path,
-                    OperationId = op.OperationId,
-                    Summary     = op.Summary,
-                    Version     = swagger.Version,
-                    Parameters  = op.Parameters.Select(p => new
+                    Methods    = ops.Select(op => op.Method).Distinct().OrderBy(m => m).ToList(),
+                    Path       = name,
+                    Version    = swagger.Version,
+                    Operations = ops.Select(op => new
                     {
-                        p.Name, p.In, p.Required, p.Type, p.Description,
+                        op.Method,
+                        op.OperationId,
+                        op.Summary,
+                        Parameters = op.Parameters.Select(p => new
+                        {
+                            p.Name, p.In, p.Required, p.Type, p.Description,
+                        }),
                     }),
                 });
 
-                var description = string.IsNullOrEmpty(op.Summary)
-                    ? $"{op.Method} {op.Path}"
-                    : $"{op.Method} {op.Path} — {op.Summary}";
+                var methodsSummary = string.Join(", ", ops.Select(op => op.Method).Distinct().OrderBy(m => m));
+                var firstSummary   = ops.Select(op => op.Summary).FirstOrDefault(s => !string.IsNullOrEmpty(s));
+                var description = string.IsNullOrEmpty(firstSummary)
+                    ? $"{methodsSummary} {name}"
+                    : $"{methodsSummary} {name} — {firstSummary}";
 
-                var (a, u) = await UpsertAsync(env, ResourceType.API, name, "API", metadata, cancellationToken, description);
+                var (a, u) = UpsertAsync(env, ResourceType.API, name, "API", metadata, existingByName, cancellationToken, description);
                 added += a; updated += u;
             }
 
@@ -230,13 +255,13 @@ public sealed class ResourceDiscoveryService : IResourceDiscoveryService
     // ── Private helpers ───────────────────────────────────────────────────────
 
     private async Task<(int added, int updated)> UpsertAsync(
-        Domain.Entities.ProjectEnvironment env,
-        ResourceType                       resourceType,
-        string                             resourceName,
-        string                             source,
-        string?                            metadata,
-        CancellationToken                  ct,
-        string?                            description = null)
+        Domain.Entities.ProjectEnvironment          env,
+        ResourceType                                resourceType,
+        string                                       resourceName,
+        string                                       source,
+        string?                                      metadata,
+        CancellationToken                            ct,
+        string?                                      description = null)
     {
         var existing = await _db.Resources
             .IgnoreQueryFilters()
@@ -247,6 +272,52 @@ public sealed class ResourceDiscoveryService : IResourceDiscoveryService
              && r.ResourceName  == resourceName,
                 ct);
 
+        return UpsertCore(env, resourceType, resourceName, source, metadata, existing, description);
+    }
+
+    /// <summary>
+    /// Upserts a resource using a preloaded lookup of existing resources for the current
+    /// (ProjectId, EnvironmentId, ResourceType) scope, avoiding a per-item database round-trip
+    /// and guaranteeing that resources added earlier in the same sync batch (but not yet saved)
+    /// are recognized by subsequent lookups, preventing duplicate-key violations.
+    /// </summary>
+    private (int added, int updated) UpsertAsync(
+        Domain.Entities.ProjectEnvironment          env,
+        ResourceType                                resourceType,
+        string                                       resourceName,
+        string                                       source,
+        string?                                      metadata,
+        Dictionary<string, ResourceRecord>          existingByName,
+        CancellationToken                           ct,
+        string?                                      description = null)
+    {
+        existingByName.TryGetValue(resourceName, out var existing);
+        var (added, updated) = UpsertCore(env, resourceType, resourceName, source, metadata, existing, description);
+
+        if (added > 0)
+        {
+            // Track the newly created record so later iterations in this batch see it too.
+            var created = _db.ChangeTracker.Entries<ResourceRecord>()
+                .Select(e => e.Entity)
+                .First(r => r.ProjectId == env.ProjectId
+                         && r.EnvironmentId == env.Id
+                         && r.ResourceType == (int)resourceType
+                         && r.ResourceName == resourceName);
+            existingByName[resourceName] = created;
+        }
+
+        return (added, updated);
+    }
+
+    private (int added, int updated) UpsertCore(
+        Domain.Entities.ProjectEnvironment env,
+        ResourceType                       resourceType,
+        string                             resourceName,
+        string                             source,
+        string?                            metadata,
+        ResourceRecord?                    existing,
+        string?                            description)
+    {
         var now = DateTime.UtcNow;
 
         if (existing is null)

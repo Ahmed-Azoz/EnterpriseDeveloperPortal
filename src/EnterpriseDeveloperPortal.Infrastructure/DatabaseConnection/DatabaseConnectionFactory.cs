@@ -68,8 +68,13 @@ public sealed class DatabaseConnectionFactory : IDatabaseConnectionFactory
             csb.Password = plainPassword ?? string.Empty;
         }
 
-        if (db.EncryptConnection)
-            csb.Encrypt = SqlConnectionEncryptOption.Mandatory;
+        // Modern Microsoft.Data.SqlClient defaults Encrypt to Mandatory even when not set
+        // explicitly, which fails against local/dev SQL Server instances presenting untrusted
+        // self-signed certificates. Mirror TestDatabaseConnection's explicit Encrypt assignment
+        // so behavior between "Test Connection" and real discovery/query connections is consistent.
+        csb.Encrypt = db.EncryptConnection
+            ? SqlConnectionEncryptOption.Mandatory
+            : SqlConnectionEncryptOption.Optional;
 
         // Build a human-readable connection name for audit entries
         var projectName     = env!.ProjectId.ToString("D")[..8];   // first 8 chars of project GUID

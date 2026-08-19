@@ -200,7 +200,9 @@ public sealed class SqlExecutionService : ISqlExecutionService
 
         foreach (var c in conditions)
         {
-            var pname = $"@{paramPrefix}{idx++}";
+            // IN generates its own set of parameter names internally, so the shared
+            // index must not be pre-consumed here for that operator.
+            var pname = c.Operator == "IN" ? string.Empty : $"@{paramPrefix}{idx++}";
 
             var clause = c.Operator switch
             {
@@ -210,6 +212,7 @@ public sealed class SqlExecutionService : ISqlExecutionService
                 "NOT LIKE"    => AppendParam($"[{c.Column}] NOT LIKE {pname}", pname, $"%{c.Value}%", parameters),
                 "STARTS WITH" => AppendParam($"[{c.Column}] LIKE {pname}", pname, $"{c.Value}%", parameters),
                 "ENDS WITH"   => AppendParam($"[{c.Column}] LIKE {pname}", pname, $"%{c.Value}", parameters),
+                "IN"          => BuildInClause(c.Column, c.Value, paramPrefix, ref idx, parameters),
                 _             => AppendParam($"[{c.Column}] {c.Operator} {pname}",
                                              pname, ParseValue(c.Value), parameters),
             };
@@ -240,6 +243,46 @@ public sealed class SqlExecutionService : ISqlExecutionService
     {
         parameters.Add(new SqlParameter(pname, value ?? DBNull.Value));
         return clause;
+    }
+
+    /// <summary>
+    /// Builds a parameterized IN clause: [Column] IN (@p0, @p1, ...).
+    /// Splits the raw comma-separated value, trims whitespace, strips a single layer of
+    /// surrounding quotes from string-literal-style values, removes empty/duplicate entries,
+    /// and binds each remaining value as its own <see cref="SqlParameter"/> — never concatenated.
+    /// </summary>
+    private static string BuildInClause(string column, string? rawValue, string paramPrefix,
+                                         ref int idx, List<SqlParameter> parameters)
+    {
+        var values = (rawValue ?? string.Empty)
+            .Split(',')
+            .Select(v => v.Trim())
+            .Select(StripSurroundingQuotes)
+            .Where(v => v.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (values.Count == 0)
+            // No usable values: condition matches nothing rather than risking an empty/invalid IN().
+            return "1 = 0";
+
+        var names = new List<string>(values.Count);
+        foreach (var v in values)
+        {
+            var pname = $"@{paramPrefix}{idx++}";
+            names.Add(pname);
+            parameters.Add(new SqlParameter(pname, ParseValue(v) ?? DBNull.Value));
+        }
+
+        return $"[{column}] IN ({string.Join(", ", names)})";
+    }
+
+    private static string StripSurroundingQuotes(string value)
+    {
+        if (value.Length >= 2 &&
+            ((value[0] == '\'' && value[^1] == '\'') || (value[0] == '"' && value[^1] == '"')))
+            return value[1..^1];
+        return value;
     }
 
     private static object? ParseValue(string? raw)

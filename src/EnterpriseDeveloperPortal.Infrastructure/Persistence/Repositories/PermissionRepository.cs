@@ -7,10 +7,34 @@ public class PermissionRepository : GenericRepository<EnterpriseDeveloperPortal.
     public PermissionRepository(ApplicationDbContext context) : base(context) { }
 
     private static EnterpriseDeveloperPortal.Domain.Entities.Permission MapToDomain(EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord e)
-        => new EnterpriseDeveloperPortal.Domain.Entities.Permission { Id = e.Id, ProjectId = e.ProjectId, ResourceType = e.ResourceType, ResourceIdentifier = e.ResourceIdentifier, Action = e.Action, Description = e.Description };
+        => new EnterpriseDeveloperPortal.Domain.Entities.Permission
+        {
+            Id = e.Id,
+            SubjectUserId = e.SubjectUserId,
+            ProjectId = e.ProjectId,
+            ResourceId = e.ResourceId,
+            ResourceType = e.ResourceType,
+            ResourceIdentifier = e.ResourceIdentifier,
+            Action = e.Action,
+            Effect = (EnterpriseDeveloperPortal.Domain.Entities.PermissionEffect)e.Effect,
+            Priority = e.Priority,
+            Description = e.Description
+        };
 
     private static EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord MapToPersistence(EnterpriseDeveloperPortal.Domain.Entities.Permission d)
-        => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord { Id = d.Id == default ? Guid.NewGuid() : d.Id, ProjectId = d.ProjectId, ResourceType = d.ResourceType, ResourceIdentifier = d.ResourceIdentifier, Action = d.Action, Description = d.Description };
+        => new EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord
+        {
+            Id = d.Id == default ? Guid.NewGuid() : d.Id,
+            SubjectUserId = d.SubjectUserId,
+            ProjectId = d.ProjectId,
+            ResourceId = d.ResourceId,
+            ResourceType = d.ResourceType,
+            ResourceIdentifier = d.ResourceIdentifier,
+            Action = d.Action,
+            Effect = (int)d.Effect,
+            Priority = d.Priority,
+            Description = d.Description
+        };
 
     /// <summary>Read-only point-lookup; uses <c>AsNoTracking</c> for query efficiency.</summary>
     public async Task<EnterpriseDeveloperPortal.Domain.Entities.Permission?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -36,10 +60,14 @@ public class PermissionRepository : GenericRepository<EnterpriseDeveloperPortal.
     {
         var existing = await _dbSet.FindAsync(new object[] { permission.Id }, cancellationToken);
         if (existing == null) return;
+        existing.SubjectUserId = permission.SubjectUserId;
         existing.ProjectId = permission.ProjectId;
+        existing.ResourceId = permission.ResourceId;
         existing.ResourceType = permission.ResourceType;
         existing.ResourceIdentifier = permission.ResourceIdentifier;
         existing.Action = permission.Action;
+        existing.Effect = (int)permission.Effect;
+        existing.Priority = permission.Priority;
         existing.Description = permission.Description;
         base.Update(existing);
     }
@@ -56,5 +84,27 @@ public class PermissionRepository : GenericRepository<EnterpriseDeveloperPortal.
     {
         var list = await _dbSet.Where(p => p.ProjectId == projectId).AsNoTracking().ToListAsync(cancellationToken);
         return list.Select(MapToDomain).ToList();
+    }
+
+    public async Task<bool> ExistsDuplicateAsync(
+        Guid subjectUserId,
+        Guid? projectId,
+        string resourceType,
+        string resourceIdentifier,
+        string action,
+        Guid? excludeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _dbSet.AsNoTracking().Where(p =>
+            p.SubjectUserId == subjectUserId &&
+            p.ProjectId == projectId &&
+            p.ResourceType == resourceType &&
+            p.ResourceIdentifier == resourceIdentifier &&
+            p.Action == action);
+
+        if (excludeId.HasValue)
+            query = query.Where(p => p.Id != excludeId.Value);
+
+        return await query.AnyAsync(cancellationToken);
     }
 }

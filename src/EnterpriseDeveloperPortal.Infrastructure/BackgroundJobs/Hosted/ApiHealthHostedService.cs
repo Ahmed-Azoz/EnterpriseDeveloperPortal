@@ -7,6 +7,7 @@ using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Collections.Generic;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.BackgroundJobs.Hosted;
 
@@ -47,6 +48,7 @@ public sealed class ApiHealthHostedService : PeriodicHostedServiceBase
         http.Timeout    = TimeSpan.FromSeconds(_settings.Value.HealthChecks.TimeoutSeconds);
 
         var projects = await projectRepo.GetAllDomainAsync(ct);
+        var historyBatch = new List<ApiHealthHistoryEntry>();
         int online = 0, offline = 0;
 
         foreach (var project in projects)
@@ -56,36 +58,85 @@ public sealed class ApiHealthHostedService : PeriodicHostedServiceBase
             {
                 var swaggerUrl = env.ApiConfiguration!.SwaggerUrl!;
                 var sw = Stopwatch.StartNew();
+                int? statusCode = null;
+                string? errorMessage = null;
+                bool success;
+
                 try
                 {
                     var resp = await http.GetAsync(swaggerUrl, ct);
                     sw.Stop();
-                    bool success = resp.IsSuccessStatusCode;
-                    _health.Record(env.Id, env.Name, swaggerUrl, (int)resp.StatusCode, sw.ElapsedMilliseconds, success);
+                    success = resp.IsSuccessStatusCode;
+                    statusCode = (int)resp.StatusCode;
+                    _health.Record(env.Id, env.Name, swaggerUrl, statusCode.Value, sw.ElapsedMilliseconds, success);
 
                     if (success) online++; else offline++;
 
                     if (!success)
+                    {
+                        errorMessage = $"HTTP {statusCode} {resp.ReasonPhrase}".Trim();
                         Notifications.Push(
                             NotificationType.ApiFailure,
                             $"API unhealthy: {env.Name}",
-                            $"Swagger returned {(int)resp.StatusCode}",
+                            $"Swagger returned {statusCode}",
                             NotificationSeverity.Warning);
+                    }
                 }
                 catch (Exception ex)
                 {
                     sw.Stop();
+                    success = false;
+                    errorMessage = SummarizeError(ex);
                     _health.Record(env.Id, env.Name, swaggerUrl, 0, sw.ElapsedMilliseconds, false);
                     offline++;
                     Notifications.Push(
                         NotificationType.ApiFailure,
                         $"API unreachable: {env.Name}",
-                        ex.Message,
+                        errorMessage,
                         NotificationSeverity.Error);
                 }
+
+                var snapshot = _health.Get(env.Id);
+                historyBatch.Add(new ApiHealthHistoryEntry
+                {
+                    EnvironmentId       = env.Id,
+                    EnvironmentName     = env.Name,
+                    CheckedAt           = DateTime.UtcNow,
+                    IsAvailable         = success,
+                    ResponseTimeMs      = sw.ElapsedMilliseconds,
+                    HttpStatusCode      = statusCode,
+                    ConsecutiveFailures = snapshot?.ConsecutiveFailures ?? 0,
+                    ErrorMessage        = success ? null : errorMessage,
+                });
             }
+        }
+
+        // History persistence is best-effort: a failure here must never fail the
+        // health probe itself or crash the hosted service (mirrors ConnectionHealthHostedService).
+        try
+        {
+            var historyRepo = scope.ServiceProvider.GetRequiredService<IApiHealthHistoryRepository>();
+            foreach (var entry in historyBatch)
+                await historyRepo.AddAsync(entry, ct);
+            await historyRepo.SaveChangesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "ApiHealth: failed to persist history (in-memory state remains valid).");
         }
 
         Logger.LogInformation("ApiHealth: {Online} online, {Offline} offline.", online, offline);
     }
+
+    /// <summary>
+    /// Produces a safe diagnostic summary for an exception without leaking secrets,
+    /// headers, tokens, or connection details.
+    /// </summary>
+    private static string SummarizeError(Exception ex) => ex switch
+    {
+        TaskCanceledException => "Request timed out",
+        HttpRequestException hre when hre.InnerException is System.Net.Sockets.SocketException => "Connection refused",
+        HttpRequestException => "HTTP request failed",
+        _ => ex.GetType().Name,
+    };
 }

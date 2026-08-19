@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -15,25 +16,34 @@ using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetCategories;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetProject;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetProjectDetails;
+using EnterpriseDeveloperPortal.Application.ResourceDiscovery.Interfaces;
 using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
 
-[Authorize]
+[Authorize(AuthenticationSchemes =
+    Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme + "," +
+    JwtBearerDefaults.AuthenticationScheme)]
 public class ProjectsController : Controller
 {
-    private readonly IMediator          _mediator;
-    private readonly IEncryptionService _encryption;
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IMediator                _mediator;
+    private readonly IEncryptionService       _encryption;
+    private readonly IHttpClientFactory       _httpClientFactory;
+    private readonly IResourceDiscoveryService _resourceDiscovery;
+    private readonly IUrlSecurityValidator     _urlSecurityValidator;
 
     public ProjectsController(
-        IMediator          mediator,
-        IEncryptionService encryption,
-        IHttpClientFactory httpClientFactory)
+        IMediator                 mediator,
+        IEncryptionService        encryption,
+        IHttpClientFactory        httpClientFactory,
+        IResourceDiscoveryService resourceDiscovery,
+        IUrlSecurityValidator     urlSecurityValidator)
     {
         _mediator          = mediator;
         _encryption        = encryption;
         _httpClientFactory = httpClientFactory;
+        _resourceDiscovery = resourceDiscovery;
+        _urlSecurityValidator = urlSecurityValidator;
     }
 
     // ── Index ──────────────────────────────────────────────────────────────
@@ -168,6 +178,11 @@ public class ProjectsController : Controller
                     AuthenticationType = e.ApiConfiguration.AuthenticationType,
                     ClientId           = e.ApiConfiguration.ClientId,
                     HasClientSecret    = e.ApiConfiguration.HasClientSecret,
+                    HasBearerToken     = e.ApiConfiguration.HasBearerToken,
+                    BasicUsername      = e.ApiConfiguration.BasicUsername,
+                    HasBasicPassword   = e.ApiConfiguration.HasBasicPassword,
+                    ApiKeyHeaderName   = e.ApiConfiguration.ApiKeyHeaderName,
+                    HasApiKey          = e.ApiConfiguration.HasApiKey,
                     ApiVersion         = e.ApiConfiguration.ApiVersion,
                     TimeoutSeconds     = e.ApiConfiguration.TimeoutSeconds,
                 },
@@ -208,12 +223,27 @@ public class ProjectsController : Controller
             vm.ConnectionTimeout);
 
         var result = await _mediator.Send(cmd);
-        return result.Succeeded
-            ? Ok(new { success = true, message = "Database connection saved." })
-            : NotFound(new { error = string.Join("; ", result.Errors) });
+        if (!result.Succeeded)
+            return NotFound(new { error = string.Join("; ", result.Errors) });
+
+        // Immediately discover tables/views for the newly configured connection so the
+        // Permissions UI (which reads from cfg.Resources) has data without waiting for
+        // the periodic ResourceSyncHostedService run (default: every 120 minutes).
+        try
+        {
+            await _resourceDiscovery.SyncDatabaseResourcesAsync(vm.EnvironmentId);
+        }
+        catch
+        {
+            // Discovery failures (e.g. unreachable DB) should not block saving the connection;
+            // the periodic background job will retry later.
+        }
+
+        return Ok(new { success = true, message = "Database connection saved." });
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdminOnly")]
     public async Task<IActionResult> SaveApiConfiguration([FromForm] SaveApiConfigurationViewModel vm)
     {
         if (!ModelState.IsValid) return BadRequest(new { error = ModelStateErrors() });
@@ -225,6 +255,11 @@ public class ProjectsController : Controller
             vm.AuthenticationType,
             vm.ClientId,
             string.IsNullOrEmpty(vm.NewClientSecret) ? null : vm.NewClientSecret,
+            vm.NewBearerToken,
+            vm.BasicUsername,
+            vm.NewBasicPassword,
+            vm.ApiKeyHeaderName,
+            vm.NewApiKey,
             vm.ApiVersion,
             vm.TimeoutSeconds);
 
@@ -308,6 +343,7 @@ public class ProjectsController : Controller
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdminOnly")]
     public async Task<IActionResult> TestSwaggerConnection([FromBody] TestSwaggerConnectionRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.SwaggerUrl))
@@ -333,6 +369,72 @@ public class ProjectsController : Controller
         catch (Exception ex)
         {
             return Ok(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Tests connectivity to a project's configured (or in-progress) API connection.
+    /// Uses the stored/current configuration; never returns credentials in the response.
+    /// Admin-only, per Priority 10 requirements.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<IActionResult> TestApiConnection([FromBody] TestApiConnectionRequest req)
+    {
+        var baseUrl = req.BaseUrl;
+
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            return Ok(new { success = false, message = "Base URL is required." });
+
+        if (!_urlSecurityValidator.IsSafe(baseUrl, out var urlReason))
+            return Ok(new { success = false, message = $"API connection failed: {urlReason}" });
+
+        var authType = string.IsNullOrWhiteSpace(req.AuthenticationType) ? "None" : req.AuthenticationType;
+
+        try
+        {
+            var timeout = TimeSpan.FromSeconds(Math.Clamp(req.TimeoutSeconds, 5, 60));
+            var client  = _httpClientFactory.CreateClient("ApiExplorer");
+            client.Timeout = timeout;
+
+            switch (authType)
+            {
+                case "Bearer" when !string.IsNullOrEmpty(req.NewBearerToken):
+                    client.DefaultRequestHeaders.Authorization =
+                        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", req.NewBearerToken);
+                    break;
+                case "Basic" when !string.IsNullOrEmpty(req.BasicUsername) && !string.IsNullOrEmpty(req.NewBasicPassword):
+                    var raw     = $"{req.BasicUsername}:{req.NewBasicPassword}";
+                    var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(raw));
+                    client.DefaultRequestHeaders.Authorization =
+                        new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", encoded);
+                    break;
+                case "ApiKey" when !string.IsNullOrEmpty(req.ApiKeyHeaderName) && !string.IsNullOrEmpty(req.NewApiKey):
+                    client.DefaultRequestHeaders.TryAddWithoutValidation(req.ApiKeyHeaderName, req.NewApiKey);
+                    break;
+            }
+
+            using var response = await client.GetAsync(baseUrl);
+            return Ok(new
+            {
+                success = response.IsSuccessStatusCode,
+                message = response.IsSuccessStatusCode
+                    ? "API connection successful."
+                    : $"API connection failed (HTTP {(int)response.StatusCode})."
+            });
+        }
+        catch (TaskCanceledException)
+        {
+            return Ok(new { success = false, message = "API connection failed: request timed out." });
+        }
+        catch (HttpRequestException)
+        {
+            return Ok(new { success = false, message = "API connection failed: unable to reach the endpoint." });
+        }
+        catch (Exception)
+        {
+            // Never leak internal exception details (may contain host/network info).
+            return Ok(new { success = false, message = "API connection failed." });
         }
     }
 
@@ -364,6 +466,32 @@ public class ProjectsController : Controller
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Triggers API resource discovery (Swagger sync) for the given environment, using the
+    /// existing <see cref="IResourceDiscoveryService"/> — the same mechanism used for database
+    /// table discovery. Admin-only, per Priority 10 requirements.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<IActionResult> DiscoverApiResources([FromBody] DiscoverApiResourcesRequest req)
+    {
+        if (req.EnvironmentId == default)
+            return BadRequest(new { success = false, message = "EnvironmentId is required." });
+
+        var result = await _resourceDiscovery.SyncApiResourcesAsync(req.EnvironmentId);
+
+        return Ok(new
+        {
+            success = result.Success,
+            message = result.Success
+                ? $"Discovered API resources: {result.Added} added, {result.Updated} updated, {result.Deactivated} deactivated."
+                : $"API resource discovery failed: {result.Error}",
+            added = result.Added,
+            updated = result.Updated,
+            deactivated = result.Deactivated
+        });
+    }
 
     private string ModelStateErrors() =>
         string.Join("; ", ModelState.Values

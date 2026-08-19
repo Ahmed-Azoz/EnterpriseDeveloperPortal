@@ -112,6 +112,11 @@ public class ApiConfigurationViewModel
     public string? AuthenticationType { get; set; }
     public string? ClientId           { get; set; }
     public bool    HasClientSecret    { get; set; }
+    public bool    HasBearerToken     { get; set; }
+    public string? BasicUsername      { get; set; }
+    public bool    HasBasicPassword   { get; set; }
+    public string? ApiKeyHeaderName   { get; set; }
+    public bool    HasApiKey          { get; set; }
     public string? ApiVersion         { get; set; }
     public int     TimeoutSeconds     { get; set; } = 30;
 }
@@ -128,6 +133,7 @@ public class SaveApiConfigurationViewModel
     [StringLength(2000)]
     public string? TokenApiUrl        { get; set; }
 
+    /// <summary>"None", "ClientCredentials", "Bearer", "Basic", or "ApiKey".</summary>
     public string? AuthenticationType { get; set; }
 
     [StringLength(500)]
@@ -135,6 +141,21 @@ public class SaveApiConfigurationViewModel
 
     /// <summary>Null = keep existing encrypted secret. Empty = clear it.</summary>
     public string? NewClientSecret    { get; set; }
+
+    /// <summary>Null = keep existing encrypted token. Empty = clear it.</summary>
+    public string? NewBearerToken     { get; set; }
+
+    [StringLength(256)]
+    public string? BasicUsername      { get; set; }
+
+    /// <summary>Null = keep existing encrypted password. Empty = clear it.</summary>
+    public string? NewBasicPassword   { get; set; }
+
+    [StringLength(200)]
+    public string? ApiKeyHeaderName   { get; set; }
+
+    /// <summary>Null = keep existing encrypted key. Empty = clear it.</summary>
+    public string? NewApiKey          { get; set; }
 
     [StringLength(50)]
     public string? ApiVersion         { get; set; }
@@ -176,4 +197,37 @@ public class TestSwaggerConnectionRequest
 {
     public string? SwaggerUrl     { get; set; }
     public int     TimeoutSeconds { get; set; } = 15;
+}
+
+public class TestApiConnectionRequest
+{
+    /// <summary>When supplied, the stored/existing encrypted secret is used unless a New* override is provided.</summary>
+    public Guid?   EnvironmentId      { get; set; }
+
+    [Url]
+    [StringLength(2000)]
+    public string? BaseUrl            { get; set; }
+
+    /// <summary>"None", "ClientCredentials", "Bearer", "Basic", or "ApiKey".</summary>
+    public string? AuthenticationType { get; set; }
+
+    public string? ClientId           { get; set; }
+    public string? NewClientSecret    { get; set; }
+    public string? TokenApiUrl        { get; set; }
+
+    public string? NewBearerToken     { get; set; }
+
+    public string? BasicUsername      { get; set; }
+    public string? NewBasicPassword   { get; set; }
+
+    public string? ApiKeyHeaderName   { get; set; }
+    public string? NewApiKey          { get; set; }
+
+    [Range(1, 60)]
+    public int     TimeoutSeconds     { get; set; } = 15;
+}
+
+public class DiscoverApiResourcesRequest
+{
+    public Guid EnvironmentId { get; set; }
 }

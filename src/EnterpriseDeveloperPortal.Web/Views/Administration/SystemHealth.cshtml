@@ -82,7 +82,7 @@ async function loadHealth() {
         document.getElementById('overallDuration').textContent = 'Total time: ' + result.duration + 'ms';
         document.getElementById('overallTime').textContent = new Date().toLocaleTimeString();
 
-        var html = (result.entries || []).map(function (e) {
+        function renderCard(e) {
             var em = statusMeta[e.status] || statusMeta.Unhealthy;
             return '<div class="col-md-6">' +
                 '<div class="health-card ' + em.cardCls + '">' +
@@ -96,6 +96,15 @@ async function loadHealth() {
                 (e.tags || []).map(function (t) { return '<span class="ep-badge ep-badge-neutral">' + escapeHtml(t) + '</span>'; }).join('') +
                 '</div>' +
                 '</div></div>';
+        }
+
+        var entries = result.entries || [];
+        var groups = ['Database', 'Infrastructure'];
+        var html = groups.map(function (g) {
+            var items = entries.filter(function (e) { return (e.type || 'Infrastructure') === g; });
+            if (items.length === 0) return '';
+            return '<div class="col-12"><h6 class="text-ep-muted mt-2 mb-1">' + g + '</h6></div>' +
+                items.map(renderCard).join('');
         }).join('');
 
         document.getElementById('healthSkeleton').style.display = 'none';

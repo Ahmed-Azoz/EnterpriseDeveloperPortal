@@ -8,6 +8,13 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities;
 /// </summary>
 public class PermissionRecord : BaseEntity<Guid>
 {
+    /// <summary>
+    /// Optional direct owner of this permission (a specific Identity user).
+    /// When set, this permission is a direct User + Project + Table + Action grant.
+    /// When null, behaves as before (role-assignable / project-wide).
+    /// </summary>
+    public Guid?  SubjectUserId      { get; set; }
+
     /// <summary>Project scope; null = system-wide.</summary>
     public Guid?  ProjectId          { get; set; }
 

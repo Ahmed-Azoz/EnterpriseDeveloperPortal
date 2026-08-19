@@ -31,3 +31,18 @@ public class NotFoundException : AppException
     public NotFoundException(string entityName, object key)
         : base($"Entity \"{entityName}\" with key ({key}) was not found.") { }
 }
+
+/// <summary>
+/// Thrown when a unique-constraint violation is detected while persisting a record
+/// (e.g. a race-condition duplicate caught by a database unique index).
+/// Allows Application-layer handlers to react to this scenario without taking a direct
+/// dependency on the underlying data-access technology (EF Core, Dapper, etc.).
+/// </summary>
+public class DuplicateException : AppException
+{
+    /// <summary>Initialises a new <see cref="DuplicateException"/> with a descriptive message.</summary>
+    public DuplicateException(string message) : base(message) { }
+
+    /// <summary>Initialises a new <see cref="DuplicateException"/> wrapping the underlying provider exception.</summary>
+    public DuplicateException(string message, Exception innerException) : base(message, innerException) { }
+}

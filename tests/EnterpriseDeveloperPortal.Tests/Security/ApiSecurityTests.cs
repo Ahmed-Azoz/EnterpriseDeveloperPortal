@@ -20,6 +20,7 @@ namespace EnterpriseDeveloperPortal.Tests.Security;
 /// endpoints, audit identity attribution, and consistent role-claim semantics with the
 /// Web project.
 /// </summary>
+[Collection(JwtEnvironmentTestCollection.Name)]
 public class ApiSecurityTests : IClassFixture<ApiTestWebAppFactory>
 {
     private readonly ApiTestWebAppFactory _factory;

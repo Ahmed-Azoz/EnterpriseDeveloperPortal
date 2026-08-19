@@ -2,130 +2,240 @@
 @{
     ViewData["Title"] = "API Explorer";
 }
-
 @section Breadcrumb {
     <li class="breadcrumb-item active">API Explorer</li>
 }
-
 <div class="page-header">
     <div>
-        <h5><i class="bi bi-braces text-ep-accent me-2"></i>API Explorer</h5>
-        <p>Load a Swagger/OpenAPI spec, select an operation, fill parameters, and execute live requests.</p>
+        <h5>
+            <i class="bi bi-braces text-ep-accent me-2"></i>
+            API Explorer
+        </h5>
+        <p>
+            Load a Swagger/OpenAPI spec, select an operation,
+            fill parameters, and execute live requests.
+        </p>
     </div>
 </div>
-
 <div class="row g-3">
-    <!-- Left panel: controls -->
+    <!-- =========================================================
+         Left panel: Controls
+         ========================================================= -->
     <div class="col-md-4 col-lg-3">
-
-        <!-- Project + URL -->
+        <!-- Project + Environment -->
         <div class="ep-card mb-3">
             <div class="ep-card-header">
                 <i class="bi bi-link-45deg text-ep-accent"></i>
                 <h6 class="ep-card-title">Endpoint</h6>
             </div>
             <div class="ep-card-body">
+                <!-- Project -->
                 <div class="mb-3">
-                    <label class="form-label" for="projectSelect">Project</label>
-                    <select id="projectSelect" class="form-select">
+                    <label class="form-label" for="projectSelect">
+                        Project
+                    </label>
+                    <select id="projectSelect" class="form-select" data-searchable="true">
                         <option value="">Select project</option>
                         @foreach (var p in Model.Projects)
                         {
-                            <option value="@p.Id">@p.Name</option>
+                            <option value="@p.Id">
+                                @p.Name
+                            </option>
                         }
                     </select>
                 </div>
+                <!-- Environment -->
                 <div class="mb-3">
-                    <label class="form-label" for="swaggerUrl">Swagger URL</label>
-                    <input id="swaggerUrl" class="form-control" placeholder="https://…/swagger/v1/swagger.json" />
+                    <label class="form-label" for="environmentSelect">
+                        Environment
+                    </label>
+                    <select id="environmentSelect"
+                            class="form-select"
+                            disabled
+                            data-searchable="true">
+                        <option value="">
+                            Select environment
+                        </option>
+                    </select>
                 </div>
-                <button id="loadSwagger" class="btn btn-ep-primary btn-sm w-100">
-                    <i class="bi bi-cloud-download me-1"></i>Load Spec
+                <!-- Load API -->
+                <button id="loadSwagger"
+                        class="btn btn-ep-primary btn-sm w-100"
+                        disabled>
+                    <i class="bi bi-cloud-download me-1"></i>
+                    Load API
                 </button>
             </div>
         </div>
-
-        <!-- Path / operation -->
-        <div class="ep-card mb-3" id="operationCard" style="display:none">
+        <!-- =====================================================
+             Path / Operation
+             ====================================================== -->
+        <div class="ep-card mb-3"
+             id="operationCard"
+             style="display:none">
             <div class="ep-card-header">
                 <i class="bi bi-diagram-3 text-ep-accent"></i>
-                <h6 class="ep-card-title">Operation</h6>
+                <h6 class="ep-card-title">
+                    Operation
+                </h6>
             </div>
             <div class="ep-card-body">
+                <!-- Path -->
                 <div class="mb-3">
-                    <label class="form-label" for="pathSelect">Path</label>
-                    <select id="pathSelect" class="form-select"></select>
+                    <label class="form-label"
+                           for="pathSelect">
+                        Path
+                    </label>
+                    <select id="pathSelect"
+                            class="form-select"
+                            data-searchable="true">
+                    </select>
                 </div>
-                <div>
-                    <label class="form-label" for="operationSelect">Method</label>
-                    <select id="operationSelect" class="form-select"></select>
+                <!-- Method -->
+                <div class="mb-3">
+                    <label class="form-label"
+                           for="operationSelect">
+                        Method
+                    </label>
+                    <select id="operationSelect"
+                            class="form-select">
+                    </select>
                 </div>
+                <!-- Summary / Description (read-only, derived from the OpenAPI operation) -->
+                <div id="operationSummary" class="small text-ep-muted mb-1" style="display:none"></div>
+                <div id="operationDescription" class="small text-ep-muted" style="display:none"></div>
             </div>
         </div>
-
-        <!-- Parameters -->
-        <div class="ep-card mb-3" id="paramsCard" style="display:none">
+        <!-- =====================================================
+             Parameters
+             ====================================================== -->
+        <div class="ep-card mb-3"
+             id="paramsCard"
+             style="display:none">
             <div class="ep-card-header">
                 <i class="bi bi-sliders text-ep-accent"></i>
-                <h6 class="ep-card-title">Parameters</h6>
+                <h6 class="ep-card-title">
+                    Parameters
+                </h6>
             </div>
-            <div class="ep-card-body" id="paramsForm">
+            <div class="ep-card-body"
+                 id="paramsForm">
                 <div class="ep-empty-state py-2">
-                    <p style="font-size:0.8rem">No parameters for this operation.</p>
+                    <p style="font-size:0.8rem">
+                        No parameters for this operation.
+                    </p>
                 </div>
             </div>
         </div>
-
-        <button id="execBtn" class="btn btn-ep-primary w-100" disabled>
-            <i class="bi bi-play-fill me-1"></i>Execute
+        <!-- Execute -->
+        <button id="execBtn"
+                class="btn btn-ep-primary w-100"
+                disabled>
+            <i class="bi bi-play-fill me-1"></i>
+            Execute
         </button>
     </div>
-
-    <!-- Right panel: results -->
+    <!-- =========================================================
+         Right panel: Response
+         ========================================================== -->
     <div class="col-md-8 col-lg-9">
         <div class="ep-card">
             <div class="ep-card-header">
                 <i class="bi bi-terminal text-ep-accent"></i>
-                <h6 class="ep-card-title">Response</h6>
-                <div class="ms-auto d-flex gap-2 align-items-center" id="responseMetaBar" style="display:none!important">
-                    <span class="ep-badge ep-badge-neutral" id="statusCodeBadge"></span>
-                    <span class="ep-badge ep-badge-neutral" id="execTimeBadge"></span>
+                <h6 class="ep-card-title">
+                    Response
+                </h6>
+                <div class="ms-auto d-flex gap-2 align-items-center"
+                     id="responseMetaBar"
+                     style="display:none!important">
+                    <span class="ep-badge ep-badge-neutral"
+                          id="statusCodeBadge">
+                    </span>
+                    <span class="ep-badge ep-badge-neutral"
+                          id="execTimeBadge">
+                    </span>
                 </div>
             </div>
             <div class="ep-card-body p-0">
-                <div id="responseEmpty" class="ep-empty-state py-5">
+                <!-- Empty state -->
+                <div id="responseEmpty"
+                     class="ep-empty-state py-5">
                     <i class="bi bi-terminal empty-icon"></i>
-                    <h6>No response yet</h6>
-                    <p>Load a spec, select an operation, and click Execute.</p>
+                    <h6>
+                        No response yet
+                    </h6>
+                    <p>
+                        Load a spec, select an operation,
+                        and click Execute.
+                    </p>
                 </div>
-
-                <div id="responseTabs" style="display:none">
-                    <ul class="nav nav-tabs px-3 pt-2" id="resultTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="tab-pretty" data-bs-toggle="tab" data-bs-target="#pane-pretty" role="tab">
-                                <i class="bi bi-code-slash me-1"></i>Pretty
+                <!-- Response tabs -->
+                <div id="responseTabs"
+                     style="display:none">
+                    <ul class="nav nav-tabs px-3 pt-2"
+                        id="resultTabs"
+                        role="tablist">
+                        <!-- Pretty -->
+                        <li class="nav-item"
+                            role="presentation">
+                            <button class="nav-link active"
+                                    id="tab-pretty"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#pane-pretty"
+                                    role="tab">
+                                <i class="bi bi-code-slash me-1"></i>
+                                Pretty
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="tab-raw" data-bs-toggle="tab" data-bs-target="#pane-raw" role="tab">
-                                <i class="bi bi-file-text me-1"></i>Raw
+                        <!-- Raw -->
+                        <li class="nav-item"
+                            role="presentation">
+                            <button class="nav-link"
+                                    id="tab-raw"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#pane-raw"
+                                    role="tab">
+                                <i class="bi bi-file-text me-1"></i>
+                                Raw
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="tab-headers" data-bs-toggle="tab" data-bs-target="#pane-headers" role="tab">
-                                <i class="bi bi-list-ul me-1"></i>Headers
+                        <!-- Headers -->
+                        <li class="nav-item"
+                            role="presentation">
+                            <button class="nav-link"
+                                    id="tab-headers"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#pane-headers"
+                                    role="tab">
+                                <i class="bi bi-list-ul me-1"></i>
+                                Headers
                             </button>
                         </li>
                     </ul>
                     <div class="tab-content p-3">
-                        <div class="tab-pane fade show active" id="pane-pretty" role="tabpanel">
-                            <pre id="prettyJson" class="font-mono text-ep-success mb-0" style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
+                        <!-- Pretty -->
+                        <div class="tab-pane fade show active"
+                             id="pane-pretty"
+                             role="tabpanel">
+                            <pre id="prettyJson"
+                                 class="font-mono text-ep-success mb-0"
+                                 style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
                         </div>
-                        <div class="tab-pane fade" id="pane-raw" role="tabpanel">
-                            <pre id="rawJson" class="font-mono mb-0" style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
+                        <!-- Raw -->
+                        <div class="tab-pane fade"
+                             id="pane-raw"
+                             role="tabpanel">
+                            <pre id="rawJson"
+                                 class="font-mono mb-0"
+                                 style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
                         </div>
-                        <div class="tab-pane fade" id="pane-headers" role="tabpanel">
-                            <pre id="respHeaders" class="font-mono mb-0" style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
+                        <!-- Headers -->
+                        <div class="tab-pane fade"
+                             id="pane-headers"
+                             role="tabpanel">
+                            <pre id="respHeaders"
+                                 class="font-mono mb-0"
+                                 style="white-space:pre-wrap;font-size:0.82rem;max-height:520px;overflow:auto"></pre>
                         </div>
                     </div>
                 </div>
@@ -133,135 +243,757 @@
         </div>
     </div>
 </div>
-
 @section Scripts {
 <script>
-document.getElementById('loadSwagger').addEventListener('click', async function () {
-    var url = document.getElementById('swaggerUrl').value.trim();
-    if (!url) { showToast('Enter a Swagger URL first.', 'warning'); return; }
-
-    this.disabled = true;
-    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
-
-    try {
-        var paths = await fetch('/ApiExplorer/GetControllers?url=' + encodeURIComponent(url), {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(r => r.json());
-
-        var sel = document.getElementById('pathSelect');
-        sel.innerHTML = paths.map(function (p) {
-            return '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>';
-        }).join('');
-
-        document.getElementById('operationCard').style.display = '';
-        document.getElementById('paramsCard').style.display = '';
-        sel.dispatchEvent(new Event('change'));
-        showToast('Spec loaded — ' + paths.length + ' path(s).', 'success');
-    } catch (err) {
-        showToast(err.message || 'Failed to load spec.', 'danger');
-    } finally {
-        this.disabled = false;
-        this.innerHTML = '<i class="bi bi-cloud-download me-1"></i>Load Spec';
+    // ============================================================
+    // State
+    // ============================================================
+    let selectedEnvironmentId = null;
+    let swaggerLoaded = false;
+    // All operations returned by Swagger.
+    // We keep them in memory so we don't call GetEnvironmentSwagger
+    // again every time the user changes the Path.
+    let swaggerOperations = [];
+    // ============================================================
+    // DOM Elements
+    // ============================================================
+    const projectSelect =
+        document.getElementById('projectSelect');
+    const environmentSelect =
+        document.getElementById('environmentSelect');
+    const loadSwaggerBtn =
+        document.getElementById('loadSwagger');
+    const operationCard =
+        document.getElementById('operationCard');
+    const paramsCard =
+        document.getElementById('paramsCard');
+    const pathSelect =
+        document.getElementById('pathSelect');
+    const operationSelect =
+        document.getElementById('operationSelect');
+    const paramsForm =
+        document.getElementById('paramsForm');
+    const execBtn =
+        document.getElementById('execBtn');
+    const operationSummary =
+        document.getElementById('operationSummary');
+    const operationDescription =
+        document.getElementById('operationDescription');
+    // ============================================================
+    // Searchable dropdowns (Project / Environment / Path)
+    // ============================================================
+    if (typeof enhanceSearchableSelect === 'function') {
+        enhanceSearchableSelect(projectSelect);
+        enhanceSearchableSelect(environmentSelect);
+        enhanceSearchableSelect(pathSelect);
     }
-});
-
-document.getElementById('pathSelect').addEventListener('change', async function () {
-    var url  = document.getElementById('swaggerUrl').value;
-    var path = this.value;
-    try {
-        var ops = await fetch('/ApiExplorer/GetOperations?url=' + encodeURIComponent(url) + '&path=' + encodeURIComponent(path), {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(r => r.json());
-
-        var sel = document.getElementById('operationSelect');
-        sel.innerHTML = ops.map(function (op) {
-            return '<option value="' + escapeHtml(op.operationId) + '" data-raw="' + escapeHtml(JSON.stringify(op)) + '">' +
-                (op.method || '') + ' ' + (op.summary || op.operationId) + '</option>';
-        }).join('');
-        sel.dispatchEvent(new Event('change'));
-    } catch (err) { showToast(err.message, 'danger'); }
-});
-
-document.getElementById('operationSelect').addEventListener('change', function () {
-    var opt = this.options[this.selectedIndex];
-    if (!opt) return;
-    var raw;
-    try { raw = JSON.parse(opt.dataset.raw || '{}'); } catch (e) { raw = {}; }
-    var params = raw.parameters || [];
-    var container = document.getElementById('paramsForm');
-    if (params.length === 0) {
-        container.innerHTML = '<div class="ep-empty-state py-2"><p style="font-size:0.8rem">No parameters.</p></div>';
-        document.getElementById('execBtn').disabled = false;
-        return;
+    // ============================================================
+    // Project Changed
+    // ============================================================
+    projectSelect.addEventListener(
+        'change',
+        async function () {
+            const projectId =
+                this.value;
+            resetExplorer();
+            environmentSelect.innerHTML =
+                '<option value="">Loading environments...</option>';
+            environmentSelect.disabled = true;
+            loadSwaggerBtn.disabled = true;
+            if (!projectId) {
+                environmentSelect.innerHTML =
+                    '<option value="">Select environment</option>';
+                return;
+            }
+            try {
+                const response =
+                    await fetch(
+                        '/ApiExplorer/GetApiEnvironments?projectId=' +
+                        encodeURIComponent(projectId),
+                        {
+                            headers: {
+                                'X-Requested-With':
+                                    'XMLHttpRequest'
+                            }
+                        }
+                    );
+                if (!response.ok) {
+                    throw new Error(
+                        'Failed to load environments.'
+                    );
+                }
+                const environments =
+                    await response.json();
+                environmentSelect.innerHTML =
+                    '<option value="">Select environment</option>';
+                environments.forEach(
+                    function (environment) {
+                        const option =
+                            document.createElement('option');
+                        option.value =
+                            environment.id;
+                        option.textContent =
+                            environment.name +
+                            (
+                                environment.type
+                                    ? ' (' +
+                                      environment.type +
+                                      ')'
+                                    : ''
+                            );
+                        environmentSelect.appendChild(
+                            option
+                        );
+                    }
+                );
+                environmentSelect.disabled =
+                    environments.length === 0;
+                if (environments.length === 0) {
+                    showToast(
+                        'No API Explorer environments are configured for this project.',
+                        'warning'
+                    );
+                }
+            }
+            catch (error) {
+                environmentSelect.innerHTML =
+                    '<option value="">Failed to load environments</option>';
+                showToast(
+                    error.message ||
+                    'Failed to load environments.',
+                    'danger'
+                );
+            }
+        }
+    );
+    // ============================================================
+    // Environment Changed
+    // ============================================================
+    environmentSelect.addEventListener(
+        'change',
+        function () {
+            selectedEnvironmentId =
+                this.value || null;
+            resetExplorer();
+            // resetExplorer sets selectedEnvironmentId
+            // from the current select value.
+            loadSwaggerBtn.disabled =
+                !selectedEnvironmentId;
+        }
+    );
+    // ============================================================
+    // Load API
+    // ============================================================
+    loadSwaggerBtn.addEventListener(
+        'click',
+        async function () {
+            if (!selectedEnvironmentId) {
+                showToast(
+                    'Select an environment first.',
+                    'warning'
+                );
+                return;
+            }
+            this.disabled = true;
+            this.innerHTML =
+                '<span class="spinner-border spinner-border-sm me-1"></span>' +
+                'Loading…';
+            try {
+                const response =
+                    await fetch(
+                        '/ApiExplorer/GetEnvironmentSwagger?environmentId=' +
+                        encodeURIComponent(
+                            selectedEnvironmentId
+                        ),
+                        {
+                            headers: {
+                                'X-Requested-With':
+                                    'XMLHttpRequest'
+                            }
+                        }
+                    );
+                const data =
+                    await response.json();
+                if (!response.ok) {
+                    throw new Error(
+                        data.error ||
+                        'Failed to load API specification.'
+                    );
+                }
+                // Store operations in memory.
+                swaggerOperations =
+                    data.operations || [];
+                // Render paths and operations.
+                renderSwagger(data);
+                swaggerLoaded = true;
+                showToast(
+                    'API loaded successfully — ' +
+                    swaggerOperations.length +
+                    ' operation(s).',
+                    'success'
+                );
+            }
+            catch (error) {
+                swaggerLoaded = false;
+                swaggerOperations = [];
+                showToast(
+                    error.message ||
+                    'Failed to load API.',
+                    'danger'
+                );
+            }
+            finally {
+                this.disabled =
+                    !selectedEnvironmentId;
+                this.innerHTML =
+                    '<i class="bi bi-cloud-download me-1"></i>' +
+                    'Load API';
+            }
+        }
+    );
+    // ============================================================
+    // Render Swagger
+    // ============================================================
+    function renderSwagger(data) {
+        const operations =
+            data.operations || [];
+        // Keep the operations available globally.
+        // This prevents another HTTP request when Path changes.
+        swaggerOperations =
+            operations;
+        const paths = [
+            ...new Set(
+                operations.map(
+                    operation =>
+                        operation.path
+                )
+            )
+        ];
+        pathSelect.innerHTML = '';
+        paths.forEach(
+            function (path) {
+                const option =
+                    document.createElement('option');
+                option.value =
+                    path;
+                option.textContent =
+                    path;
+                pathSelect.appendChild(
+                    option
+                );
+            }
+        );
+        operationCard.style.display =
+            paths.length > 0
+                ? ''
+                : 'none';
+        paramsCard.style.display =
+            paths.length > 0
+                ? ''
+                : 'none';
+        if (paths.length === 0) {
+            execBtn.disabled = true;
+            showToast(
+                'No API operations were discovered.',
+                'warning'
+            );
+            return;
+        }
+        // Automatically load operations
+        // for the first path.
+        pathSelect.dispatchEvent(
+            new Event('change')
+        );
     }
-    container.innerHTML = params.map(function (p) {
-        return '<div class="mb-2">' +
-            '<label class="form-label" for="p_' + escapeHtml(p.name) + '">' +
-            escapeHtml(p.name) + (p.required ? ' <span class="text-ep-danger">*</span>' : '') +
-            '</label>' +
-            '<input class="form-control form-control-sm" id="p_' + escapeHtml(p.name) + '" name="' + escapeHtml(p.name) + '"' +
-            ' placeholder="' + escapeHtml(p.description || p.name) + '"' +
-            (p.required ? ' required' : '') + ' />' +
-            '</div>';
-    }).join('');
-    document.getElementById('execBtn').disabled = false;
-});
-
-document.getElementById('execBtn').addEventListener('click', async function () {
-    var url   = document.getElementById('swaggerUrl').value;
-    var path  = document.getElementById('pathSelect').value;
-    var opSel = document.getElementById('operationSelect');
-    var opId  = opSel.value;
-    var raw;
-    try { raw = JSON.parse(opSel.options[opSel.selectedIndex].dataset.raw || '{}'); } catch (e) { raw = {}; }
-
-    var params = {};
-    (raw.parameters || []).forEach(function (p) {
-        var el = document.getElementById('p_' + p.name);
-        if (el) params[p.name] = el.value;
-    });
-
-    this.disabled = true;
-    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Executing…';
-
-    var t0 = performance.now();
-    try {
-        var resp = await fetch('/ApiExplorer/Execute', {
-            method:  'POST',
-            headers: {
-                'Content-Type':    'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-XSRF-TOKEN':    document.querySelector('meta[name="xsrf-token"]')?.getAttribute('content') || ''
-            },
-            body: JSON.stringify({ SwaggerUrl: url, Path: path, OperationId: opId, QueryParameters: params })
-        });
-        var ms  = Math.round(performance.now() - t0);
-        var js  = await resp.json();
-        var rawStr = js.raw || JSON.stringify(js);
-
-        document.getElementById('responseEmpty').style.display = 'none';
-        document.getElementById('responseTabs').style.display = 'block';
-
+    // ============================================================
+    // Path Changed
+    // ============================================================
+    pathSelect.addEventListener(
+        'change',
+        function () {
+            const path =
+                this.value;
+            if (!path) {
+                operationSelect.innerHTML =
+                    '';
+                paramsCard.style.display =
+                    'none';
+                execBtn.disabled =
+                    true;
+                return;
+            }
+            // IMPORTANT:
+            // Do NOT call GetEnvironmentSwagger again.
+            // We already have all operations in memory.
+            const operations =
+                swaggerOperations.filter(
+                    function (operation) {
+                        return operation.path === path;
+                    }
+                );
+            operationSelect.innerHTML =
+                '';
+            operations.forEach(
+                function (operation) {
+                    const option =
+                        document.createElement('option');
+                    option.value =
+                        operation.operationId;
+                    // Method dropdown must show ONLY the HTTP method (e.g. "GET"),
+                    // never the summary/description text.
+                    option.textContent =
+                        operation.method;
+                    option.dataset.operation =
+                        JSON.stringify(
+                            operation
+                        );
+                    operationSelect.appendChild(
+                        option
+                    );
+                }
+            );
+            paramsCard.style.display =
+                operations.length > 0
+                    ? ''
+                    : 'none';
+            if (operations.length === 0) {
+                execBtn.disabled =
+                    true;
+                return;
+            }
+            // Automatically select first operation.
+            operationSelect.dispatchEvent(
+                new Event('change')
+            );
+        }
+    );
+    // ============================================================
+    // Operation Changed
+    // ============================================================
+    operationSelect.addEventListener(
+        'change',
+        function () {
+            const selectedOption =
+                this.options[
+                    this.selectedIndex
+                ];
+            if (!selectedOption) {
+                execBtn.disabled =
+                    true;
+                return;
+            }
+            let operation;
+            try {
+                operation =
+                    JSON.parse(
+                        selectedOption.dataset.operation ||
+                        '{}'
+                    );
+            }
+            catch {
+                operation = {};
+            }
+            // Summary / Description are shown separately from the Method dropdown.
+            if (operation.summary) {
+                operationSummary.textContent = operation.summary;
+                operationSummary.style.display = '';
+            } else {
+                operationSummary.textContent = '';
+                operationSummary.style.display = 'none';
+            }
+            if (operation.description) {
+                operationDescription.textContent = operation.description;
+                operationDescription.style.display = '';
+            } else {
+                operationDescription.textContent = '';
+                operationDescription.style.display = 'none';
+            }
+            renderParameters(
+                operation.parameters || []
+            );
+        }
+    );
+    // ============================================================
+    // Render Parameters
+    // ============================================================
+    function renderParameters(parameters) {
+        if (!parameters.length) {
+            paramsForm.innerHTML =
+                '<div class="ep-empty-state py-2">' +
+                '<p style="font-size:0.8rem">' +
+                'No parameters for this operation.' +
+                '</p>' +
+                '</div>';
+            execBtn.disabled =
+                !selectedEnvironmentId ||
+                !swaggerLoaded;
+            return;
+        }
+        paramsForm.innerHTML =
+            '';
+        parameters.forEach(
+            function (parameter) {
+                const wrapper =
+                    document.createElement('div');
+                wrapper.className =
+                    'mb-2';
+                const label =
+                    document.createElement('label');
+                label.className =
+                    'form-label';
+                label.htmlFor =
+                    'p_' +
+                    parameter.name;
+                label.textContent =
+                    parameter.name +
+                    (
+                        parameter.required
+                            ? ' *'
+                            : ''
+                    );
+                const enumValues =
+                    parameter.enumValues;
+                let input;
+                if (Array.isArray(enumValues) && enumValues.length > 0) {
+                    // Enum-constrained parameter (e.g. status: available|pending|sold)
+                    // must be rendered as a dropdown, not a free-text input.
+                    input =
+                        document.createElement('select');
+                    input.className =
+                        'form-select form-select-sm';
+                    if (!parameter.required) {
+                        const emptyOption =
+                            document.createElement('option');
+                        emptyOption.value = '';
+                        emptyOption.textContent = '-- Select ' + parameter.name + ' --';
+                        input.appendChild(emptyOption);
+                    }
+                    enumValues.forEach(function (value) {
+                        const opt =
+                            document.createElement('option');
+                        opt.value = value;
+                        opt.textContent = value;
+                        input.appendChild(opt);
+                    });
+                } else {
+                    input =
+                        document.createElement('input');
+                    input.className =
+                        'form-control form-control-sm';
+                    input.placeholder =
+                        parameter.description ||
+                        parameter.name;
+                }
+                input.id =
+                    'p_' +
+                    parameter.name;
+                input.name =
+                    parameter.name;
+                if (parameter.required) {
+                    input.required =
+                        true;
+                }
+                wrapper.appendChild(
+                    label
+                );
+                wrapper.appendChild(
+                    input
+                );
+                paramsForm.appendChild(
+                    wrapper
+                );
+            }
+        );
+        execBtn.disabled =
+            !selectedEnvironmentId ||
+            !swaggerLoaded;
+    }
+    // ============================================================
+    // Execute
+    // ============================================================
+    execBtn.addEventListener(
+        'click',
+        async function () {
+            if (!selectedEnvironmentId) {
+                showToast(
+                    'Select an environment first.',
+                    'warning'
+                );
+                return;
+            }
+            const path =
+                pathSelect.value;
+            const operationId =
+                operationSelect.value;
+            const selectedOption =
+                operationSelect.options[
+                    operationSelect.selectedIndex
+                ];
+            if (!selectedOption) {
+                showToast(
+                    'Select an API operation first.',
+                    'warning'
+                );
+                return;
+            }
+            let operation = {};
+            try {
+                operation =
+                    JSON.parse(
+                        selectedOption.dataset.operation ||
+                        '{}'
+                    );
+            }
+            catch {
+                operation = {};
+            }
+            const queryParameters = {};
+            (operation.parameters || [])
+                .forEach(
+                    function (parameter) {
+                        const element =
+                            document.getElementById(
+                                'p_' +
+                                parameter.name
+                            );
+                        if (element) {
+                            queryParameters[
+                                parameter.name
+                            ] =
+                                element.value ||
+                                null;
+                        }
+                    }
+                );
+            this.disabled =
+                true;
+            this.innerHTML =
+                '<span class="spinner-border spinner-border-sm me-1"></span>' +
+                'Executing…';
+            const t0 =
+                performance.now();
+            try {
+                const response =
+                    await fetch(
+                        '/ApiExplorer/ExecuteFromEnvironment',
+                        {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type':
+                                    'application/json',
+                                'X-Requested-With':
+                                    'XMLHttpRequest',
+                                'X-XSRF-TOKEN':
+                                    document
+                                        .querySelector(
+                                            'meta[name="xsrf-token"]'
+                                        )
+                                        ?.getAttribute(
+                                            'content'
+                                        ) || ''
+                            },
+                            body:
+                                JSON.stringify(
+                                    {
+                                        EnvironmentId:
+                                            selectedEnvironmentId,
+                                        Path:
+                                            path,
+                                        OperationId:
+                                            operationId,
+                                        QueryParameters:
+                                            queryParameters
+                                    }
+                                )
+                        }
+                    );
+                const ms =
+                    Math.round(
+                        performance.now() -
+                        t0
+                    );
+                const data =
+                    await response.json();
+                if (!response.ok) {
+                    throw new Error(
+                        data.error ||
+                        'API execution failed.'
+                    );
+                }
+                const raw =
+                    data.raw || '';
+                showResponse(
+                    data,
+                    raw,
+                    response,
+                    ms
+                );
+                showToast(
+                    'Response ' +
+                    data.statusCode +
+                    ' in ' +
+                    ms +
+                    'ms.',
+                    data.isSuccess
+                        ? 'success'
+                        : 'warning'
+                );
+            }
+            catch (error) {
+                showToast(
+                    error.message ||
+                    'API execution failed.',
+                    'danger'
+                );
+            }
+            finally {
+                this.disabled =
+                    false;
+                this.innerHTML =
+                    '<i class="bi bi-play-fill me-1"></i>' +
+                    'Execute';
+            }
+        }
+    );
+    // ============================================================
+    // Show Response
+    // ============================================================
+    function showResponse(
+        data,
+        raw,
+        response,
+        ms
+    ) {
+        document.getElementById(
+            'responseEmpty'
+        ).style.display =
+            'none';
+        document.getElementById(
+            'responseTabs'
+        ).style.display =
+            'block';
+        // Pretty JSON
         try {
-            document.getElementById('prettyJson').textContent = JSON.stringify(JSON.parse(rawStr), null, 2);
-        } catch (e) { document.getElementById('prettyJson').textContent = rawStr; }
-        document.getElementById('rawJson').textContent = rawStr;
-        document.getElementById('respHeaders').textContent = JSON.stringify(Object.fromEntries(resp.headers.entries()), null, 2);
-
-        var bar = document.getElementById('responseMetaBar');
-        bar.style.display = '';
-        document.getElementById('statusCodeBadge').textContent = resp.status;
-        document.getElementById('statusCodeBadge').className = 'ep-badge ' + (resp.ok ? 'ep-badge-success' : 'ep-badge-danger');
-        document.getElementById('execTimeBadge').textContent = ms + 'ms';
-
-        showToast('Response ' + resp.status + ' in ' + ms + 'ms.', resp.ok ? 'success' : 'warning');
-        bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-pretty')).show();
-    } catch (err) {
-        showToast(err.message, 'danger');
-    } finally {
-        this.disabled = false;
-        this.innerHTML = '<i class="bi bi-play-fill me-1"></i>Execute';
+            document.getElementById(
+                'prettyJson'
+            ).textContent =
+                JSON.stringify(
+                    JSON.parse(raw),
+                    null,
+                    2
+                );
+        }
+        catch {
+            document.getElementById(
+                'prettyJson'
+            ).textContent =
+                raw;
+        }
+        // Raw
+        document.getElementById(
+            'rawJson'
+        ).textContent =
+            raw;
+        // Headers
+        document.getElementById(
+            'respHeaders'
+        ).textContent =
+            JSON.stringify(
+                Object.fromEntries(
+                    response.headers.entries()
+                ),
+                null,
+                2
+            );
+        // Response metadata
+        const bar =
+            document.getElementById(
+                'responseMetaBar'
+            );
+        bar.style.display =
+            '';
+        // Status code
+        const statusBadge =
+            document.getElementById(
+                'statusCodeBadge'
+            );
+        statusBadge.textContent =
+            data.statusCode;
+        statusBadge.className =
+            'ep-badge ' +
+            (
+                data.isSuccess
+                    ? 'ep-badge-success'
+                    : 'ep-badge-danger'
+            );
+        // Execution time
+        document.getElementById(
+            'execTimeBadge'
+        ).textContent =
+            ms +
+            'ms';
+        // Show Pretty tab
+        bootstrap.Tab
+            .getOrCreateInstance(
+                document.getElementById(
+                    'tab-pretty'
+                )
+            )
+            .show();
     }
-});
+    // ============================================================
+    // Reset Explorer
+    // ============================================================
+    function resetExplorer() {
+        swaggerLoaded =
+            false;
+        swaggerOperations =
+            [];
+        selectedEnvironmentId =
+            environmentSelect.value ||
+            null;
+        operationCard.style.display =
+            'none';
+        paramsCard.style.display =
+            'none';
+        pathSelect.innerHTML =
+            '';
+        operationSelect.innerHTML =
+            '';
+        paramsForm.innerHTML =
+            '<div class="ep-empty-state py-2">' +
+            '<p style="font-size:0.8rem">' +
+            'Select an API operation.' +
+            '</p>' +
+            '</div>';
+        execBtn.disabled =
+            true;
+        // Reset response
+        document.getElementById(
+            'responseEmpty'
+        ).style.display =
+            '';
+        document.getElementById(
+            'responseTabs'
+        ).style.display =
+            'none';
+        document.getElementById(
+            'responseMetaBar'
+        ).style.display =
+            'none';
+        // Clear response content
+        document.getElementById(
+            'prettyJson'
+        ).textContent =
+            '';
+        document.getElementById(
+            'rawJson'
+        ).textContent =
+            '';
+        document.getElementById(
+            'respHeaders'
+        ).textContent =
+            '';
+    }
 </script>
 }

@@ -10,10 +10,10 @@ public class RoleRepository : GenericRepository<PersistenceRole, Guid>, Applicat
     public RoleRepository(ApplicationDbContext context) : base(context) { }
 
     private static DomainRole MapToDomain(PersistenceRole r)
-        => new DomainRole { Id = r.Id, Name = r.Name, Description = r.Description };
+        => new DomainRole { Id = r.Id, ProjectId = r.ProjectId, Name = r.Name, Description = r.Description };
 
     private static PersistenceRole MapToPersistence(DomainRole d)
-        => new PersistenceRole { Id = d.Id == default ? Guid.NewGuid() : d.Id, Name = d.Name, Description = d.Description };
+        => new PersistenceRole { Id = d.Id == default ? Guid.NewGuid() : d.Id, ProjectId = d.ProjectId, Name = d.Name, Description = d.Description };
 
     /// <summary>
     /// Tracked lookup — for use by command (write) handlers.
@@ -51,6 +51,7 @@ public class RoleRepository : GenericRepository<PersistenceRole, Guid>, Applicat
     {
         var existing = await _dbSet.FindAsync(new object[] { role.Id }, cancellationToken);
         if (existing == null) return;
+        existing.ProjectId = role.ProjectId;
         existing.Name = role.Name;
         existing.Description = role.Description;
         base.Update(existing);
@@ -62,5 +63,21 @@ public class RoleRepository : GenericRepository<PersistenceRole, Guid>, Applicat
         if (existing == null) return;
         existing.IsDeleted = true;
         base.Update(existing);
+    }
+
+    /// <summary>
+    /// Returns whether a non-deleted role with the given name already exists within the given
+    /// project scope (both scoped-to-project and legacy global roles are compared within their
+    /// own scope: <c>null</c> ProjectId only collides with other <c>null</c>-ProjectId roles).
+    /// </summary>
+    public async Task<bool> ExistsDuplicateNameAsync(Guid? projectId, string name, Guid? excludeId, CancellationToken cancellationToken = default)
+    {
+        var query = _dbSet.AsNoTracking()
+            .Where(r => !r.IsDeleted && r.ProjectId == projectId && r.Name == name);
+
+        if (excludeId.HasValue)
+            query = query.Where(r => r.Id != excludeId.Value);
+
+        return await query.AnyAsync(cancellationToken);
     }
 }

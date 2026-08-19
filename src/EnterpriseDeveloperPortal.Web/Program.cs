@@ -148,6 +148,13 @@ try
         options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
     });
 
+    // Ensures unauthenticated browser page requests (e.g. GET /permissions, GET /projects)
+    // are redirected to /Account/Login instead of receiving a bare 401 — see
+    // BrowserRedirectAuthorizationMiddlewareResultHandler for the full rationale. API/Ajax
+    // callers and authenticated-but-forbidden (AdminOnly) requests are unaffected.
+    builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler,
+        EnterpriseDeveloperPortal.Web.Services.BrowserRedirectAuthorizationMiddlewareResultHandler>();
+
     var app = builder.Build();
 
     // ── Identity seeding ──────────────────────────────────────────────────────
@@ -175,6 +182,31 @@ try
                         .GetRequiredService<ILogger<Program>>();
                     logger.LogError(ex,
                         "Unhandled exception for request {TraceId}", traceId);
+                }
+
+                // AJAX/JSON API endpoints (e.g. the API Explorer's fetch() calls) must never
+                // receive an HTML redirect on unhandled exception - the client expects JSON
+                // and a redirect response breaks response.json() parsing client-side, which
+                // then surfaces as an unrelated/generic client-side error. Detect these
+                // requests (XHR marker header or an Accept header that prefers JSON) and
+                // return a JSON error body with the correlation ID instead of redirecting.
+                var isAjaxOrJsonRequest =
+                    string.Equals(context.Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
+                    (context.Request.Headers.Accept.Count > 0 &&
+                     context.Request.Headers.Accept.Any(a => a is not null &&
+                         a.Contains("application/json", StringComparison.OrdinalIgnoreCase) &&
+                         !a.Contains("text/html", StringComparison.OrdinalIgnoreCase)));
+
+                if (isAjaxOrJsonRequest)
+                {
+                    context.Response.StatusCode  = StatusCodes.Status500InternalServerError;
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        error   = "An unexpected error occurred while processing your request.",
+                        traceId,
+                    });
+                    return;
                 }
 
                 context.Response.Redirect(
@@ -221,6 +253,23 @@ try
     app.MapControllerRoute(
         name:    "default",
         pattern: "{controller=Home}/{action=Index}/{id?}");
+
+    // ── Health endpoints ─────────────────────────────────────────────────────────
+    // Liveness: only confirms the process itself is up and responding — no health
+    // check (e.g. a database probe) runs, so a downstream outage never fails liveness
+    // and triggers an unnecessary container/process restart.
+    app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = _ => false
+    });
+
+    // Readiness: runs every check tagged "ready" (currently the database probes).
+    // If any required dependency is unavailable, the endpoint reports non-2xx so
+    // load balancers/orchestrators stop routing traffic to this instance.
+    app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready")
+    });
 
     app.Run();
 }

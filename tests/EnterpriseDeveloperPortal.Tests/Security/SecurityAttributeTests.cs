@@ -59,9 +59,17 @@ public class SecurityAttributeTests
         "RoleSave", "DeleteRole"
     };
 
-    [Fact(DisplayName = "ExplorerController.Execute does not bypass antiforgery")]
-    public void ExplorerController_Execute_DoesNotBypassAntiforgery()
-        => AssertNoIgnoreAntiforgery<ExplorerController>("Execute");
+    [Theory(DisplayName = "ExplorerController SQL mutation/execution actions do not bypass antiforgery")]
+    [MemberData(nameof(ExplorerMutations))]
+    public void ExplorerController_Mutations_DoNotBypassAntiforgery(string methodName)
+    {
+        AssertNoIgnoreAntiforgery<ExplorerController>(methodName);
+    }
+
+    public static TheoryData<string> ExplorerMutations() => new()
+    {
+        "SqlSelect", "SqlUpdate", "SqlDelete"
+    };
 
     [Fact(DisplayName = "ApiExplorerController.Execute does not bypass antiforgery")]
     public void ApiExplorerController_Execute_DoesNotBypassAntiforgery()

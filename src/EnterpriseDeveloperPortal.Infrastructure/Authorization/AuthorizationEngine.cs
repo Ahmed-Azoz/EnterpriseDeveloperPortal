@@ -39,11 +39,33 @@ public sealed class AuthorizationEngine : IAuthorizationEngine
             if (request.UserId is null)
                 return AuthorizationResult.Deny("User is not authenticated.");
 
-            // ── 1. Gather candidate permissions ───────────────────────────────
+            // ── Administrator override ──────────────────────────────────────
+            // The single authenticated user literally named "admin" (server-side identity,
+            // never client-supplied) has unrestricted access to every project, environment,
+            // resource, table action, and API method — bypassing all permission evaluation
+            // below. This is intentionally the ONLY special case; every other user (including
+            // any Admin-role or admin-like-named account) continues through the existing
+            // deterministic permission evaluation unchanged.
+            if (string.Equals(request.UserName, "admin", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogDebug(
+                    "AuthorizationEngine: administrator override granted for user={User}, op={Op}, " +
+                    "resource={Type}:{Name}.", request.UserName, request.Operation, request.ResourceType, request.ResourceName);
+                return AuthorizationResult.Allow("Administrator override — unrestricted access.");
+            }
 
-            var candidates = new List<PermissionRecord>();
+            // ── 1. Gather candidate permissions ─────────────────────────────
 
-            // 1a. Via role membership
+            // Tier classification (deterministic precedence model):
+            //   DIRECT USER — permission is scoped to this specific user, bypassing role
+            //                 membership entirely: 1b (PermissionAssignmentRecord) and
+            //                 1c (PermissionRecord.SubjectUserId).
+            //   ROLE        — permission is reached only via role membership: 1a (Identity
+            //                 role claims) and 1d (project-scoped UserRoleRecord).
+            var directCandidates = new List<PermissionRecord>();
+            var roleCandidates   = new List<PermissionRecord>();
+
+            // 1a. Via role membership — ROLE tier
             if (request.IdentityRoles.Count > 0)
             {
                 var roleIds = await _db.Roles
@@ -61,11 +83,11 @@ public sealed class AuthorizationEngine : IAuthorizationEngine
                         .Select(rp => rp.Permission!)
                         .ToListAsync(cancellationToken);
 
-                    candidates.AddRange(viaRoles.Where(p => p is not null));
+                    roleCandidates.AddRange(viaRoles.Where(p => p is not null));
                 }
             }
 
-            // 1b. Via direct user assignments
+            // 1b. Via direct user assignments (legacy: cfg.PermissionAssignments join table) — DIRECT tier
             var userIdGuid = request.UserId.Value;
             var direct = await _db.Set<PermissionAssignmentRecord>()
                 .AsNoTracking()
@@ -74,10 +96,48 @@ public sealed class AuthorizationEngine : IAuthorizationEngine
                 .Select(pa => pa.Permission!)
                 .ToListAsync(cancellationToken);
 
-            candidates.AddRange(direct.Where(p => p is not null));
+            directCandidates.AddRange(direct.Where(p => p is not null));
 
-            // Deduplicate by Id (a user may get the same permission via role AND direct)
-            var unique = candidates
+            // 1c. Via direct User + Project + Table + Action permissions — DIRECT tier
+            // (PermissionRecord.SubjectUserId set directly on the permission row).
+            var directOwned = await _db.Set<PermissionRecord>()
+                .AsNoTracking()
+                .Include(p => p.Resource)
+                .Where(p => p.SubjectUserId == userIdGuid)
+                .ToListAsync(cancellationToken);
+
+            directCandidates.AddRange(directOwned.Where(p => p is not null));
+
+            // 1d. Via project-scoped role membership (cfg.UserRoles -> cfg.RolePermissions -> cfg.Permissions) — ROLE tier.
+            // This is independent of the Identity role claims used in step 1a, and is what allows
+            // the same user to hold different project-scoped roles across different projects.
+            var assignedRoleIds = await _db.Set<UserRoleRecord>()
+                .AsNoTracking()
+                .Where(ur => ur.UserId == userIdGuid)
+                .Select(ur => ur.RoleId)
+                .ToListAsync(cancellationToken);
+
+            if (assignedRoleIds.Count > 0)
+            {
+                var viaUserRoles = await _db.Set<RolePermissionRecord>()
+                    .AsNoTracking()
+                    .Include(rp => rp.Permission!.Resource)
+                    .Where(rp => assignedRoleIds.Contains(rp.RoleId))
+                    .Select(rp => rp.Permission!)
+                    .ToListAsync(cancellationToken);
+
+                roleCandidates.AddRange(viaUserRoles.Where(p => p is not null));
+            }
+
+            // Deduplicate by Id within each tier (a user may reach the same permission via
+            // multiple role paths, e.g. Identity role claim AND project-scoped UserRole).
+            var uniqueDirect = directCandidates
+                .Where(p => p is not null)
+                .GroupBy(p => p.Id)
+                .Select(g => g.First())
+                .ToList();
+
+            var uniqueRole = roleCandidates
                 .Where(p => p is not null)
                 .GroupBy(p => p.Id)
                 .Select(g => g.First())
@@ -85,9 +145,10 @@ public sealed class AuthorizationEngine : IAuthorizationEngine
 
             // ── 2. Filter to matching permissions ─────────────────────────────
 
-            var matching = unique.Where(p => Matches(p, request)).ToList();
+            var matchingDirect = uniqueDirect.Where(p => Matches(p, request)).ToList();
+            var matchingRole   = uniqueRole.Where(p => Matches(p, request)).ToList();
 
-            if (matching.Count == 0)
+            if (matchingDirect.Count == 0 && matchingRole.Count == 0)
             {
                 _logger.LogDebug(
                     "AuthorizationEngine: no matching permission for user={User}, op={Op}, " +
@@ -96,47 +157,82 @@ public sealed class AuthorizationEngine : IAuthorizationEngine
                     $"No permission found for {request.Operation} on {request.ResourceType}:{request.ResourceName}.");
             }
 
-            // ── 3. Resolve Allow / Deny by priority ───────────────────────────
+            // Deterministic source-tier precedence:
+            //   Tier 1: Direct User Deny   (highest Priority wins ties within tier)
+            //   Tier 2: Direct User Allow  (highest Priority wins ties within tier)
+            //   Tier 3: Role Deny          (highest Priority wins ties within tier)
+            //   Tier 4: Role Allow         (highest Priority wins ties within tier)
+            //   Tier 5: Default Deny
+            // The source tier ALWAYS takes precedence over the numeric Priority field;
+            // Priority only breaks ties between permissions in the SAME tier. A Role
+            // permission must never override a matching Direct User permission.
 
-            // Group by effect; within each group pick the highest priority
-            var bestDeny  = matching
+            var directDeny = matchingDirect
                 .Where(p => p.Effect == (int)PermissionEffect.Deny)
                 .OrderByDescending(p => p.Priority)
                 .FirstOrDefault();
 
-            var bestAllow = matching
+            if (directDeny is not null)
+            {
+                _logger.LogInformation(
+                    "AuthorizationEngine: DENIED (Direct User Deny) - user={User}, op={Op}, resource={R}, permission={P} (priority={Pr}).",
+                    request.UserId, request.Operation,
+                    $"{request.ResourceType}:{request.ResourceName}",
+                    directDeny.Id, directDeny.Priority);
+
+                return AuthorizationResult.Deny(
+                    $"Access explicitly denied by direct user permission {directDeny.Id} (priority {directDeny.Priority}).");
+            }
+
+            var directAllow = matchingDirect
                 .Where(p => p.Effect == (int)PermissionEffect.Allow)
                 .OrderByDescending(p => p.Priority)
                 .FirstOrDefault();
 
-            // Deny wins at equal or higher priority
-            if (bestDeny is not null)
-            {
-                if (bestAllow is null || bestDeny.Priority >= bestAllow.Priority)
-                {
-                    _logger.LogInformation(
-                        "AuthorizationEngine: DENIED — user={User}, op={Op}, resource={R}, " +
-                        "permission={P} (priority={Pr}).",
-                        request.UserId, request.Operation,
-                        $"{request.ResourceType}:{request.ResourceName}",
-                        bestDeny.Id, bestDeny.Priority);
-
-                    return AuthorizationResult.Deny(
-                        $"Access explicitly denied (permission {bestDeny.Id}, priority {bestDeny.Priority}).");
-                }
-            }
-
-            if (bestAllow is not null)
+            if (directAllow is not null)
             {
                 _logger.LogInformation(
-                    "AuthorizationEngine: ALLOWED — user={User}, op={Op}, resource={R}, " +
-                    "permission={P} (priority={Pr}).",
+                    "AuthorizationEngine: ALLOWED (Direct User Allow) - user={User}, op={Op}, resource={R}, permission={P} (priority={Pr}).",
                     request.UserId, request.Operation,
                     $"{request.ResourceType}:{request.ResourceName}",
-                    bestAllow.Id, bestAllow.Priority);
+                    directAllow.Id, directAllow.Priority);
 
                 return AuthorizationResult.Allow(
-                    $"Granted by permission {bestAllow.Id}.", bestAllow.Id);
+                    $"Granted by direct user permission {directAllow.Id}.", directAllow.Id);
+            }
+
+            var roleDeny = matchingRole
+                .Where(p => p.Effect == (int)PermissionEffect.Deny)
+                .OrderByDescending(p => p.Priority)
+                .FirstOrDefault();
+
+            if (roleDeny is not null)
+            {
+                _logger.LogInformation(
+                    "AuthorizationEngine: DENIED (Role Deny) - user={User}, op={Op}, resource={R}, permission={P} (priority={Pr}).",
+                    request.UserId, request.Operation,
+                    $"{request.ResourceType}:{request.ResourceName}",
+                    roleDeny.Id, roleDeny.Priority);
+
+                return AuthorizationResult.Deny(
+                    $"Access denied by role permission {roleDeny.Id} (priority {roleDeny.Priority}).");
+            }
+
+            var roleAllow = matchingRole
+                .Where(p => p.Effect == (int)PermissionEffect.Allow)
+                .OrderByDescending(p => p.Priority)
+                .FirstOrDefault();
+
+            if (roleAllow is not null)
+            {
+                _logger.LogInformation(
+                    "AuthorizationEngine: ALLOWED (Role Allow) - user={User}, op={Op}, resource={R}, permission={P} (priority={Pr}).",
+                    request.UserId, request.Operation,
+                    $"{request.ResourceType}:{request.ResourceName}",
+                    roleAllow.Id, roleAllow.Priority);
+
+                return AuthorizationResult.Allow(
+                    $"Granted by role permission {roleAllow.Id}.", roleAllow.Id);
             }
 
             return AuthorizationResult.Deny("No effective grant found.");
@@ -160,34 +256,94 @@ public sealed class AuthorizationEngine : IAuthorizationEngine
         if (!p.Action.Equals(req.Operation, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        // Resource match: prefer ResourceId → Resource entity; fall back to free-text fields
+        // Resource match: prefer ResourceId → Resource entity;
+        // fall back to legacy free-text fields.
         if (p.Resource is not null)
         {
-            var resTypeName = ((Domain.Entities.ResourceType)p.Resource.ResourceType).ToString();
-            if (!resTypeName.Equals(req.ResourceType, StringComparison.OrdinalIgnoreCase))
-                return false;
-            if (!p.Resource.ResourceName.Equals(req.ResourceName, StringComparison.OrdinalIgnoreCase))
-                return false;
+            var resTypeName =
+                ((Domain.Entities.ResourceType)p.Resource.ResourceType).ToString();
 
-            // Environment scope from Resource
-            if (p.Resource.EnvironmentId.HasValue && req.EnvironmentId.HasValue
-                && p.Resource.EnvironmentId.Value != req.EnvironmentId.Value)
+            if (!resTypeName.Equals(
+                    req.ResourceType,
+                    StringComparison.OrdinalIgnoreCase))
+            {
                 return false;
+            }
+
+            // SQL resource names may be stored as:
+            // [dbo].[salary]
+            // dbo.salary
+            // dbo.[salary]
+            // [dbo].salary
+            // Normalize before comparing.
+            if (!NormalizeResourceName(p.Resource.ResourceName)
+                    .Equals(
+                        NormalizeResourceName(req.ResourceName),
+                        StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            // Environment scope
+            // Environment scope
+            if (req.EnvironmentId.HasValue)
+            {
+                if (!p.Resource.EnvironmentId.HasValue ||
+                    p.Resource.EnvironmentId.Value != req.EnvironmentId.Value)
+                {
+                    return false;
+                }
+            }
         }
         else
         {
             // Legacy free-text match
-            if (!p.ResourceType.Equals(req.ResourceType, StringComparison.OrdinalIgnoreCase))
+            if (!p.ResourceType.Equals(
+                    req.ResourceType,
+                    StringComparison.OrdinalIgnoreCase))
+            {
                 return false;
-            if (!p.ResourceIdentifier.Equals(req.ResourceName, StringComparison.OrdinalIgnoreCase))
+            }
+
+            if (!NormalizeResourceName(p.ResourceIdentifier)
+                    .Equals(
+                        NormalizeResourceName(req.ResourceName),
+                        StringComparison.OrdinalIgnoreCase))
+            {
                 return false;
+            }
         }
 
-        // Project scope: null = system-wide (matches any project)
-        if (p.ProjectId.HasValue && req.ProjectId.HasValue
-            && p.ProjectId.Value != req.ProjectId.Value)
+        // Project scope
+        //
+        // Direct user permissions must belong to the requested project.
+        if (p.SubjectUserId.HasValue)
+        {
+            if (!req.ProjectId.HasValue ||
+                p.ProjectId != req.ProjectId.Value)
+            {
+                return false;
+            }
+        }
+        else if (p.ProjectId.HasValue &&
+                 req.ProjectId.HasValue &&
+                 p.ProjectId.Value != req.ProjectId.Value)
+        {
             return false;
+        }
 
         return true;
+    }
+
+    private static string NormalizeResourceName(string? resourceName)
+    {
+        if (string.IsNullOrWhiteSpace(resourceName))
+            return string.Empty;
+
+        return resourceName
+            .Trim()
+            .Replace("[", string.Empty)
+            .Replace("]", string.Empty)
+            .ToLowerInvariant();
     }
 }

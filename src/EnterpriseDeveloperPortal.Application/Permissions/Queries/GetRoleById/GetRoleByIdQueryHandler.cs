@@ -1,16 +1,19 @@
 using MediatR;
 using EnterpriseDeveloperPortal.Application.Permissions.Dtos;
 using EnterpriseDeveloperPortal.Application.Permissions.Interfaces;
+using EnterpriseDeveloperPortal.Application.Projects.Interfaces;
 
 namespace EnterpriseDeveloperPortal.Application.Permissions.Queries.GetRoleById;
 
 public class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, RoleDto?>
 {
     private readonly IRoleRepository _repository;
+    private readonly IProjectRepository _projects;
 
-    public GetRoleByIdQueryHandler(IRoleRepository repository)
+    public GetRoleByIdQueryHandler(IRoleRepository repository, IProjectRepository projects)
     {
         _repository = repository;
+        _projects = projects;
     }
 
     /// <summary>
@@ -21,6 +24,14 @@ public class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, RoleDto
     {
         var role = await _repository.GetByIdReadOnlyAsync(request.Id, cancellationToken);
         if (role is null) return null;
-        return new RoleDto { Id = role.Id, Name = role.Name, Description = role.Description };
+
+        string? projectName = null;
+        if (role.ProjectId.HasValue)
+        {
+            var project = await _projects.GetDomainByIdReadOnlyAsync(role.ProjectId.Value, cancellationToken);
+            projectName = project?.Name;
+        }
+
+        return new RoleDto { Id = role.Id, ProjectId = role.ProjectId, ProjectName = projectName, Name = role.Name, Description = role.Description };
     }
 }

@@ -9,15 +9,101 @@
 <div class="page-header">
     <div>
         <h5><i class="bi bi-shield-lock text-ep-accent me-2"></i>Permissions</h5>
-        <p>Manage roles and resource permissions per project.</p>
+        <p>Manage user and role permissions per project.</p>
     </div>
-    <button class="btn btn-ep-primary btn-sm" id="btnNewRole">
-        <i class="bi bi-plus-lg me-1"></i>New Role
-    </button>
+    <div class="d-flex gap-2">
+        <button class="btn btn-ep-ghost btn-sm" id="btnNewRole">
+            <i class="bi bi-person-badge me-1"></i>New Role
+        </button>
+        <button class="btn btn-ep-primary btn-sm" id="btnNewDirectPermission">
+            <i class="bi bi-plus-lg me-1"></i>New Direct Permission
+        </button>
+    </div>
+</div>
+
+<!-- Primary grid: user-centric permissions -->
+<div class="ep-card mb-3">
+    <div class="ep-card-header">
+        <i class="bi bi-table text-ep-accent"></i>
+        <h6 class="ep-card-title">All Permissions</h6>
+    </div>
+    <div class="ep-card-body">
+        <div class="d-flex gap-2 mb-3 flex-wrap align-items-end">
+            <div>
+                <label class="form-label" style="font-size:0.75rem">Search</label>
+                <input id="gridSearch" class="form-control form-control-sm" placeholder="Search..." style="min-width:180px" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.75rem">User</label>
+                <select id="gridUserFilter" class="form-select form-select-sm" style="min-width:160px" data-searchable="true">
+                    <option value="">All users</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.75rem">Project</label>
+                <select id="gridProjectFilter" class="form-select form-select-sm" style="min-width:160px" data-searchable="true">
+                    <option value="">All projects</option>
+                    @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto>()))
+                    {
+                        <option value="@p.Id">@p.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.75rem">Role</label>
+                <select id="gridRoleFilter" class="form-select form-select-sm" style="min-width:140px" data-searchable="true">
+                    <option value="">All roles</option>
+                    <option value="Direct">Direct</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.75rem">Action</label>
+                <select id="gridActionFilter" class="form-select form-select-sm" style="min-width:120px">
+                    <option value="">All actions</option>
+                    <option value="SELECT">SELECT</option>
+                    <option value="UPDATE">UPDATE</option>
+                    <option value="DELETE">DELETE</option>
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="EXECUTE">EXECUTE</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.75rem">Effect</label>
+                <select id="gridEffectFilter" class="form-select form-select-sm" style="min-width:110px">
+                    <option value="">All</option>
+                    <option value="1">Allow</option>
+                    <option value="2">Deny</option>
+                </select>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0" id="permissionsGridTable">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Project</th>
+                        <th>Role</th>
+                        <th>Resource Type</th>
+                        <th>Table / Resource</th>
+                        <th>Action</th>
+                        <th>Effect</th>
+                        <th>Description</th>
+                        <th>Created At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="permissionsGridBody">
+                    <tr><td colspan="10" class="text-center text-ep-muted py-3">Loading&hellip;</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
 <div class="row g-3">
-    <!-- Left: project tree + roles -->
+    <!-- Left: project tree + roles (role permission management, Priority 9.5) -->
     <div class="col-md-3">
         <div class="ep-card mb-3">
             <div class="ep-card-header">
@@ -29,7 +115,7 @@
                     <input class="form-control form-control-sm" id="projSearch" placeholder="Search projects…" />
                 </div>
                 <ul id="projTree" class="list-unstyled mb-0">
-                    @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Domain.Entities.Project>()))
+                    @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto>()))
                     {
                         <li class="proj-item" data-id="@p.Id">
                             <a href="#" class="proj-link d-flex align-items-center gap-2 py-2 px-1 text-decoration-none text-ep-secondary rounded"
@@ -40,8 +126,8 @@
                         </li>
                     }
                 </ul>
-                @if (!(ViewBag.Projects is IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>) ||
-                     !(ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project>).Any())
+                @if (!(ViewBag.Projects is IEnumerable<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto>) ||
+                     !(ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto>).Any())
                 {
                     <div class="text-ep-muted text-center py-2" style="font-size:0.875rem">No projects found.</div>
                 }
@@ -62,23 +148,28 @@
         </div>
     </div>
 
-    <!-- Right: permissions grid -->
+    <!-- Right: role permission assignment -->
     <div class="col-md-9">
         <div class="ep-card">
-            <div class="ep-card-header">
-                <i class="bi bi-grid-3x3 text-ep-accent"></i>
-                <h6 class="ep-card-title">
-                    Permissions for: <span id="projectName" class="text-ep-secondary fw-400">(select a project)</span>
+            <div class="ep-card-header d-flex align-items-center justify-content-between">
+                <h6 class="ep-card-title mb-0">
+                    Role Permissions for: <span id="projectName" class="text-ep-secondary fw-400">(select a project)</span>
                 </h6>
+                <button class="btn btn-ep-primary btn-sm" id="btnNewPermission" disabled>
+                    <i class="bi bi-plus-lg me-1"></i>New Permission
+                </button>
             </div>
             <div class="ep-card-body pb-2">
-                <div class="d-flex gap-2 mb-3">
+                <div class="d-flex gap-2 mb-2 align-items-center flex-wrap">
                     <input id="permSearch" class="form-control form-control-sm" placeholder="Search permissions…" style="max-width:260px" />
                     <select id="permFilter" class="form-select form-select-sm" style="max-width:140px">
                         <option value="all">All types</option>
                         <option value="api">API</option>
                         <option value="db">Database</option>
                     </select>
+                    <span id="roleContext" class="text-ep-muted ms-auto" style="font-size:0.8rem">
+                        Select a role on the left to assign/unassign permissions.
+                    </span>
                 </div>
                 <div id="permTree">
                     <div class="ep-empty-state py-4">
@@ -89,14 +180,418 @@
                 </div>
             </div>
         </div>
+
+        <!-- User Role Assignment (Priority 9.6) -->
+        <div class="ep-card mt-3">
+            <div class="ep-card-header">
+                <i class="bi bi-person-lock text-ep-accent"></i>
+                <h6 class="ep-card-title">User Role Assignment</h6>
+            </div>
+            <div class="ep-card-body">
+                <p class="text-ep-muted" style="font-size:0.8rem">
+                    Assign a project-scoped role to a user.
+                </p>
+                <div class="d-flex gap-2 flex-wrap align-items-end mb-3">
+                    <div>
+                        <label class="form-label" style="font-size:0.8rem">Project</label>
+                        <select id="uraProjectSelect" class="form-select form-select-sm" style="min-width:200px" data-searchable="true">
+                            <option value="">-- Select project --</option>
+                            @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Application.Projects.Dtos.ProjectDto>()))
+                            {
+                                <option value="@p.Id">@p.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" style="font-size:0.8rem">User</label>
+                        <select id="uraUserSelect" class="form-select form-select-sm" style="min-width:220px" data-searchable="true">
+                            <option value="">-- Select user --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" style="font-size:0.8rem">Role</label>
+                        <select id="uraRoleSelect" class="form-select form-select-sm" style="min-width:200px" disabled data-searchable="true">
+                            <option value="">(select a project first)</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-ep-primary btn-sm" id="btnAssignUserRole">
+                        <i class="bi bi-plus-lg me-1"></i>Assign
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0" id="userRoleTable">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Project</th>
+                                <th>Role</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userRoleTableBody">
+                            <tr><td colspan="4" class="text-center text-ep-muted py-3">Loading&hellip;</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 <div id="rolesModalPlaceholder"></div>
+<div id="permissionsModalPlaceholder"></div>
+<div id="directPermissionModalPlaceholder"></div>
+<div id="roleUsersModalPlaceholder"></div>
 
 @section Scripts {
 <script>
-// Project search filter
+var currentProjectId = null;
+var currentProjectName = null;
+var currentRoleId = null;
+var currentRoleName = null;
+var currentPermissions = [];
+var currentRolePermissionIds = [];
+var allUsers = [];
+var gridRows = [];
+
+// ─── Load reference data ─────────────────────────────────────────────
+async function loadUsers() {
+    try {
+        allUsers = await fetch('/Permissions/GetUsers', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+    } catch (err) {
+        allUsers = [];
+    }
+}
+
+// ─── Primary permissions grid ────────────────────────────────────────
+async function loadPermissionsGrid() {
+    try {
+        gridRows = await fetch('/Permissions/GetPermissionsGrid', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        populateGridUserFilter();
+        renderGrid();
+    } catch (err) {
+        document.getElementById('permissionsGridBody').innerHTML =
+            '<tr><td colspan="10" class="text-center text-ep-danger py-3">' + escapeHtml(err.message) + '</td></tr>';
+    }
+}
+
+function populateGridUserFilter() {
+    var select = document.getElementById('gridUserFilter');
+    var seen = {};
+    var options = ['<option value="">All users</option>'];
+    gridRows.forEach(function (r) {
+        if (!seen[r.userId]) {
+            seen[r.userId] = true;
+            options.push('<option value="' + r.userId + '">' + escapeHtml(r.userName) + '</option>');
+        }
+    });
+    select.innerHTML = options.join('');
+}
+
+function renderGrid() {
+    var body = document.getElementById('permissionsGridBody');
+    var q = document.getElementById('gridSearch').value.toLowerCase();
+    var userF = document.getElementById('gridUserFilter').value;
+    var projF = document.getElementById('gridProjectFilter').value;
+    var roleF = document.getElementById('gridRoleFilter').value;
+    var actionF = document.getElementById('gridActionFilter').value;
+    var effectF = document.getElementById('gridEffectFilter').value;
+
+    var filtered = gridRows.filter(function (r) {
+        if (userF && String(r.userId) !== userF) return false;
+        if (projF && String(r.projectId) !== projF) return false;
+        if (roleF) {
+            if (roleF === 'Direct' && r.roleName !== 'Direct') return false;
+            if (roleF !== 'Direct' && r.roleName !== roleF) return false;
+        }
+        if (actionF && r.action !== actionF) return false;
+        if (effectF && String(r.effect) !== effectF) return false;
+        if (q) {
+            var hay = [r.userName, r.projectName, r.roleName, r.resourceType, r.resourceIdentifier, r.action, r.description].join(' ').toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        body.innerHTML = '<tr><td colspan="10" class="text-center text-ep-muted py-3">No permissions match the current filters.</td></tr>';
+        return;
+    }
+
+    body.innerHTML = filtered.map(function (r) {
+        var effectBadge = r.effect === 2
+            ? '<span class="badge bg-danger-subtle text-danger">Deny</span>'
+            : '<span class="badge bg-success-subtle text-success">Allow</span>';
+        var roleBadge = r.roleName === 'Direct'
+            ? '<span class="badge bg-info-subtle text-info">Direct</span>'
+            : '<span class="badge bg-secondary-subtle text-secondary">' + escapeHtml(r.roleName) + '</span>';
+        var createdAt = r.createdAt ? new Date(r.createdAt).toLocaleString() : '';
+        var actionsHtml = '';
+        if (r.roleName === 'Direct') {
+            actionsHtml =
+                '<button class="btn btn-ep-ghost btn-icon btn-sm grid-edit-direct-btn" data-permission-id="' + r.id + '" title="Edit"><i class="bi bi-pencil"></i></button>' +
+                '<button class="btn btn-ep-ghost btn-icon btn-sm text-ep-danger grid-delete-direct-btn" data-permission-id="' + r.id + '" title="Delete"><i class="bi bi-trash"></i></button>';
+        } else {
+            actionsHtml = '<span class="text-ep-muted" style="font-size:0.75rem">Manage via Role</span>';
+        }
+        return '<tr>' +
+            '<td>' + escapeHtml(r.userName) + '</td>' +
+            '<td>' + escapeHtml(r.projectName || '') + '</td>' +
+            '<td>' + roleBadge + '</td>' +
+            '<td>' + escapeHtml(r.resourceType) + '</td>' +
+            '<td class="font-mono">' + escapeHtml(r.resourceIdentifier) + '</td>' +
+            '<td>' + escapeHtml(r.action) + '</td>' +
+            '<td>' + effectBadge + '</td>' +
+            '<td>' + escapeHtml(r.description || '') + '</td>' +
+            '<td style="font-size:0.78rem">' + createdAt + '</td>' +
+            '<td class="d-flex gap-1">' + actionsHtml + '</td>' +
+            '</tr>';
+    }).join('');
+
+    document.querySelectorAll('.grid-edit-direct-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var row = gridRows.find(function (r) { return String(r.id) === btn.dataset.permissionId && r.roleName === 'Direct'; });
+            openDirectPermissionModal(row);
+        });
+    });
+    document.querySelectorAll('.grid-delete-direct-btn').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var confirmed = await adminConfirm('Delete this direct permission?', 'This cannot be undone.');
+            if (!confirmed) return;
+            try {
+                await adminFetch('/Permissions/DeletePermission?id=' + btn.dataset.permissionId, { method: 'POST' });
+                showToast('Permission deleted.', 'success');
+                await loadPermissionsGrid();
+            } catch (err) {
+                showToast('Failed to delete permission: ' + err.message, 'danger');
+            }
+        });
+    });
+}
+
+['gridSearch'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', debounce(renderGrid, 200));
+});
+['gridUserFilter', 'gridProjectFilter', 'gridRoleFilter', 'gridActionFilter', 'gridEffectFilter'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', renderGrid);
+});
+
+// ─── Direct User Permission modal (Priority 9.3) ─────────────────────
+document.getElementById('btnNewDirectPermission').addEventListener('click', function () {
+    openDirectPermissionModal(null);
+});
+
+function openDirectPermissionModal(row) {
+    var isEdit = !!row;
+    var userOptions = allUsers.map(function (u) {
+        var sel = isEdit && String(u.id) === String(row.userId) ? 'selected' : '';
+        return '<option value="' + u.id + '" ' + sel + '>' + escapeHtml(u.display) + '</option>';
+    }).join('');
+    var projectOptions = document.getElementById('gridProjectFilter').innerHTML.replace('All projects', '-- Select project --');
+
+    var html =
+        '<div class="modal fade" tabindex="-1" id="directPermissionModal"><div class="modal-dialog modal-dialog-centered">' +
+        '<div class="modal-content"><div class="modal-header">' +
+        '<h6 class="modal-title"><i class="bi bi-person-lock text-ep-accent me-2"></i>' + (isEdit ? 'Edit Direct Permission' : 'New Direct Permission') + '</h6>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="modal"></button>' +
+        '</div><form id="directPermissionForm" novalidate><div class="modal-body">' +
+        '<input type="hidden" id="dpId" value="' + (isEdit ? row.id : '') + '" />' +
+        '<div class="mb-3"><label class="form-label">User <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="dpUser" required data-searchable="true"><option value="">-- Select user --</option>' + userOptions + '</select>' +
+        '<div class="invalid-feedback">User is required.</div></div>' +
+        '<div class="mb-3"><label class="form-label">Project <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="dpProject" required data-searchable="true">' + projectOptions + '</select>' +
+        '<div class="invalid-feedback">Project is required.</div></div>' +
+        '<div class="mb-3"><label class="form-label">Environment <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="dpEnvironment" data-testid="dp-environment" required disabled data-searchable="true"><option value="">-- Select a project first --</option></select>' +
+        '<div class="invalid-feedback">Environment is required.</div></div>' +
+        '<div class="mb-3"><label class="form-label">Resource Type <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="dpResourceType" data-testid="dp-resource-type" required data-searchable="true">' +
+        '<option value="" ' + (isEdit ? '' : 'selected') + '>-- Select resource type --</option>' +
+        '<option value="Table" ' + (isEdit && row.resourceType !== 'API' ? 'selected' : '') + '>Table</option>' +
+        '<option value="API" ' + (isEdit && row.resourceType === 'API' ? 'selected' : '') + '>API</option>' +
+        '</select></div>' +
+        '<div class="mb-3"><label class="form-label" id="dpResourceLabel">Table <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="dpTable" data-testid="dp-resource" required disabled data-searchable="true"><option value="">-- Select a project first --</option></select>' +
+        '<div class="invalid-feedback">Resource is required.</div></div>' +
+        '<div class="mb-3"><label class="form-label">Action <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="dpAction" data-testid="dp-action" required disabled data-searchable="true">' +
+        '<option value="">-- Select resource type first --</option>' +
+        '</select></div>' +
+        '<div class="mb-3"><label class="form-label">Effect</label><select class="form-select" id="dpEffect">' +
+        '<option value="1" ' + (isEdit && row.effect === 1 ? 'selected' : '') + '>Allow</option>' +
+        '<option value="2" ' + (isEdit && row.effect === 2 ? 'selected' : '') + '>Deny</option>' +
+        '</select></div>' +
+        '<div class="mb-1"><label class="form-label">Description</label>' +
+        '<textarea class="form-control" id="dpDescription" rows="2" maxlength="300">' + (isEdit && row.description ? escapeHtml(row.description) : '') + '</textarea></div>' +
+        '</div><div class="modal-footer">' +
+        '<button type="button" class="btn btn-ep-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>' +
+        '<button type="submit" class="btn btn-ep-primary btn-sm" id="dpSaveBtn"><i class="bi bi-check-lg me-1"></i>Save</button>' +
+        '</div></form></div></div></div>';
+
+    document.getElementById('directPermissionModalPlaceholder').innerHTML = html;
+    var modalEl = document.getElementById('directPermissionModal');
+    var modal = new bootstrap.Modal(modalEl);
+    modal.show();
+    enhanceSearchableSelectsIn(modalEl);
+
+    var projectSelect = document.getElementById('dpProject');
+    var environmentSelect = document.getElementById('dpEnvironment');
+    var resourceTypeSelect = document.getElementById('dpResourceType');
+    var tableSelect = document.getElementById('dpTable');
+    var resourceLabel = document.getElementById('dpResourceLabel');
+    var actionSelect = document.getElementById('dpAction');
+
+    // ─── Centralized Resource Type → Action mapping ───────────────────────────
+    // Mirrors the server-side validation in PermissionsController.PermissionSave
+    // (the final authority); this mapping only drives the UI so users cannot
+    // even select an invalid Resource Type / Action combination.
+    var RESOURCE_TYPE_ACTIONS = {
+        'TABLE': ['SELECT', 'UPDATE', 'DELETE'],
+        'API': ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']
+    };
+
+    function renderActionOptions(resourceType, preselectAction) {
+        var actions = RESOURCE_TYPE_ACTIONS[String(resourceType || '').toUpperCase()];
+        if (!actions) {
+            actionSelect.innerHTML = '<option value="">-- Select resource type first --</option>';
+            actionSelect.disabled = true;
+            return;
+        }
+        actionSelect.disabled = false;
+        actionSelect.innerHTML = '<option value="">-- Select action --</option>' + actions.map(function (a) {
+            var sel = preselectAction && String(preselectAction).toUpperCase() === a ? ' selected' : '';
+            return '<option value="' + a + '"' + sel + '>' + a + '</option>';
+        }).join('');
+    }
+
+    async function reloadEnvironmentsForProject(projectId, preselectEnvironmentId) {
+        environmentSelect.disabled = true;
+        environmentSelect.innerHTML = '<option value="">Loading environments…</option>';
+        if (!projectId) {
+            environmentSelect.innerHTML = '<option value="">-- Select a project first --</option>';
+            await reloadResourcesForProject(projectId, null, null);
+            return;
+        }
+        var envs = await fetch('/Permissions/GetProjectEnvironments?projectId=' + projectId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        environmentSelect.innerHTML = '<option value="">-- Select environment --</option>' + envs.map(function (e) {
+            var sel = preselectEnvironmentId && String(e.id) === String(preselectEnvironmentId) ? 'selected' : '';
+            return '<option value="' + e.id + '" ' + sel + '>' + escapeHtml(e.name) + '</option>';
+        }).join('');
+        environmentSelect.disabled = false;
+        await reloadResourcesForProject(projectId, environmentSelect.value || null, null);
+    }
+
+    async function reloadResourcesForProject(projectId, environmentId, preselectResourceIdentifier) {
+        var resType = resourceTypeSelect.value;
+        resourceLabel.textContent = resType === 'API' ? 'API Resource ' : 'Table ';
+        resourceLabel.innerHTML = (resType === 'API' ? 'API Resource ' : 'Table ') + '<span class="text-ep-danger">*</span>';
+        tableSelect.disabled = true;
+        tableSelect.innerHTML = '<option value="">Loading tables…</option>';
+        if (!projectId) {
+            tableSelect.innerHTML = '<option value="">-- Select a project first --</option>';
+            return;
+        }
+        if (!environmentId) {
+            tableSelect.innerHTML = '<option value="">-- Select an environment first --</option>';
+            return;
+        }
+        try {
+            var resources = await fetch('/Permissions/GetProjectResources?projectId=' + projectId + '&resourceType=' + resType + '&environmentId=' + environmentId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+            // Composite value 'resourceId|resourceName' so the exact discovered Resource row
+            // (already scoped to this environment) is what gets submitted — this is what lets
+            // AuthorizationEngine apply EnvironmentId-scoped matching instead of the environment-
+            // blind legacy free-text fallback.
+            tableSelect.innerHTML = '<option value="">-- Select ' + (resType === 'API' ? 'API resource' : 'table') + ' --</option>' + resources.map(function (t) {
+                var sel = preselectResourceIdentifier && t.resourceName === preselectResourceIdentifier ? 'selected' : '';
+                return '<option value="' + t.id + '|' + escapeHtml(t.resourceName) + '" ' + sel + '>' + escapeHtml(t.resourceName) + '</option>';
+            }).join('');
+        } finally {
+            tableSelect.disabled = false;
+        }
+    }
+
+    // Action dropdown is fully driven by Resource Type (centralized mapping above).
+    // Initialize immediately so Create mode isn't left on a placeholder if a
+    // Resource Type is already selected (Edit mode defaults to Table/API).
+    renderActionOptions(resourceTypeSelect.value, isEdit ? row.action : null);
+
+    if (isEdit && row.projectId) {
+        // Ensure the Project dropdown itself visibly reflects the permission's actual project
+        // (the copied option list has no "selected" marker set yet), so Environment resolution
+        // below is not left showing the "select a project first" placeholder.
+        projectSelect.value = row.projectId;
+        reloadEnvironmentsForProject(row.projectId, row.resourceEnvironmentId).then(function () {
+            if (row.resourceIdentifier) {
+                reloadResourcesForProject(row.projectId, environmentSelect.value, row.resourceIdentifier);
+            }
+        });
+    }
+
+    projectSelect.addEventListener('change', function () {
+        // Project changed: Environment, Table/API and Action all belong to the previous
+        // project's data set and must never be left stale. Reset Action immediately and
+        // reload Environment (which itself reloads Table/API) for ONLY the new project.
+        renderActionOptions(resourceTypeSelect.value, null);
+        reloadEnvironmentsForProject(this.value, null);
+    });
+
+    environmentSelect.addEventListener('change', function () {
+        reloadResourcesForProject(projectSelect.value, this.value, null);
+    });
+
+    resourceTypeSelect.addEventListener('change', function () {
+        // Resource Type changed: the previously selected Action is very likely invalid
+        // for the new Resource Type, so it must never remain selected. Rebuild the
+        // Action dropdown from scratch with nothing selected, then reload resources
+        // (Table vs. API resources are also different for the same project/environment).
+        renderActionOptions(this.value, null);
+        reloadResourcesForProject(projectSelect.value, environmentSelect.value, null);
+    });
+
+    document.getElementById('directPermissionForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        this.classList.add('was-validated');
+        if (!this.checkValidity()) return;
+
+        var btn = document.getElementById('dpSaveBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+        var tableValue = document.getElementById('dpTable').value;
+        var tableParts = tableValue.split('|');
+        var selectedResourceId = tableParts.length > 1 ? tableParts[0] : null;
+        var selectedResourceName = tableParts.length > 1 ? tableParts[1] : tableValue;
+
+        var payload = {
+            Id: document.getElementById('dpId').value || '00000000-0000-0000-0000-000000000000',
+            ProjectId: document.getElementById('dpProject').value,
+            SubjectUserId: document.getElementById('dpUser').value,
+            ResourceId: selectedResourceId,
+            ResourceType: document.getElementById('dpResourceType').value,
+            ResourceIdentifier: selectedResourceName,
+            Action: document.getElementById('dpAction').value,
+            Effect: parseInt(document.getElementById('dpEffect').value, 10),
+            Priority: 0,
+            Description: document.getElementById('dpDescription').value
+        };
+
+        try {
+            await adminFetch('/Permissions/PermissionSave', { method: 'POST', body: JSON.stringify(payload) });
+            modal.hide();
+
+            showToast('Direct permission saved.', 'success');
+            await loadPermissionsGrid();
+        } catch (err) {
+            showToast('Failed to save permission: ' + err.message, 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Save';
+        }
+    });
+}
+
+// ─── Project search filter (left tree) ───────────────────────────────
 document.getElementById('projSearch').addEventListener('input', debounce(function () {
     var q = this.value.toLowerCase();
     document.querySelectorAll('.proj-item').forEach(function (li) {
@@ -111,7 +606,6 @@ document.querySelectorAll('.proj-link').forEach(function (a) {
         var id = this.closest('.proj-item').dataset.id;
         var name = this.querySelector('span').textContent;
 
-        // Highlight active
         document.querySelectorAll('.proj-link').forEach(function (l) {
             l.classList.remove('active');
             l.style.background = '';
@@ -119,51 +613,132 @@ document.querySelectorAll('.proj-link').forEach(function (a) {
         this.style.background = 'var(--ep-accent-subtle)';
         this.style.color = 'var(--ep-accent-hover)';
 
+        currentProjectId = id;
+        currentProjectName = name;
         document.getElementById('projectName').textContent = name;
+        document.getElementById('btnNewPermission').disabled = false;
         document.getElementById('permTree').innerHTML =
             '<div class="row g-2">' +
             [1,2,3].map(function () { return '<div class="col-12"><span class="skeleton skeleton-row d-block"></span></div>'; }).join('') +
             '</div>';
 
-        try {
-            var perms = await fetch('/Permissions/ProjectPermissions?projectId=' + id, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(r => r.json());
-            renderPerms(perms);
-        } catch (err) {
-            showToast(err.message, 'danger');
-            document.getElementById('permTree').innerHTML =
-                '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div>';
-        }
+        await loadProjectPermissions();
     });
 });
 
-function renderPerms(perms) {
+async function loadProjectPermissions() {
+    if (!currentProjectId) return;
+    try {
+        currentPermissions = await fetch('/Permissions/ProjectPermissions?projectId=' + currentProjectId, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => r.json());
+        renderPerms();
+    } catch (err) {
+        showToast(err.message, 'danger');
+        document.getElementById('permTree').innerHTML =
+            '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>' + escapeHtml(err.message) + '</div>';
+    }
+}
+
+// Role selection (raised by the Roles partial view)
+document.addEventListener('role-selected', async function (e) {
+    currentRoleId = e.detail.roleId;
+    currentRoleName = e.detail.roleName;
+    document.getElementById('roleContext').textContent = 'Assigning permissions to role: ' + currentRoleName;
+    try {
+        currentRolePermissionIds = await fetch('/Permissions/RolePermissionIds?roleId=' + currentRoleId, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => r.json());
+    } catch (err) {
+        currentRolePermissionIds = [];
+        showToast('Failed to load role assignments: ' + err.message, 'danger');
+    }
+    renderPerms();
+});
+
+function renderPerms() {
     var container = document.getElementById('permTree');
-    if (!perms || perms.length === 0) {
+    if (!currentPermissions || currentPermissions.length === 0) {
         container.innerHTML =
             '<div class="ep-empty-state py-3"><i class="bi bi-shield-slash empty-icon fs-2 d-block mb-2"></i>' +
             '<h6>No permissions configured</h6>' +
-            '<p>This project has no resource permissions yet.</p></div>';
+            '<p>This project has no resource permissions yet. Use "New Permission" to create one.</p></div>';
         return;
     }
-    container.innerHTML = perms.map(function (p) {
-        var hasRead  = p.action && p.action.includes('Read');
-        var hasWrite = p.action && p.action.includes('Write');
-        return '<div class="ep-card mb-2">' +
+    container.innerHTML = currentPermissions.map(function (p) {
+        var assigned = currentRoleId && currentRolePermissionIds.indexOf(p.id) !== -1;
+        var effectBadge = p.effect === 2
+            ? '<span class="badge bg-danger-subtle text-danger">Deny</span>'
+            : '<span class="badge bg-success-subtle text-success">Allow</span>';
+        return '<div class="ep-card mb-2" data-permission-id="' + p.id + '">' +
             '<div class="ep-card-body py-2 d-flex align-items-center gap-3 flex-wrap">' +
             '<div class="flex-grow-1" style="min-width:0">' +
-            '<div class="fw-semibold" style="font-size:0.875rem">' + escapeHtml(p.resourceType) + '</div>' +
-            '<div class="text-ep-muted font-mono" style="font-size:0.78rem">' + escapeHtml(p.resourceIdentifier) + '</div>' +
+            '<div class="fw-semibold" style="font-size:0.875rem">' + escapeHtml(p.resourceType) + ' &middot; ' + escapeHtml(p.action) + ' ' + effectBadge + '</div>' +
+            '<div class="text-ep-muted font-mono" style="font-size:0.78rem">' + escapeHtml(p.resourceIdentifier) +
+            (p.description ? ' — ' + escapeHtml(p.description) : '') + '</div>' +
             '</div>' +
-            '<div class="d-flex gap-3">' +
-            '<div class="form-check mb-0"><input type="checkbox" class="form-check-input" ' + (hasRead ? 'checked' : '') + ' />' +
-            '<label class="form-check-label" style="font-size:0.82rem">Read</label></div>' +
-            '<div class="form-check mb-0"><input type="checkbox" class="form-check-input" ' + (hasWrite ? 'checked' : '') + ' />' +
-            '<label class="form-check-label" style="font-size:0.82rem">Write</label></div>' +
+            '<div class="d-flex align-items-center gap-3">' +
+            (currentRoleId && !p.subjectUserId
+                ? '<div class="form-check mb-0">' +
+                  '<input type="checkbox" class="form-check-input perm-role-toggle" data-permission-id="' + p.id + '" ' + (assigned ? 'checked' : '') + ' />' +
+                  '<label class="form-check-label" style="font-size:0.82rem">Assigned to ' + escapeHtml(currentRoleName) + '</label></div>'
+                : (currentRoleId && p.subjectUserId
+                    ? '<span class="text-ep-muted" style="font-size:0.78rem">Direct permission (not role-assignable)</span>'
+                    : '<span class="text-ep-muted" style="font-size:0.78rem">Select a role to assign</span>')) +
+            '<button class="btn btn-ep-ghost btn-icon btn-sm perm-edit-btn" data-permission-id="' + p.id + '" title="Edit permission"><i class="bi bi-pencil"></i></button>' +
+            '<button class="btn btn-ep-ghost btn-icon btn-sm text-ep-danger perm-delete-btn" data-permission-id="' + p.id + '" title="Delete permission"><i class="bi bi-trash"></i></button>' +
             '</div>' +
             '</div></div>';
     }).join('');
+
+    document.querySelectorAll('.perm-role-toggle').forEach(function (chk) {
+        chk.addEventListener('change', async function () {
+            var permissionId = this.dataset.permissionId;
+            var checked = this.checked;
+            this.disabled = true;
+            try {
+                var url = checked ? '/Permissions/AssignPermissionToRole' : '/Permissions/RemovePermissionFromRole';
+                await adminFetch(url, {
+                    method: 'POST',
+                    body: JSON.stringify({ RoleId: currentRoleId, PermissionId: permissionId })
+                });
+                if (checked) {
+                    if (currentRolePermissionIds.indexOf(permissionId) === -1) currentRolePermissionIds.push(permissionId);
+                } else {
+                    currentRolePermissionIds = currentRolePermissionIds.filter(function (x) { return x !== permissionId; });
+                }
+                showToast(checked ? 'Permission assigned to role.' : 'Permission removed from role.', 'success');
+                await loadPermissionsGrid();
+            } catch (err) {
+                this.checked = !checked;
+                showToast('Failed to update role assignment: ' + err.message, 'danger');
+            } finally {
+                this.disabled = false;
+            }
+        });
+    });
+
+    document.querySelectorAll('.perm-edit-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var perm = currentPermissions.find(function (p) { return p.id === btn.dataset.permissionId; });
+            openPermissionModal(perm);
+        });
+    });
+
+    document.querySelectorAll('.perm-delete-btn').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var confirmed = await adminConfirm('Delete this permission?', 'This cannot be undone and will remove all role/user assignments referencing it.');
+            if (!confirmed) return;
+            try {
+                await adminFetch('/Permissions/DeletePermission?id=' + btn.dataset.permissionId, { method: 'POST' });
+                showToast('Permission deleted.', 'success');
+                await loadProjectPermissions();
+                await loadPermissionsGrid();
+            } catch (err) {
+                showToast('Failed to delete permission: ' + err.message, 'danger');
+            }
+        });
+    });
 
     applyPermFilter();
 }
@@ -182,25 +757,379 @@ function applyPermFilter() {
 document.getElementById('permSearch').addEventListener('input', debounce(applyPermFilter, 200));
 document.getElementById('permFilter').addEventListener('change', applyPermFilter);
 
-// Roles
+// New / Edit Permission modal (role-scoped, Priority 9.5: Project derived from currently selected project)
+document.getElementById('btnNewPermission').addEventListener('click', function () {
+    openPermissionModal(null);
+});
+
+function openPermissionModal(perm) {
+    if (!currentProjectId) {
+        showToast('Select a project first.', 'danger');
+        return;
+    }
+    var isEdit = !!perm;
+    var tableOptionsPlaceholder = '<option value="">Loading tables…</option>';
+    var html =
+        '<div class="modal fade" tabindex="-1" id="permissionEditModal"><div class="modal-dialog modal-dialog-centered">' +
+        '<div class="modal-content"><div class="modal-header">' +
+        '<h6 class="modal-title"><i class="bi bi-shield-lock text-ep-accent me-2"></i>' + (isEdit ? 'Edit Permission' : 'New Permission') + '</h6>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="modal"></button>' +
+        '</div><form id="permissionEditForm" novalidate><div class="modal-body">' +
+        '<input type="hidden" id="permId" value="' + (isEdit ? perm.id : '') + '" />' +
+        '<div class="mb-3"><label class="form-label">Resource Type <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="permResourceType" data-testid="perm-resource-type" required data-searchable="true">' +
+        '<option value="Table" ' + (isEdit && perm.resourceType !== 'API' ? 'selected' : '') + '>Table</option>' +
+        '<option value="API" ' + (isEdit && perm.resourceType === 'API' ? 'selected' : '') + '>API</option>' +
+        '</select></div>' +
+        '<div class="mb-3"><label class="form-label" id="permTableLabel">Table <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="permTableSelect" required data-searchable="true">' + tableOptionsPlaceholder + '</select>' +
+        '<div class="invalid-feedback">Resource is required.</div></div>' +
+        // '<div class="mb-3"><label class="form-label">Action <span class="text-ep-danger">*</span></label>' +
+        // '<select class="form-select" id="permAction" required>' +
+        // ['SELECT','UPDATE','DELETE'].map(function (a) {
+        //     return '<option value="' + a + '" ' + (isEdit && perm.action === a ? 'selected' : '') + '>' + a + '</option>';
+        // }).join('') +
+        // '</select></div>' +
+        '<div class="mb-3"><label class="form-label">Action <span class="text-ep-danger">*</span></label>' +
+        '<select class="form-select" id="permAction" required data-searchable="true"></select>' +
+        '</div>' +
+        '<div class="mb-3"><label class="form-label">Effect</label>' +
+        '<select class="form-select" id="permEffect">' +
+        '<option value="1" ' + (isEdit && perm.effect === 1 ? 'selected' : '') + '>Allow</option>' +
+        '<option value="2" ' + (isEdit && perm.effect === 2 ? 'selected' : '') + '>Deny</option>' +
+        '</select></div>' +
+        '<div class="mb-3"><label class="form-label">Priority</label>' +
+        '<input type="number" class="form-control" id="permPriority" value="' + (isEdit ? perm.priority : 0) + '" /></div>' +
+        '<div class="mb-1"><label class="form-label">Description</label>' +
+        '<textarea class="form-control" id="permDescription" rows="2" maxlength="300">' + (isEdit && perm.description ? escapeHtml(perm.description) : '') + '</textarea></div>' +
+        '</div><div class="modal-footer">' +
+        '<button type="button" class="btn btn-ep-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>' +
+        '<button type="submit" class="btn btn-ep-primary btn-sm" id="permSaveBtn"><i class="bi bi-check-lg me-1"></i>Save</button>' +
+        '</div></form></div></div></div>';
+
+    document.getElementById('permissionsModalPlaceholder').innerHTML = html;
+    var modalEl = document.getElementById('permissionEditModal');
+    var modal = new bootstrap.Modal(modalEl);
+    modal.show();
+    enhanceSearchableSelectsIn(modalEl);
+
+    // Resource dropdown must contain ONLY resources belonging to the currently selected project (Priority 9.5).
+    var permResourceTypeSelect = document.getElementById('permResourceType');
+    var permTableLabel = document.getElementById('permTableLabel');
+    var permActionSelect = document.getElementById('permAction');
+    
+    var tableActions = ['SELECT', 'UPDATE', 'DELETE'];
+    var apiActions = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'];
+    
+    function updatePermissionActions() {
+        var resourceType = permResourceTypeSelect.value;
+    
+        var actions = resourceType === 'API'
+            ? apiActions
+            : tableActions;
+    
+        var currentAction = isEdit ? String(perm.action || '').toUpperCase() : '';
+    
+        permActionSelect.innerHTML =
+            '<option value="">-- Select action --</option>' +
+            actions.map(function (action) {
+                var selected = currentAction === action ? 'selected' : '';
+    
+                return '<option value="' + action + '" ' + selected + '>' +
+                    action +
+                    '</option>';
+            }).join('');
+    }
+        var permTableLabel = document.getElementById('permTableLabel');
+
+    function loadPermResources() {
+    var resType = permResourceTypeSelect.value;
+
+    permTableLabel.innerHTML =
+        (resType === 'API' ? 'API Resource ' : 'Table ') +
+        '<span class="text-ep-danger">*</span>';
+
+    updatePermissionActions();
+
+    fetch(
+        '/Permissions/GetProjectResources?projectId=' +
+        encodeURIComponent(currentProjectId) +
+        '&resourceType=' +
+        encodeURIComponent(resType),
+        {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        }
+    )
+    .then(function (r) {
+        if (!r.ok) {
+            throw new Error('Failed to load resources.');
+        }
+
+        return r.json();
+    })
+    .then(function (resources) {
+        var select = document.getElementById('permTableSelect');
+
+        select.innerHTML =
+            '<option value="">-- Select ' +
+            (resType === 'API' ? 'API resource' : 'table') +
+            ' --</option>' +
+
+            resources.map(function (resource) {
+                var selected =
+                    isEdit &&
+                    String(perm.resourceIdentifier || '') === String(resource.resourceName || '')
+                        ? 'selected'
+                        : '';
+
+                return '<option value="' +
+                    escapeHtml(resource.resourceName) +
+                    '" ' +
+                    selected +
+                    '>' +
+                    escapeHtml(resource.resourceName) +
+                    '</option>';
+            }).join('');
+    })
+    .catch(function () {
+        document.getElementById('permTableSelect').innerHTML =
+            '<option value="">(failed to load resources)</option>';
+    });
+     }
+         loadPermResources();
+     permResourceTypeSelect.addEventListener('change', function () {
+         updatePermissionActions();
+         loadPermResources();
+     });
+
+    document.getElementById('permissionEditForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        this.classList.add('was-validated');
+        if (!this.checkValidity()) return;
+
+        var btn = document.getElementById('permSaveBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+        var payload = {
+            Id: document.getElementById('permId').value || '00000000-0000-0000-0000-000000000000',
+            ProjectId: currentProjectId,
+            ResourceType: document.getElementById('permResourceType').value,
+            ResourceIdentifier: document.getElementById('permTableSelect').value,
+            Action: document.getElementById('permAction').value,
+            Effect: parseInt(document.getElementById('permEffect').value, 10),
+            Priority: parseInt(document.getElementById('permPriority').value, 10) || 0,
+            Description: document.getElementById('permDescription').value
+        };
+
+        try {
+            await adminFetch('/Permissions/PermissionSave', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            modal.hide();
+            showToast('Permission saved.', 'success');
+            await loadProjectPermissions();
+            await loadPermissionsGrid();
+        } catch (err) {
+            showToast('Failed to save permission: ' + err.message, 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Save';
+        }
+    });
+}
+
+// ─── Roles ────────────────────────────────────────────────────────────
 async function loadRoles() {
     try {
         var html = await fetch('/Permissions/Roles', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.text());
-        document.getElementById('rolesList').innerHTML = html ||
-            '<div class="ep-empty-state py-3 text-center"><p style="font-size:0.8rem">No roles defined.</p></div>';
+        setHtmlWithScripts('rolesList', html ||
+            '<div class="ep-empty-state py-3 text-center"><p style="font-size:0.8rem">No roles defined.</p></div>');
     } catch (err) { /* silently ignore */ }
 }
 
 document.getElementById('btnNewRole').addEventListener('click', function () {
     fetch('/Permissions/RoleEdit?id=', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-        .then(r => r.text())
+        .then(function (r) {
+            if (!r.ok) throw new Error('Failed to load role editor (' + r.status + ')');
+            return r.text();
+        })
         .then(function (h) {
-            document.getElementById('rolesModalPlaceholder').innerHTML = h;
+            setHtmlWithScripts('rolesModalPlaceholder', h);
             var modal = document.querySelector('#rolesModalPlaceholder .modal');
-            if (modal) new bootstrap.Modal(modal).show();
+            if (modal) {
+                new bootstrap.Modal(modal).show();
+            } else {
+                showToast('Failed to open the role editor: unexpected response.', 'danger');
+            }
+        })
+        .catch(function (err) {
+            showToast('Failed to load role editor: ' + err.message, 'danger');
         });
 });
 
-loadRoles();
+// ─── Manage Role Users modal (Priority 9.4 "Manage Users" action) ────
+document.addEventListener('manage-role-users', async function (e) {
+    var roleId = e.detail.roleId;
+    var roleName = e.detail.roleName;
+
+    var html =
+        '<div class="modal fade" tabindex="-1" id="roleUsersModal"><div class="modal-dialog modal-dialog-centered">' +
+        '<div class="modal-content"><div class="modal-header">' +
+        '<h6 class="modal-title"><i class="bi bi-people text-ep-accent me-2"></i>Users in role: ' + escapeHtml(roleName) + '</h6>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="modal"></button>' +
+        '</div><div class="modal-body">' +
+        '<div class="d-flex gap-2 mb-3">' +
+        '<select class="form-select form-select-sm" id="ruUserSelect" data-searchable="true"><option value="">-- Select user to add --</option>' +
+        allUsers.map(function (u) { return '<option value="' + u.id + '">' + escapeHtml(u.display) + '</option>'; }).join('') +
+        '</select>' +
+        '<button class="btn btn-ep-primary btn-sm" id="ruAddBtn"><i class="bi bi-plus-lg"></i></button>' +
+        '</div>' +
+        '<ul class="list-unstyled mb-0" id="ruUserList"><li class="text-ep-muted text-center py-2">Loading…</li></ul>' +
+        '</div></div></div></div>';
+
+    document.getElementById('roleUsersModalPlaceholder').innerHTML = html;
+    var modal = new bootstrap.Modal(document.getElementById('roleUsersModal'));
+    modal.show();
+    if (typeof enhanceSearchableSelectsIn === 'function') {
+        enhanceSearchableSelectsIn(document.getElementById('roleUsersModal'));
+    }
+
+    async function refreshRoleUsers() {
+        var assignments = await fetch('/Permissions/GetUserRoleAssignments', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        var forRole = assignments.filter(function (a) { return String(a.roleId) === String(roleId); });
+        var list = document.getElementById('ruUserList');
+        if (forRole.length === 0) {
+            list.innerHTML = '<li class="text-ep-muted text-center py-2" style="font-size:0.8rem">No users assigned to this role.</li>';
+            return;
+        }
+        list.innerHTML = forRole.map(function (a) {
+            return '<li class="d-flex align-items-center justify-content-between py-1" style="font-size:0.85rem">' +
+                '<span>' + escapeHtml(a.userName) + '</span>' +
+                '<button class="btn btn-ep-ghost btn-icon btn-sm text-ep-danger ru-remove-btn" data-user-id="' + a.userId + '" title="Remove"><i class="bi bi-x-lg"></i></button>' +
+                '</li>';
+        }).join('');
+        document.querySelectorAll('.ru-remove-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                try {
+                    await adminFetch('/Permissions/RemoveUserRole', { method: 'POST', body: JSON.stringify({ UserId: btn.dataset.userId, RoleId: roleId }) });
+                    showToast('User removed from role.', 'success');
+                    await refreshRoleUsers();
+                } catch (err) {
+                    showToast('Failed to remove user: ' + err.message, 'danger');
+                }
+            });
+        });
+    }
+
+    document.getElementById('ruAddBtn').addEventListener('click', async function () {
+        var userId = document.getElementById('ruUserSelect').value;
+        if (!userId) { showToast('Select a user first.', 'danger'); return; }
+        try {
+            await adminFetch('/Permissions/AssignUserRole', { method: 'POST', body: JSON.stringify({ UserId: userId, RoleId: roleId }) });
+            showToast('User assigned to role.', 'success');
+            await refreshRoleUsers();
+            await loadPermissionsGrid();
+        } catch (err) {
+            showToast('Failed to assign user: ' + err.message, 'danger');
+        }
+    });
+
+    await refreshRoleUsers();
+});
+
+// ─── User Role Assignment section (Priority 9.6) ─────────────────────
+function populateUraUserSelect() {
+    var select = document.getElementById('uraUserSelect');
+    select.innerHTML = '<option value="">-- Select user --</option>' + allUsers.map(function (u) {
+        return '<option value="' + u.id + '">' + escapeHtml(u.display) + '</option>';
+    }).join('');
+}
+
+document.getElementById('uraProjectSelect').addEventListener('change', async function () {
+    var roleSelect = document.getElementById('uraRoleSelect');
+    var projectId = this.value;
+    // Reset Role whenever Project changes.
+    roleSelect.innerHTML = '<option value="">Loading…</option>';
+    roleSelect.disabled = true;
+    if (!projectId) {
+        roleSelect.innerHTML = '<option value="">(select a project first)</option>';
+        return;
+    }
+    try {
+        var roles = await fetch('/Permissions/GetRolesForProject?projectId=' + projectId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        roleSelect.innerHTML = '<option value="">-- Select role --</option>' + roles.map(function (r) {
+            return '<option value="' + r.id + '">' + escapeHtml(r.name) + '</option>';
+        }).join('');
+        roleSelect.disabled = false;
+    } catch (err) {
+        roleSelect.innerHTML = '<option value="">(failed to load roles)</option>';
+    }
+});
+
+document.getElementById('btnAssignUserRole').addEventListener('click', async function () {
+    var userId = document.getElementById('uraUserSelect').value;
+    var roleId = document.getElementById('uraRoleSelect').value;
+    if (!userId || !roleId) {
+        showToast('Select a user and a role first.', 'danger');
+        return;
+    }
+    try {
+        await adminFetch('/Permissions/AssignUserRole', { method: 'POST', body: JSON.stringify({ UserId: userId, RoleId: roleId }) });
+        showToast('Role assigned to user.', 'success');
+        await loadUserRoleTable();
+        await loadPermissionsGrid();
+    } catch (err) {
+        showToast('Failed to assign role: ' + err.message, 'danger');
+    }
+});
+
+async function loadUserRoleTable() {
+    var body = document.getElementById('userRoleTableBody');
+    try {
+        var assignments = await fetch('/Permissions/GetUserRoleAssignments', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        if (assignments.length === 0) {
+            body.innerHTML = '<tr><td colspan="4" class="text-center text-ep-muted py-3">No user-role assignments yet.</td></tr>';
+            return;
+        }
+        body.innerHTML = assignments.map(function (a) {
+            return '<tr>' +
+                '<td>' + escapeHtml(a.userName) + '</td>' +
+                '<td>' + escapeHtml(a.projectName || '') + '</td>' +
+                '<td>' + escapeHtml(a.roleName) + '</td>' +
+                '<td><button class="btn btn-ep-ghost btn-icon btn-sm text-ep-danger ura-remove-btn" data-user-id="' + a.userId + '" data-role-id="' + a.roleId + '" title="Remove"><i class="bi bi-trash"></i></button></td>' +
+                '</tr>';
+        }).join('');
+        document.querySelectorAll('.ura-remove-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                var confirmed = await adminConfirm('Remove this role assignment?', 'The user will lose access granted by this role.');
+                if (!confirmed) return;
+                try {
+                    await adminFetch('/Permissions/RemoveUserRole', { method: 'POST', body: JSON.stringify({ UserId: btn.dataset.userId, RoleId: btn.dataset.roleId }) });
+                    showToast('Role assignment removed.', 'success');
+                    await loadUserRoleTable();
+                    await loadPermissionsGrid();
+                } catch (err) {
+                    showToast('Failed to remove assignment: ' + err.message, 'danger');
+                }
+            });
+        });
+    } catch (err) {
+        body.innerHTML = '<tr><td colspan="4" class="text-center text-ep-danger py-3">' + escapeHtml(err.message) + '</td></tr>';
+    }
+}
+
+// ─── Bootstrap ────────────────────────────────────────────────────────
+(async function () {
+    await loadUsers();
+    populateUraUserSelect();
+    await loadPermissionsGrid();
+    await loadUserRoleTable();
+    loadRoles();
+    enhanceSearchableSelectsIn(document);
+})();
 </script>
 }

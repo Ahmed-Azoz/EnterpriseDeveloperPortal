@@ -5,10 +5,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using EnterpriseDeveloperPortal.Application.Auditing.Interfaces;
+using EnterpriseDeveloperPortal.Application.Authorization.Interfaces;
+using EnterpriseDeveloperPortal.Application.Common.Interfaces;
 using EnterpriseDeveloperPortal.Application.Monitoring;
 using EnterpriseDeveloperPortal.Application.Projects.Queries.GetAllProjects;
 using EnterpriseDeveloperPortal.Domain.Entities;
 using EnterpriseDeveloperPortal.Infrastructure.Persistence;
+using EnterpriseDeveloperPortal.Web.Authorization;
 using EnterpriseDeveloperPortal.Web.ViewModels;
 
 namespace EnterpriseDeveloperPortal.Web.Controllers;
@@ -26,6 +29,8 @@ public class DashboardController : Controller
     private readonly IConnectionHealthService          _connectionHealth;
     private readonly IApiHealthService                 _apiHealth;
     private readonly UserManager<IdentityUser>         _userManager;
+    private readonly IAuthorizedProjectsService        _authorizedProjects;
+    private readonly ICurrentUserService               _currentUser;
     private readonly ILogger<DashboardController>      _logger;
 
     public DashboardController(
@@ -35,50 +40,90 @@ public class DashboardController : Controller
         IConnectionHealthService     connectionHealth,
         IApiHealthService            apiHealth,
         UserManager<IdentityUser>    userManager,
+        IAuthorizedProjectsService   authorizedProjects,
+        ICurrentUserService          currentUser,
         ILogger<DashboardController> logger)
     {
-        _mediator         = mediator;
-        _db               = db;
-        _auditRepo        = auditRepo;
-        _connectionHealth = connectionHealth;
-        _apiHealth        = apiHealth;
-        _userManager      = userManager;
-        _logger           = logger;
+        _mediator           = mediator;
+        _db                 = db;
+        _auditRepo          = auditRepo;
+        _connectionHealth   = connectionHealth;
+        _apiHealth          = apiHealth;
+        _userManager        = userManager;
+        _authorizedProjects = authorizedProjects;
+        _currentUser        = currentUser;
+        _logger             = logger;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var vm = new DashboardViewModel();
+        var vm      = new DashboardViewModel();
+        var isAdmin = User.IsAdmin();
+
+        HashSet<Guid>? authorizedProjectIds = null;
+        if (!isAdmin)
+        {
+            var userId = _currentUser.UserId;
+            authorizedProjectIds = userId.HasValue
+                ? new HashSet<Guid>(await _authorizedProjects.GetAuthorizedProjectIdsAsync(userId.Value, ct))
+                : new HashSet<Guid>();
+        }
 
         // ── Projects ──────────────────────────────────────────────────────────
-        var projects = await _mediator.Send(new GetAllProjectsQuery(), ct);
+        var allProjects = await _mediator.Send(new GetAllProjectsQuery(), ct);
+        var projects = isAdmin
+            ? allProjects
+            : allProjects.Where(p => authorizedProjectIds!.Contains(p.Id)).ToList();
         vm.NumberOfProjects = projects.Count;
         vm.RecentProjects   = projects.Take(6)
             .Select(p => new ProjectSummaryViewModel { Id = p.Id, Name = p.Name, Description = p.Description })
             .ToList();
 
         // ── Resource counts (direct DB queries, no extra round-trips) ─────────
-        vm.NumberOfTables  = await _db.Resources.AsNoTracking()
-            .CountAsync(r => r.IsActive && r.ResourceType == (int)ResourceType.Table, ct);
+        var resourcesQuery = _db.Resources.AsNoTracking().Where(r => r.IsActive);
+        if (!isAdmin)
+        {
+            resourcesQuery = resourcesQuery.Where(r => r.ProjectId.HasValue && authorizedProjectIds!.Contains(r.ProjectId.Value));
+        }
 
-        vm.NumberOfApis    = await _db.Resources.AsNoTracking()
-            .CountAsync(r => r.IsActive && r.ResourceType == (int)ResourceType.API, ct);
+        vm.NumberOfTables    = await resourcesQuery.CountAsync(r => r.ResourceType == (int)ResourceType.Table, ct);
+        vm.NumberOfApis      = await resourcesQuery.CountAsync(r => r.ResourceType == (int)ResourceType.API, ct);
+        vm.NumberOfResources = await resourcesQuery.CountAsync(ct);
 
-        vm.NumberOfResources = await _db.Resources.AsNoTracking()
-            .CountAsync(r => r.IsActive, ct);
+        if (isAdmin)
+        {
+            vm.NumberOfDatabaseConnections = await _db.ProjectDatabaseConnections.AsNoTracking()
+                .CountAsync(ct);
 
-        vm.NumberOfDatabaseConnections = await _db.ProjectDatabaseConnections.AsNoTracking()
-            .CountAsync(ct);
+            vm.NumberOfApiConnections = await _db.ProjectApiConfigurations.AsNoTracking()
+                .CountAsync(a => a.SwaggerUrl != null, ct);
+        }
+        else
+        {
+            vm.NumberOfDatabaseConnections = await _db.ProjectDatabaseConnections.AsNoTracking()
+                .Join(_db.ProjectEnvironments.AsNoTracking(), c => c.EnvironmentId, e => e.Id, (c, e) => e.ProjectId)
+                .CountAsync(pid => authorizedProjectIds!.Contains(pid), ct);
 
-        vm.NumberOfApiConnections = await _db.ProjectApiConfigurations.AsNoTracking()
-            .CountAsync(a => a.SwaggerUrl != null, ct);
+            vm.NumberOfApiConnections = await _db.ProjectApiConfigurations.AsNoTracking()
+                .Where(a => a.SwaggerUrl != null)
+                .Join(_db.ProjectEnvironments.AsNoTracking(), c => c.EnvironmentId, e => e.Id, (c, e) => e.ProjectId)
+                .CountAsync(pid => authorizedProjectIds!.Contains(pid), ct);
+        }
 
         // ── Users ─────────────────────────────────────────────────────────────
-        try { vm.NumberOfUsers = await _userManager.Users.CountAsync(ct); }
-        catch (Exception ex)
+        // ── Users ────────────────────────────────────────────────────────────────
+        if (isAdmin)
         {
-            _logger.LogWarning(ex, "Dashboard: could not count users.");
-            vm.NumberOfUsers = 0;
+            try { vm.NumberOfUsers = await _userManager.Users.CountAsync(ct); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Dashboard: could not count users.");
+                vm.NumberOfUsers = 0;
+            }
+        }
+        else
+        {
+            vm.NumberOfUsers = 1;
         }
 
         // ── Connection + API health ───────────────────────────────────────────

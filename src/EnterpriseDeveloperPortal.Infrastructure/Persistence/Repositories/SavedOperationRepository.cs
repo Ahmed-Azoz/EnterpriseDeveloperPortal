@@ -50,8 +50,14 @@ public sealed class SavedOperationRepository : ISavedOperationRepository
 
     public async Task AddAsync(SavedOperation operation, CancellationToken ct = default)
     {
-        _db.SavedOperations.Add(MapToRecord(operation));
+        var record = MapToRecord(operation);
+        _db.SavedOperations.Add(record);
         await _db.SaveChangesAsync(ct);
+
+        // Propagate the generated ID (and any DB-populated defaults) back to the
+        // caller's domain object so the API response reflects the persisted record.
+        operation.Id        = record.Id;
+        operation.CreatedAt = record.CreatedAt;
     }
 
     public async Task UpdateAsync(SavedOperation operation, CancellationToken ct = default)

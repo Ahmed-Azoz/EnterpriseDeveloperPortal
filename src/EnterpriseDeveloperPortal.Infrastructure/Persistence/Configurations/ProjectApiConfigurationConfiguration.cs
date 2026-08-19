@@ -18,6 +18,11 @@ public class ProjectApiConfigurationConfiguration : IEntityTypeConfiguration<Pro
         builder.Property(x => x.AuthenticationType).HasMaxLength(100);
         builder.Property(x => x.ClientId).HasMaxLength(500);
         builder.Property(x => x.EncryptedClientSecret).HasColumnType("nvarchar(max)");
+        builder.Property(x => x.EncryptedBearerToken).HasColumnType("nvarchar(max)");
+        builder.Property(x => x.BasicUsername).HasMaxLength(256);
+        builder.Property(x => x.EncryptedBasicPassword).HasColumnType("nvarchar(max)");
+        builder.Property(x => x.ApiKeyHeaderName).HasMaxLength(200);
+        builder.Property(x => x.EncryptedApiKey).HasColumnType("nvarchar(max)");
         builder.Property(x => x.ApiVersion).HasMaxLength(50);
         builder.Property(x => x.TimeoutSeconds).HasDefaultValue(30);
     }

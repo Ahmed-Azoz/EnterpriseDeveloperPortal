@@ -39,10 +39,22 @@ public abstract class PeriodicHostedServiceBase : BackgroundService
     /// <summary>Executes one iteration of work. A new DI scope is provided.</summary>
     protected abstract Task ExecuteIterationAsync(IServiceScope scope, CancellationToken ct);
 
+    /// <summary>
+    /// Brief initial delay so the host finishes building before the first run.
+    /// Exposed as virtual solely so tests can shorten it without changing production behavior.
+    /// </summary>
+    protected virtual TimeSpan InitialDelay => TimeSpan.FromSeconds(15);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Brief initial delay so the host finishes building before the first run
-        await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);
+        try
+        {
+            await Task.Delay(InitialDelay, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
 
         while (!stoppingToken.IsCancellationRequested)
         {

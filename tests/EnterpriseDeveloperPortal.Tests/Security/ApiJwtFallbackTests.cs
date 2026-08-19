@@ -20,6 +20,7 @@ namespace EnterpriseDeveloperPortal.Tests.Security;
 /// keys — <c>JwtService</c> used the class default and the validator used the generated
 /// fallback — so every token issued in Development was immediately rejected.
 /// </summary>
+[Collection(JwtEnvironmentTestCollection.Name)]
 public class ApiJwtFallbackTests : IClassFixture<ApiJwtFallbackFactory>
 {
     private readonly ApiJwtFallbackFactory _factory;

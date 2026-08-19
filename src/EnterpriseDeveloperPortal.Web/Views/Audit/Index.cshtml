@@ -52,7 +52,7 @@
                     <label class="form-label" for="projectFilter">
                         <i class="bi bi-folder me-1"></i>Project
                     </label>
-                    <select id="projectFilter" class="form-select">
+                    <select id="projectFilter" class="form-select" data-searchable="true">
                         <option value="">All projects</option>
                         @foreach (var p in (ViewBag.Projects as IEnumerable<EnterpriseDeveloperPortal.Domain.Entities.Project> ?? Enumerable.Empty<EnterpriseDeveloperPortal.Domain.Entities.Project>()))
                         {
@@ -117,6 +117,9 @@
 
 @section Scripts {
 <script>
+if (typeof enhanceSearchableSelect === 'function') {
+    enhanceSearchableSelect('projectFilter');
+}
 var currentData = [];
 
 async function loadAudits() {

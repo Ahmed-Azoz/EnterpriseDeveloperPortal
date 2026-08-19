@@ -1,6 +1,6 @@
 # EnterpriseDeveloperPortal
 
-Production-ready ASP.NET Core 9 Modular Monolith / Clean Architecture solution.
+Production-ready Enterprise Developer Portal built with ASP.NET Core 9, Clean Architecture, CQRS, Entity Framework Core, SQL Server and ASP.NET Core Identity.
 
 ## Projects
 - `EnterpriseDeveloperPortal.Web` — MVC web front-end (this repo's primary project)
@@ -9,6 +9,55 @@ Production-ready ASP.NET Core 9 Modular Monolith / Clean Architecture solution.
 - `EnterpriseDeveloperPortal.Domain` — Domain entities and domain events
 - `EnterpriseDeveloperPortal.Infrastructure` — EF Core, SQL Server, repositories, background jobs
 - `EnterpriseDeveloperPortal.SharedKernel` — Base entity, Result pattern, common exceptions/interfaces
+
+## Architecture
+
+The solution follows **Clean Architecture** with CQRS.
+
+```
+Presentation (Web / API)
+            │
+            ▼
+Application (MediatR, Validation, DTOs)
+            │
+            ▼
+Domain (Entities, Rules, Events)
+            │
+            ▼
+Infrastructure (EF Core, SQL Server, Identity, Background Jobs)
+```
+## Features
+
+- ASP.NET Core Identity Authentication
+- Enterprise Authorization Engine
+- Project & Environment Management
+- Dynamic Database Connections
+- SQL Explorer
+- API Explorer
+- Swagger Discovery & Cache
+- Automatic Resource Discovery
+- Background Services
+- Health Monitoring
+- Audit Logging
+- Notifications
+- Reporting
+- Saved Operations
+- Dashboard
+- Secure Credential Encryption
+- 
+### Main Components
+
+- Authentication
+- Authorization Engine
+- Project Management
+- Environment Management
+- SQL Explorer
+- API Explorer
+- Resource Discovery
+- Background Jobs
+- Reporting
+- Notifications
+- Audit Logging
 
 ## Required Environment Variables / Secrets
 
@@ -47,6 +96,22 @@ dotnet run
 - Health: `/health`, `/health/live`
 - Sample versioned endpoint: `/api/v1/health`
 
+## Database
+
+This solution uses **two EF Core DbContexts**.
+
+### Authentication
+
+```bash
+Update-Database -Context AuthenticationDbContext
+```
+
+### Application
+
+```bash
+Update-Database -Context ApplicationDbContext
+```
+
 ## Authorization
 
 - All controllers require authentication (`[Authorize]`).
@@ -58,3 +123,11 @@ dotnet run
 - CSRF protection uses the double-submit antiforgery pattern (`X-XSRF-TOKEN` header).
 - Sensitive configuration values (passwords, secrets, keys) are masked in the App Config viewer.
 - Exception messages are never returned to the client; errors are logged server-side.
+
+## License
+
+This project is private.
+
+All Rights Reserved.
+
+Unauthorized copying, modification, distribution, or commercial use is prohibited without the owner's written permission.

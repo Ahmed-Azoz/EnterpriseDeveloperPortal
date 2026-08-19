@@ -16,7 +16,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Category</label>
-                        <select name="CategoryId" class="form-select">
+                        <select name="CategoryId" class="form-select" data-searchable="true">
                             <option value="">-- none --</option>
                             @foreach(var c in Model.Categories){
                                 <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.Name</option>

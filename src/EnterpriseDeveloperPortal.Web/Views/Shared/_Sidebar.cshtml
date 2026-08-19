@@ -1,10 +1,12 @@
 @* Sidebar navigation *@
+@using EnterpriseDeveloperPortal.Web.Authorization
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 @{
     var path = HttpContextAccessor.HttpContext?.Request.Path.Value ?? "";
     bool IsActive(string prefix) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     bool IsAdminActive = IsActive("/administration");
     bool IsExact(string p) => string.Equals(path, p, StringComparison.OrdinalIgnoreCase);
+    bool IsAdmin = User.IsAdmin();
 }
 
 <nav class="ep-sidebar" id="epSidebar" aria-label="Main navigation">
@@ -35,37 +37,40 @@
                 </a>
             </li>
 
-            <li class="nav-item">
-                <span class="nav-section-label">Management</span>
-            </li>
+            @if (IsAdmin)
+            {
+                <li class="nav-item">
+                    <span class="nav-section-label">Management</span>
+                </li>
 
-            <!-- Administration (expandable) -->
-            <li class="nav-item">
-                <a href="#adminSubMenu"
-                   class="nav-link @(IsAdminActive ? "active" : "")"
-                   data-bs-toggle="collapse"
-                   aria-expanded="@(IsAdminActive ? "true" : "false")"
-                   aria-controls="adminSubMenu">
-                    <i class="bi bi-gear-fill nav-icon"></i>
-                    <span class="nav-text">Administration</span>
-                    <i class="bi bi-chevron-down nav-chevron ms-auto"></i>
-                </a>
-                <div class="collapse @(IsAdminActive ? "show" : "")" id="adminSubMenu">
-                    <ul class="sub-menu" role="list">
-                        <li class="nav-item">
-                            <a href="/Administration/SystemSettings"
-                               class="nav-link @(IsActive("/administration/systemsettings") ? "active" : "")">
-                                <i class="bi bi-sliders nav-icon"></i>
-                                <span class="nav-text">System Settings</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="/Administration/FeatureFlags"
-                               class="nav-link @(IsActive("/administration/featureflags") ? "active" : "")">
-                                <i class="bi bi-toggle-on nav-icon"></i>
-                                <span class="nav-text">Feature Flags</span>
-                            </a>
-                        </li>
+                <!-- Administration (expandable) -->
+                <li class="nav-item">
+                    <a href="#adminSubMenu"
+                       class="nav-link @(IsAdminActive ? "active" : "")"
+                       data-bs-toggle="collapse"
+                       aria-expanded="@(IsAdminActive ? "true" : "false")"
+                       aria-controls="adminSubMenu">
+                        <i class="bi bi-gear-fill nav-icon"></i>
+                        <span class="nav-text">Administration</span>
+                        <i class="bi bi-chevron-down nav-chevron ms-auto"></i>
+                    </a>
+                    <div class="collapse @(IsAdminActive ? "show" : "")" id="adminSubMenu">
+                        <ul class="sub-menu" role="list">
+                            <li class="nav-item">
+                                <a href="/Administration/SystemSettings"
+                                   class="nav-link @(IsActive("/administration/systemsettings") ? "active" : "")">
+                                    <i class="bi bi-sliders nav-icon"></i>
+                                    <span class="nav-text">System Settings</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="/Administration/FeatureFlags"
+                                   class="nav-link @(IsActive("/administration/featureflags") ? "active" : "")">
+                                    <i class="bi bi-toggle-on nav-icon"></i>
+                                    <span class="nav-text">Feature Flags</span>
+                                </a>
+                            </li>
+
                         <li class="nav-item">
                             <a href="/Administration/SwaggerSync"
                                class="nav-link @(IsActive("/administration/swaggersync") ? "active" : "")">
@@ -124,7 +129,8 @@
                         </li>
                     </ul>
                 </div>
-            </li>
+                </li>
+            }
 
             <!-- Projects -->
             <li class="nav-item">
@@ -157,32 +163,35 @@
                 </a>
             </li>
 
-            <!-- Audit -->
-            <li class="nav-item">
-                <a href="/audit"
-                   class="nav-link @(IsActive("/audit") ? "active" : "")">
-                    <i class="bi bi-clipboard-check nav-icon"></i>
-                    <span class="nav-text">Audit</span>
-                </a>
-            </li>
+            @if (IsAdmin)
+            {
+                <!-- Audit -->
+                <li class="nav-item">
+                    <a href="/audit"
+                       class="nav-link @(IsActive("/audit") ? "active" : "")">
+                        <i class="bi bi-clipboard-check nav-icon"></i>
+                        <span class="nav-text">Audit</span>
+                    </a>
+                </li>
 
-            <!-- Permissions -->
-            <li class="nav-item">
-                <a href="/permissions"
-                   class="nav-link @(IsActive("/permissions") ? "active" : "")">
-                    <i class="bi bi-shield-lock nav-icon"></i>
-                    <span class="nav-text">Permissions</span>
-                </a>
-            </li>
+                <!-- Permissions -->
+                <li class="nav-item">
+                    <a href="/permissions"
+                       class="nav-link @(IsActive("/permissions") ? "active" : "")">
+                        <i class="bi bi-shield-lock nav-icon"></i>
+                        <span class="nav-text">Permissions</span>
+                    </a>
+                </li>
 
-            <!-- Saved Operations -->
-            <li class="nav-item">
-                <a href="/saved-operations"
-                   class="nav-link @(IsActive("/saved-operations") ? "active" : "")">
-                    <i class="bi bi-bookmark-star nav-icon"></i>
-                    <span class="nav-text">Saved Operations</span>
-                </a>
-            </li>
+                <!-- Saved Operations -->
+                <li class="nav-item">
+                    <a href="/saved-operations"
+                       class="nav-link @(IsActive("/saved-operations") ? "active" : "")">
+                        <i class="bi bi-bookmark-star nav-icon"></i>
+                        <span class="nav-text">Saved Operations</span>
+                    </a>
+                </li>
+            }
 
         </ul>
     </div>

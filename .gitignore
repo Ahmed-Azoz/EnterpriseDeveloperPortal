@@ -1,5 +1,40 @@
+# Build
 bin/
 obj/
-*.user
+
+# Visual Studio
 .vs/
+*.user
+*.suo
+
+# Rider
+.idea/
+
+# VS Code
+.vscode/
+
+# Logs
 Logs/
+*.log
+
+# NuGet
+packages/
+
+# Node
+node_modules/
+
+# Publish
+publish/
+
+# EF Tools
+*.dbmdl
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Local secrets 
+appsettings.Development.json
+appsettings.Local.json
+*.secrets.json
+.local/

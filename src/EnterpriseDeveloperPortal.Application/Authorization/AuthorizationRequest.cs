@@ -9,6 +9,14 @@ public sealed class AuthorizationRequest
     public Guid? UserId { get; init; }
 
     /// <summary>
+    /// The authenticated username of the caller (from <c>ICurrentUserService.UserName</c> or the
+    /// equivalent server-side claim). Used exclusively to detect the special-cased literal
+    /// <c>"admin"</c> account for the unrestricted administrator override — never sourced from
+    /// client-supplied input.
+    /// </summary>
+    public string? UserName { get; init; }
+
+    /// <summary>
     /// The role names held by the caller in ASP.NET Core Identity
     /// (from <c>ClaimTypes.Role</c> claims in the current principal).
     /// </summary>

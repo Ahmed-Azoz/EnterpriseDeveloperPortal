@@ -1,4 +1,6 @@
 using EnterpriseDeveloperPortal.Application.Common.Interfaces;
+using EnterpriseDeveloperPortal.SharedKernel.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.UnitOfWork;
 
@@ -18,8 +20,29 @@ public class UnitOfWork : IUnitOfWork
     }
 
     /// <inheritdoc />
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            return await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            // Translate the provider-specific unique-constraint violation into a
+            // technology-agnostic exception the Application layer can catch.
+            throw new DuplicateException(
+                "A record with the same unique key already exists.", ex);
+        }
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    {
+        // SQL Server unique index/constraint violation error numbers: 2601 (duplicate key on index) and 2627 (violation of unique constraint).
+        var inner = ex.InnerException;
+        var message = inner?.Message ?? ex.Message;
+        return message.Contains("2601", StringComparison.Ordinal)
+            || message.Contains("2627", StringComparison.Ordinal)
+            || message.Contains("unique", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("duplicate", StringComparison.OrdinalIgnoreCase);
     }
 }

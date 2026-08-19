@@ -698,6 +698,63 @@ code {
 .form-switch .form-check-input:checked { background-color: var(--ep-success) !important; border-color: var(--ep-success) !important; }
 .char-counter { font-size: 0.72rem; color: var(--ep-text-muted); text-align: right; }
 
+/* ═══════════════════════════════════════════════════════════
+   SEARCHABLE SELECT
+   Lightweight search box injected above native <select> elements
+   by enhanceSearchableSelect() in admin.js. Fits the existing
+   dark/light design system via the shared --ep-* variables.
+   ═══════════════════════════════════════════════════════════ */
+.ep-searchable-select {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.ep-searchable-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ep-searchable-icon {
+  position: absolute;
+  left: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--ep-text-muted);
+  pointer-events: none;
+}
+.ep-searchable-input {
+  padding-left: 1.75rem !important;
+  padding-right: 1.75rem !important;
+}
+.ep-searchable-clear {
+  position: absolute;
+  right: 0.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ep-text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ep-searchable-clear:hover {
+  color: var(--ep-text);
+  background: var(--ep-overlay);
+}
+.ep-searchable-meta {
+  font-size: 0.75rem;
+  color: var(--ep-text-muted);
+  padding: 0 0.1rem;
+}
+.ep-searchable-select select.ep-searchable-empty {
+  color: var(--ep-text-muted);
+}
+
 /* ══════════════════════════════════════════════════════════════
    TABLES
    ══════════════════════════════════════════════════════════════ */

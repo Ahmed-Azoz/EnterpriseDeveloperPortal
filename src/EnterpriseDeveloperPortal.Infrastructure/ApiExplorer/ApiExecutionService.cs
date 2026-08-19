@@ -28,16 +28,19 @@ public sealed class ApiExecutionService : IApiExecutionService
 {
     private readonly IHttpClientFactory              _httpFactory;
     private readonly IEncryptionService              _encryption;
+    private readonly IUrlSecurityValidator           _urlValidator;
     private readonly IMemoryCache                    _cache;
     private readonly ILogger<ApiExecutionService>    _logger;
 
     public ApiExecutionService(
         IHttpClientFactory           httpFactory,
         IEncryptionService           encryption,
+        IUrlSecurityValidator        urlValidator,
         IMemoryCache                 cache,
         ILogger<ApiExecutionService> logger)
     {
-        _httpFactory = httpFactory;
+        _httpFactory  = httpFactory;
+        _urlValidator = urlValidator;
         _encryption  = encryption;
         _cache       = cache;
         _logger      = logger;
@@ -80,19 +83,44 @@ public sealed class ApiExecutionService : IApiExecutionService
             if (apiConfig is not null)
                 await InjectTokenAsync(client, apiConfig, cancellationToken);
 
-            // Build target URL (base from Swagger info, path from operation)
-            var url = BuildUrl(swagger.Url, operation.Path, queryParameters);
+            // Build target URL from the resolved OpenAPI "servers" base URL (NOT the
+            // openapi.json document URL itself) + the operation's path, e.g.:
+            //   BaseUrl: https://petstore3.swagger.io/api/v3
+            //   Path:    /pet/findByStatus
+            //   => https://petstore3.swagger.io/api/v3/pet/findByStatus
+            string url;
+            try
+            {
+                url = BuildUrl(swagger.BaseUrl, operation, queryParameters);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "ApiExecutionService: failed to construct target URL for {OperationId} (base={BaseUrl}, path={Path}).",
+                    operation.OperationId, swagger.BaseUrl, operation.Path);
+                return Result<ApiExecutionResult>.Failure("Failed to construct the request URL.");
+            }
 
-            var sw   = Stopwatch.StartNew();
-            var resp = await client.GetAsync(url, cancellationToken);
+            _logger.LogInformation("ApiExecutionService: resolved {Method} {OperationId} -> {Url}", operation.Method, operation.OperationId, url);
+
+            if (!_urlValidator.IsSafe(url, out var urlReason))
+            {
+                _logger.LogWarning("ApiExecutionService: rejected unsafe target URL for {OperationId}: {Reason}", operation.OperationId, urlReason);
+                return Result<ApiExecutionResult>.Failure($"Target URL rejected: {urlReason}");
+            }
+
+            var httpMethod = ResolveHttpMethod(operation.Method);
+
+            var sw = Stopwatch.StartNew();
+            using var httpRequest = new HttpRequestMessage(httpMethod, url);
+            var resp = await client.SendAsync(httpRequest, cancellationToken);
             sw.Stop();
 
             var body      = await resp.Content.ReadAsStringAsync(cancellationToken);
             var bodyBytes = System.Text.Encoding.UTF8.GetByteCount(body);
 
             _logger.LogInformation(
-                "ApiExecutionService: GET {Url} → {Status} in {Ms}ms ({Bytes}B).",
-                url, (int)resp.StatusCode, sw.ElapsedMilliseconds, bodyBytes);
+                "ApiExecutionService: {Method} {Url} completed with status {Status} in {Ms}ms ({Bytes}B).",
+                httpMethod.Method, url, (int)resp.StatusCode, sw.ElapsedMilliseconds, bodyBytes);
 
             return Result<ApiExecutionResult>.Success(new ApiExecutionResult
             {
@@ -113,6 +141,17 @@ public sealed class ApiExecutionService : IApiExecutionService
             _logger.LogWarning(ex, "ApiExecutionService: request timed out for {OperationId}.", operation.OperationId);
             return Result<ApiExecutionResult>.Failure("Request timed out.");
         }
+        catch (Exception ex)
+        {
+            // Any other unexpected exception (e.g. response parsing, DNS resolution,
+            // TLS handshake failures, etc.) must not escape and become an opaque
+            // global-handler 500 that the API Explorer UI cannot render as JSON.
+            // Log the full exception/stack trace for diagnostics and return a safe,
+            // descriptive failure the controller can surface to the caller.
+            _logger.LogError(ex, "ApiExecutionService: unexpected error executing {Method} {OperationId}.",
+                operation.Method, operation.OperationId);
+            return Result<ApiExecutionResult>.Failure("An unexpected error occurred while executing the API request.");
+        }
     }
 
     // ── Token acquisition ─────────────────────────────────────────────────────
@@ -131,14 +170,38 @@ public sealed class ApiExecutionService : IApiExecutionService
                 client.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Bearer", token);
         }
-        else if (authType.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
-                 && !string.IsNullOrEmpty(apiConfig.EncryptedClientSecret))
+        else if (authType.Equals("Bearer", StringComparison.OrdinalIgnoreCase))
         {
-            // Pre-configured bearer token stored as the "secret"
-            var bearer = _encryption.TryDecrypt(apiConfig.EncryptedClientSecret);
+            // Prefer the dedicated bearer-token field; fall back to the legacy
+            // "secret-as-bearer" convention for backward compatibility.
+            var raw = apiConfig.EncryptedBearerToken ?? apiConfig.EncryptedClientSecret;
+            var bearer = raw is null ? null : _encryption.TryDecrypt(raw);
             if (bearer is not null)
                 client.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Bearer", bearer);
+        }
+        else if (authType.Equals("Basic", StringComparison.OrdinalIgnoreCase)
+                 && !string.IsNullOrEmpty(apiConfig.EncryptedBasicPassword))
+        {
+            var password = _encryption.TryDecrypt(apiConfig.EncryptedBasicPassword);
+            if (password is not null)
+            {
+                var raw = $"{apiConfig.BasicUsername}:{password}";
+                var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(raw));
+                client.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Basic", encoded);
+            }
+        }
+        else if (authType.Equals("ApiKey", StringComparison.OrdinalIgnoreCase)
+                 && !string.IsNullOrEmpty(apiConfig.EncryptedApiKey)
+                 && !string.IsNullOrEmpty(apiConfig.ApiKeyHeaderName))
+        {
+            var apiKey = _encryption.TryDecrypt(apiConfig.EncryptedApiKey);
+            if (apiKey is not null)
+            {
+                client.DefaultRequestHeaders.Remove(apiConfig.ApiKeyHeaderName);
+                client.DefaultRequestHeaders.TryAddWithoutValidation(apiConfig.ApiKeyHeaderName, apiKey);
+            }
         }
         // "None" → no auth header
     }
@@ -210,17 +273,49 @@ public sealed class ApiExecutionService : IApiExecutionService
 
     // ── URL builder ───────────────────────────────────────────────────────────
 
-    private static string BuildUrl(string baseUrl, string path, Dictionary<string, string?> query)
+    private static HttpMethod ResolveHttpMethod(string? method) => method?.Trim().ToUpperInvariant() switch
     {
+        "GET"     => HttpMethod.Get,
+        "POST"    => HttpMethod.Post,
+        "PUT"     => HttpMethod.Put,
+        "PATCH"   => HttpMethod.Patch,
+        "DELETE"  => HttpMethod.Delete,
+        "OPTIONS" => HttpMethod.Options,
+        "HEAD"    => HttpMethod.Head,
+        _         => HttpMethod.Get,
+    };
+
+    private static string BuildUrl(string baseUrl, SwaggerOperationDto operation, Dictionary<string, string?> query)
+    {
+        var path = operation.Path;
+
+        var pathParamNames = operation.Parameters
+            .Where(p => string.Equals(p.In, "path", StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var remainingQuery = new Dictionary<string, string?>(query, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var paramName in pathParamNames)
+        {
+            var token = "{" + paramName + "}";
+            if (path.Contains(token, StringComparison.Ordinal) &&
+                remainingQuery.TryGetValue(paramName, out var value) && value is not null)
+            {
+                path = path.Replace(token, Uri.EscapeDataString(value), StringComparison.Ordinal);
+                remainingQuery.Remove(paramName);
+            }
+        }
+
+        query = remainingQuery;
+
         var sb = new System.Text.StringBuilder();
 
-        // For the environment-driven flow, baseUrl is the swagger URL — extract base origin.
-        // For the manual-URL flow, baseUrl is also the swagger URL; we use it as-is.
-        // Convention: strip "/swagger/..." suffix to get the API base.
-        var apiBase = ExtractApiBase(baseUrl);
-
-        sb.Append(apiBase.TrimEnd('/'));
-        if (!path.StartsWith('/')) sb.Append('/');
+        // baseUrl is the already-resolved OpenAPI "servers" base URL
+        // (e.g. https://petstore3.swagger.io/api/v3) — see SwaggerReader.ResolveBaseUrl.
+        // It must be used verbatim; do not strip any path segment such as "/api/v3".
+        sb.Append(baseUrl.TrimEnd('/'));
+        sb.Append('/');
         sb.Append(path.TrimStart('/'));
 
         if (query is { Count: > 0 })
@@ -232,12 +327,5 @@ public sealed class ApiExecutionService : IApiExecutionService
         }
 
         return sb.ToString();
-    }
-
-    private static string ExtractApiBase(string swaggerUrl)
-    {
-        // If URL contains /swagger/ or ends with swagger.json, strip back to the host+prefix
-        var idx = swaggerUrl.IndexOf("/swagger/", StringComparison.OrdinalIgnoreCase);
-        return idx > 0 ? swaggerUrl[..idx] : swaggerUrl;
     }
 }

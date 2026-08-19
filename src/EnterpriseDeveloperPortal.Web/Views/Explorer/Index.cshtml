@@ -33,7 +33,7 @@
             <div class="ep-card-body">
                 <div class="mb-3">
                     <label class="form-label" for="projectSelect">Project</label>
-                    <select id="projectSelect" class="form-select">
+                    <select id="projectSelect" class="form-select" data-searchable="true">
                         <option value="">Select project…</option>
                         @foreach (var p in Model.Projects)
                         {
@@ -43,7 +43,7 @@
                 </div>
                 <div>
                     <label class="form-label" for="envSelect">Environment</label>
-                    <select id="envSelect" class="form-select" disabled>
+                    <select id="envSelect" class="form-select" disabled data-searchable="true">
                         <option value="">Select environment…</option>
                     </select>
                     <div id="envNoSql" class="form-text text-warning d-none">
@@ -105,7 +105,7 @@
                 <h6 class="ep-card-title">5 · Conditions</h6>
             </div>
             <div class="ep-card-body">
-                <div class="d-flex align-items-center gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="text-ep-muted" style="font-size:.8rem">Logic:</span>
                     <div class="btn-group btn-group-sm" role="group">
                         <input type="radio" class="btn-check" name="condLogic" id="logicAnd" value="AND" checked>
@@ -114,6 +114,7 @@
                         <label class="btn btn-outline-secondary" for="logicOr">OR</label>
                     </div>
                 </div>
+                <div id="conditionLogicHelp" class="form-text mb-2" style="font-size:.76rem"></div>
                 <div id="conditionList"></div>
                 <button class="btn btn-ep-ghost btn-sm w-100 mt-2" id="addConditionBtn">
                     <i class="bi bi-plus-lg me-1"></i>Add Condition
@@ -248,7 +249,43 @@ function getConditionLogic() {
     return document.querySelector('input[name="condLogic"]:checked')?.value ?? 'AND';
 }
 
-// ── Step 1: Project change → load environments ────────────────────────────────
+// ── Conditions logic helper text ────────────────────────────────────────
+// The AND/OR selector is a single GLOBAL operator that joins every condition
+// row together (no per-condition grouping). With only one condition there is
+// nothing to combine, so AND/OR has no visible effect yet — make that clear.
+function updateConditionLogicHelp() {
+    const help = document.getElementById('conditionLogicHelp');
+    const list = document.getElementById('conditionList');
+    const logic = getConditionLogic();
+
+    const count = list ? list.querySelectorAll('.condition-row').length : 0;
+
+    if (list) {
+        list.querySelectorAll('.condition-logic-separator').forEach(sep => {
+            sep.textContent = logic;
+        });
+    }
+
+    if (!help) return;
+
+    if (count <= 1) {
+        help.textContent = 'AND/OR applies when you have multiple conditions.';
+    } else {
+        help.textContent = `All ${count} conditions are combined using ${logic}.`;
+    }
+}
+
+document.querySelectorAll('input[name="condLogic"]').forEach(radio => {
+    radio.addEventListener('change', updateConditionLogicHelp);
+});
+updateConditionLogicHelp();
+
+if (typeof enhanceSearchableSelect === 'function') {
+    enhanceSearchableSelect('projectSelect');
+    enhanceSearchableSelect('envSelect');
+}
+
+// ── Step 1: Project change → load environments ─────────────────────────
 document.getElementById('projectSelect').addEventListener('change', async function () {
     const projectId = this.value;
     resetFromEnvironment();
@@ -474,6 +511,16 @@ function addCondition() {
     const list = document.getElementById('conditionList');
     const idx  = list.children.length;
 
+    // Visual separator showing the global logic operator between rows.
+    if (idx > 0) {
+        const sep = document.createElement('div');
+        sep.className = 'condition-logic-separator text-ep-muted text-center mb-1';
+        sep.style.fontSize = '.72rem';
+        sep.style.fontWeight = '600';
+        sep.textContent = getConditionLogic();
+        list.appendChild(sep);
+    }
+
     const row = document.createElement('div');
     row.className = 'condition-row d-flex gap-1 mb-2 align-items-start';
     row.dataset.idx = idx;
@@ -509,7 +556,18 @@ function addCondition() {
     removeBtn.type = 'button';
     removeBtn.className = 'btn btn-ep-ghost btn-sm px-1';
     removeBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
-    removeBtn.addEventListener('click', () => row.remove());
+    removeBtn.addEventListener('click', () => {
+        // Remove an adjacent logic separator (prefer the one before this row).
+        const prev = row.previousElementSibling;
+        const next = row.nextElementSibling;
+        if (prev && prev.classList.contains('condition-logic-separator')) {
+            prev.remove();
+        } else if (next && next.classList.contains('condition-logic-separator')) {
+            next.remove();
+        }
+        row.remove();
+        updateConditionLogicHelp();
+    });
 
     // Populate operators based on selected column type
     function refreshOperators() {
@@ -521,7 +579,7 @@ function addCondition() {
         const ops = ['=', '!='];
         if (isNum) ops.push('>', '<', '>=', '<=');
         if (isTxt) ops.push('LIKE', 'NOT LIKE', 'STARTS WITH', 'ENDS WITH');
-        ops.push('IS NULL', 'IS NOT NULL');
+        ops.push('IN', 'IS NULL', 'IS NOT NULL');
 
         ops.forEach(o => {
             const opt = document.createElement('option');
@@ -532,6 +590,7 @@ function addCondition() {
         opSel.addEventListener('change', () => {
             const noVal = opSel.value === 'IS NULL' || opSel.value === 'IS NOT NULL';
             valIn.style.display = noVal ? 'none' : '';
+            valIn.placeholder = opSel.value === 'IN' ? '10010, 10011, 10012 (comma-separated)' : 'Value';
         });
     }
 
@@ -543,6 +602,7 @@ function addCondition() {
     row.appendChild(valIn);
     row.appendChild(removeBtn);
     list.appendChild(row);
+    updateConditionLogicHelp();
 }
 
 document.getElementById('addConditionBtn').addEventListener('click', addCondition);
@@ -773,6 +833,7 @@ function resetFromEnvironment() {
     document.getElementById('conditionList').innerHTML = '';
     document.getElementById('sortList') && (document.getElementById('sortList').innerHTML = '');
     document.getElementById('columnsCardBody').innerHTML = '';
+    updateConditionLogicHelp();
     document.getElementById('resultEmpty').classList.remove('d-none');
     document.getElementById('resultsContainer').classList.add('d-none');
     document.getElementById('mutationResult').classList.add('d-none');

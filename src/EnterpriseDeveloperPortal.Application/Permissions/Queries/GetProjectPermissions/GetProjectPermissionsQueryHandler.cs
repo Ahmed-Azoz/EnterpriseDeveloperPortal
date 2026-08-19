@@ -21,10 +21,14 @@ public class GetProjectPermissionsQueryHandler : IRequestHandler<GetProjectPermi
             .Select(p => new PermissionDto
             {
                 Id                 = p.Id,
+                SubjectUserId      = p.SubjectUserId,
                 ProjectId          = p.ProjectId,
+                ResourceId         = p.ResourceId,
                 ResourceType       = p.ResourceType,
                 ResourceIdentifier = p.ResourceIdentifier,
                 Action             = p.Action,
+                Effect             = (int)p.Effect,
+                Priority           = p.Priority,
                 Description        = p.Description
             })
             .ToList()

@@ -19,4 +19,7 @@ public class SwaggerParameterDto
 
     /// <summary>Gets or sets the JSON schema type of the parameter (e.g. <c>"string"</c>, <c>"integer"</c>).</summary>
     public string? Type { get; set; }
+
+    /// <summary>Gets or sets the allowed values when the parameter's schema declares an <c>enum</c>, or null otherwise.</summary>
+    public List<string>? EnumValues { get; set; }
 }

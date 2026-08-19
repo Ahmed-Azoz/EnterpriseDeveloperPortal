@@ -4,10 +4,15 @@
     {
         @foreach (var r in Model)
         {
-            <li class="d-flex align-items-center gap-2 px-3 py-2"
-                style="border-bottom:1px solid var(--ep-border);font-size:0.875rem">
+            <li class="d-flex align-items-center gap-2 px-3 py-2 role-select-item" data-id="@r.Id" data-name="@r.Name"
+                style="border-bottom:1px solid var(--ep-border);font-size:0.875rem;cursor:pointer">
                 <i class="bi bi-person-badge text-ep-accent flex-shrink-0"></i>
                 <span class="flex-grow-1 fw-medium">@r.Name</span>
+                <button class="btn btn-ep-ghost btn-icon btn-sm role-action-btn"
+                        data-id="@r.Id" data-action="users"
+                        title="Manage users" aria-label="Manage users for @r.Name">
+                    <i class="bi bi-people"></i>
+                </button>
                 <button class="btn btn-ep-ghost btn-icon btn-sm role-action-btn"
                         data-id="@r.Id" data-action="edit"
                         title="Edit role" aria-label="Edit @r.Name">
@@ -32,6 +37,21 @@
 
 <script>
 (function () {
+    document.querySelectorAll('.role-select-item').forEach(function (li) {
+        li.addEventListener('click', function (e) {
+            if (e.target.closest('.role-action-btn')) return;
+            document.querySelectorAll('.role-select-item').forEach(function (x) {
+                x.classList.remove('active');
+                x.style.background = '';
+            });
+            li.classList.add('active');
+            li.style.background = 'var(--ep-accent-subtle)';
+            document.dispatchEvent(new CustomEvent('role-selected', {
+                detail: { roleId: li.dataset.id, roleName: li.dataset.name }
+            }));
+        });
+    });
+
     document.querySelectorAll('.role-action-btn').forEach(function (btn) {
         btn.addEventListener('click', async function () {
             var id     = this.dataset.id;
@@ -43,15 +63,16 @@
                     var html = await fetch('/Permissions/RoleEdit?id=' + id, {
                         headers: { 'X-Requested-With': 'XMLHttpRequest' }
                     }).then(function (r) { return r.text(); });
-                    var wrapper = document.createElement('div');
-                    wrapper.innerHTML = html;
-                    document.getElementById('rolesModalPlaceholder').innerHTML = '';
-                    document.getElementById('rolesModalPlaceholder').appendChild(wrapper);
-                    var modal = wrapper.querySelector('.modal');
+                    setHtmlWithScripts('rolesModalPlaceholder', html);
+                    var modal = document.querySelector('#rolesModalPlaceholder .modal');
                     if (modal) new bootstrap.Modal(modal).show();
                 } catch (err) {
                     showToast('Failed to load role editor: ' + err.message, 'danger');
                 }
+            } else if (action === 'users') {
+                document.dispatchEvent(new CustomEvent('manage-role-users', {
+                    detail: { roleId: id, roleName: name }
+                }));
             } else if (action === 'delete') {
                 var confirmed = await adminConfirm('Delete role "' + name + '"?', 'This cannot be undone.');
                 if (!confirmed) return;
@@ -62,7 +83,7 @@
                     var html = await fetch('/Permissions/Roles', {
                         headers: { 'X-Requested-With': 'XMLHttpRequest' }
                     }).then(function (r) { return r.text(); });
-                    document.getElementById('rolesList').innerHTML = html || '';
+                    setHtmlWithScripts('rolesList', html || '');
                 } catch (err) {
                     showToast('Failed to delete role: ' + err.message, 'danger');
                 }

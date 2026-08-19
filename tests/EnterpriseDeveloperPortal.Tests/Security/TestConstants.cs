@@ -15,5 +15,5 @@ internal static class TestConstants
 
     /// <summary>Dummy connection string supplied to satisfy startup null-checks.</summary>
     public const string ConnectionString =
-        "Server=localhost;Database=TestDb;TrustServerCertificate=True;UserId=sa;Password=test";
+        "Server=.;Database=TestDb;TrustServerCertificate=True;User Id=sa;Password=sa";
 }

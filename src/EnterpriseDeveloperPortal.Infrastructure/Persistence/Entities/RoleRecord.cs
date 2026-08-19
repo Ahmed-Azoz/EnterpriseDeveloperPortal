@@ -8,6 +8,12 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities;
 /// </summary>
 public class RoleRecord : BaseEntity<Guid>
 {
+    /// <summary>
+    /// Optional project scope. Null means this is a legacy/global role (unchanged behavior);
+    /// a non-null value scopes the role, its name-uniqueness, and its permissions to that project.
+    /// </summary>
+    public Guid? ProjectId { get; set; }
+
     /// <summary>Gets or sets the role name (e.g. <c>"Admin"</c>, <c>"Developer"</c>).</summary>
     public string Name { get; set; } = null!;
 

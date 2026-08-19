@@ -22,6 +22,50 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.ApiHealthHistoryRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("EnvironmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EnvironmentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("HttpStatusCode")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("ResponseTimeMs")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckedAt");
+
+                    b.HasIndex("EnvironmentId");
+
+                    b.HasIndex("EnvironmentId", "CheckedAt");
+
+                    b.ToTable("ApiHealthHistory", "mon");
+                });
+
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.AuditRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -298,13 +342,22 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<Guid?>("SubjectUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId");
 
                     b.HasIndex("ResourceId");
 
+                    b.HasIndex("SubjectUserId");
+
                     b.HasIndex("ResourceType", "ResourceIdentifier", "Action");
+
+                    b.HasIndex("SubjectUserId", "ProjectId", "ResourceType", "ResourceIdentifier", "Action")
+                        .IsUnique()
+                        .HasFilter("[SubjectUserId] IS NOT NULL");
 
                     b.ToTable("Permissions", "cfg");
                 });
@@ -359,6 +412,10 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.Property<Guid>("EnvironmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ApiKeyHeaderName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("ApiVersion")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -367,9 +424,22 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("BasicUsername")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("ClientId")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EncryptedApiKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EncryptedBasicPassword")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EncryptedBearerToken")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("EncryptedClientSecret")
                         .HasColumnType("nvarchar(max)");
@@ -637,12 +707,21 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("ProjectId", "Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Roles", "cfg");
                 });
@@ -786,6 +865,40 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                     b.ToTable("Notifications", "ntf");
                 });
 
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.UserRoleRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "RoleId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("UserRoles", "cfg");
+                });
+
             modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionAssignmentRecord", b =>
                 {
                     b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.PermissionRecord", "Permission")
@@ -894,6 +1007,17 @@ namespace EnterpriseDeveloperPortal.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Permission");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.UserRoleRecord", b =>
+                {
+                    b.HasOne("EnterpriseDeveloperPortal.Infrastructure.Persistence.Entities.RoleRecord", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Role");
                 });
